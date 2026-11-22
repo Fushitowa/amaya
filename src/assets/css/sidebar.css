@@ -812,3 +812,248 @@
   padding: 12px 0 8px;
 }
 .amaya-sidebar.amaya-sidebar--admin-frame.amaya-sidebar--collapsed .amaya-sidebar-account-menu { rotate: 0deg; }
+
+/* ==========================================================================
+   Staff sidebar: a ruled notebook page.
+   Square and flush to the window, punched holes down the left, a rose
+   margin line, handwritten section labels and a highlighter swipe on the
+   current page. Staff frame only; the admin frame keeps its own look.
+   ========================================================================== */
+
+.amaya-sidebar.amaya-sidebar--staff-frame {
+  --nb-paper: #fffcf3;
+  --nb-rule: rgba(184, 132, 74, 0.2);
+  --nb-margin: rgba(222, 116, 92, 0.5);
+  --nb-hole: #ead9bd;
+  --nb-ink: #3a2416;
+  --nb-ink-soft: #7a5a42;
+  --nb-pencil: #b8691a;
+  --nb-marker: rgba(255, 196, 77, 0.78);
+  --nb-edge: #e2ccae;
+
+  top: 0 !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  margin: 0 !important;
+  border-width: 0 1px 0 0 !important;
+  border-style: solid !important;
+  border-color: var(--nb-edge) !important;
+  border-radius: 0 !important;
+  /* a few loose pages peeking out behind the top sheet */
+  box-shadow:
+    2px 0 0 #fbf4e4,
+    3px 0 0 var(--nb-edge),
+    5px 0 0 #f8efdc,
+    6px 0 0 #dcc3a1,
+    10px 0 22px -8px rgba(92, 58, 22, 0.28) !important;
+  background:
+    /* double margin line */
+    linear-gradient(90deg,
+      transparent 33px, var(--nb-margin) 33px 34.5px,
+      transparent 34.5px 37px, rgba(222, 116, 92, 0.3) 37px 38px,
+      transparent 38px),
+    /* punched holes */
+    radial-gradient(circle at 16px 36px,
+      var(--nb-hole) 0 5px, rgba(120, 80, 40, 0.28) 5.6px, transparent 6.6px) 0 0 / 32px 72px repeat-y,
+    /* ruled lines */
+    repeating-linear-gradient(180deg, transparent 0 35px, var(--nb-rule) 35px 36px),
+    var(--nb-paper) !important;
+}
+
+/* a strip of amber washi tape holding the page down */
+.amaya-sidebar.amaya-sidebar--staff-frame::after {
+  content: "";
+  position: absolute;
+  top: -5px;
+  right: 26px;
+  width: 70px;
+  height: 22px;
+  rotate: 7deg;
+  background:
+    repeating-linear-gradient(-45deg, rgba(232, 155, 45, 0.32) 0 5px, rgba(255, 248, 228, 0.55) 5px 10px);
+  clip-path: polygon(0 8%, 6% 0, 12% 10%, 100% 0, 94% 50%, 100% 100%, 8% 92%, 0 100%, 4% 50%);
+  box-shadow: 0 1px 2px rgba(92, 58, 22, 0.15);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.amaya-sidebar.amaya-sidebar--staff-frame .amaya-sidebar-brand {
+  position: relative;
+  padding-left: 48px;
+  border-bottom: 1.5px dashed rgba(184, 132, 74, 0.45);
+  background: transparent;
+}
+
+.amaya-sidebar.amaya-sidebar--staff-frame .amaya-sidebar-brand-text strong {
+  color: var(--nb-ink);
+  font-family: "Playfair Display", Georgia, serif;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.2px;
+}
+
+.amaya-sidebar.amaya-sidebar--staff-frame .amaya-sidebar-brand-text span {
+  margin-top: 0;
+  color: var(--nb-pencil);
+  font-family: Caveat, "Segoe Print", cursive;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: lowercase;
+  line-height: 1;
+}
+
+.amaya-sidebar.amaya-sidebar--staff-frame .amaya-sidebar-toggle-btn {
+  border: 1.5px solid var(--nb-edge);
+  border-radius: 0;
+  background: #fffaf0;
+  color: var(--nb-ink-soft);
+  box-shadow: 2px 2px 0 var(--nb-edge);
+}
+
+.amaya-sidebar.amaya-sidebar--staff-frame .amaya-sidebar-toggle-btn:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 var(--nb-edge);
+  background: #fff4dc;
+}
+
+.amaya-sidebar.amaya-sidebar--staff-frame .amaya-sidebar-nav {
+  padding: 14px 14px 14px 44px;
+}
+
+.amaya-sidebar.amaya-sidebar--staff-frame .amaya-sidebar-section-label {
+  padding: 6px 8px 2px;
+  color: var(--nb-pencil);
+  font-family: Caveat, "Segoe Print", cursive;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: lowercase;
+  line-height: 1.1;
+}
+
+.amaya-sidebar.amaya-sidebar--staff-frame .amaya-sidebar-link {
+  min-height: 40px;
+  margin-top: 2px;
+  border-radius: 0;
+  color: var(--nb-ink);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  animation: none;
+}
+
+.amaya-sidebar.amaya-sidebar--staff-frame .amaya-sidebar-link svg {
+  color: var(--nb-ink-soft);
+}
+
+.amaya-sidebar.amaya-sidebar--staff-frame .amaya-sidebar-link:not(.active):hover {
+  background: rgba(255, 214, 128, 0.28);
+  animation: none;
+  transform: translateX(2px);
+}
+
+/* highlighter swipe: slightly uneven ends, like a real marker pass */
+.amaya-sidebar.amaya-sidebar--staff-frame .amaya-sidebar-link.active {
+  background: var(--nb-marker);
+  clip-path: polygon(1.5% 14%, 99% 4%, 100% 86%, 0 96%);
+  color: var(--nb-ink);
+  font-weight: 800;
+  box-shadow: none;
+  animation: none;
+}
+
+.amaya-sidebar.amaya-sidebar--staff-frame .amaya-sidebar-link.active svg {
+  color: var(--nb-ink);
+}
+
+.amaya-sidebar.amaya-sidebar--staff-frame .amaya-sidebar-link.active::before,
+.amaya-sidebar.amaya-sidebar--staff-frame .amaya-sidebar-link.active::after,
+.amaya-sidebar.amaya-sidebar--staff-frame .amaya-sidebar-link.nav-clicked::before,
+.amaya-sidebar.amaya-sidebar--staff-frame .amaya-sidebar-link.nav-clicked::after {
+  display: none;
+}
+
+.amaya-sidebar.amaya-sidebar--staff-frame .amaya-sidebar-link-count {
+  border-radius: 0;
+  background: #b8451f;
+  color: #fffaf0;
+  font-family: "Courier Prime", "Courier New", monospace;
+  rotate: -4deg;
+}
+
+.amaya-sidebar.amaya-sidebar--staff-frame .amaya-sidebar-link:focus-visible {
+  outline: 2px solid var(--nb-pencil);
+  outline-offset: 2px;
+}
+
+.amaya-sidebar.amaya-sidebar--staff-frame .amaya-sidebar-bottom {
+  padding-left: 44px;
+  border-top: 1.5px dashed rgba(184, 132, 74, 0.45);
+  background: transparent;
+}
+
+.amaya-sidebar.amaya-sidebar--staff-frame .amaya-sidebar-link--logout,
+.amaya-sidebar.amaya-sidebar--staff-frame .amaya-sidebar-link--logout svg {
+  color: #a3401f;
+}
+
+/* collapsed rail: keep the holes and rules, drop the margin line */
+.amaya-sidebar.amaya-sidebar--staff-frame.amaya-sidebar--collapsed,
+.sidebar-collapsed .amaya-sidebar.amaya-sidebar--staff-frame {
+  background:
+    radial-gradient(circle at 10px 36px,
+      var(--nb-hole) 0 4px, rgba(120, 80, 40, 0.28) 4.6px, transparent 5.6px) 0 0 / 20px 72px repeat-y,
+    repeating-linear-gradient(180deg, transparent 0 35px, var(--nb-rule) 35px 36px),
+    var(--nb-paper) !important;
+}
+
+.amaya-sidebar.amaya-sidebar--staff-frame.amaya-sidebar--collapsed::after,
+.sidebar-collapsed .amaya-sidebar.amaya-sidebar--staff-frame::after {
+  right: 6px;
+  width: 44px;
+}
+
+.amaya-sidebar.amaya-sidebar--staff-frame.amaya-sidebar--collapsed .amaya-sidebar-brand,
+.amaya-sidebar.amaya-sidebar--staff-frame.amaya-sidebar--collapsed .amaya-sidebar-nav,
+.amaya-sidebar.amaya-sidebar--staff-frame.amaya-sidebar--collapsed .amaya-sidebar-bottom,
+.sidebar-collapsed .amaya-sidebar.amaya-sidebar--staff-frame .amaya-sidebar-brand,
+.sidebar-collapsed .amaya-sidebar.amaya-sidebar--staff-frame .amaya-sidebar-nav,
+.sidebar-collapsed .amaya-sidebar.amaya-sidebar--staff-frame .amaya-sidebar-bottom {
+  padding-left: 12px;
+}
+
+.amaya-sidebar.amaya-sidebar--staff-frame.amaya-sidebar--collapsed .amaya-sidebar-link.active,
+.sidebar-collapsed .amaya-sidebar.amaya-sidebar--staff-frame .amaya-sidebar-link.active {
+  clip-path: polygon(6% 10%, 96% 2%, 100% 90%, 0 98%);
+}
+
+/* dark mode: the same notebook, read by lamplight */
+.dark-mode .amaya-sidebar.amaya-sidebar--staff-frame {
+  --nb-paper: #2a2019;
+  --nb-rule: rgba(240, 190, 120, 0.08);
+  --nb-margin: rgba(230, 130, 105, 0.35);
+  --nb-hole: #15100c;
+  --nb-ink: #f6e7cf;
+  --nb-ink-soft: #cbb08f;
+  --nb-pencil: #f0b45a;
+  --nb-marker: rgba(240, 168, 50, 0.42);
+  --nb-edge: #4a3727;
+}
+
+.dark-mode .amaya-sidebar.amaya-sidebar--staff-frame .amaya-sidebar-toggle-btn {
+  background: #33271e;
+}
+
+.dark-mode .amaya-sidebar.amaya-sidebar--staff-frame .amaya-sidebar-link--logout,
+.dark-mode .amaya-sidebar.amaya-sidebar--staff-frame .amaya-sidebar-link--logout svg {
+  color: #f0a07e;
+}
+
+@media (max-width: 900px) {
+  .amaya-sidebar.amaya-sidebar--staff-frame .amaya-sidebar-nav,
+  .amaya-sidebar.amaya-sidebar--staff-frame .amaya-sidebar-bottom,
+  .amaya-sidebar.amaya-sidebar--staff-frame .amaya-sidebar-brand {
+    padding-left: 12px;
+  }
+}

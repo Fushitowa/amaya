@@ -33,6 +33,7 @@ import "../../assets/css/staff/staff-dashboard.css";
 import "../../assets/css/portal-user.css";
 import "../../assets/css/sidebar.css";
 import "../../assets/css/sidebar-collapse.css";
+import "../../assets/css/staff/staff-dashboard-paper.css";
 
 function StaffDashboard() {
   const navigate = useNavigate();
@@ -321,7 +322,7 @@ function StaffDashboard() {
   }
 
   return (
-    <div className={`staff-dashboard ${darkMode ? "dark-mode" : ""} ${sidebarCollapsed ? "sidebar-collapsed" : ""}`}>
+    <div className={`staff-dashboard desk-paper ${darkMode ? "dark-mode" : ""} ${sidebarCollapsed ? "sidebar-collapsed" : ""}`}>
       {/* Staff Sidebar Navigation */}
       <Sidebar
         role="staff"
@@ -336,7 +337,7 @@ function StaffDashboard() {
         <header className="staff-topbar">
           <div className="topbar-left">
             <div>
-              <span className="page-label">STAFF PORTAL</span>
+              <span className="page-label">{greetingTime}, {cashierName}</span>
               <h1>Dashboard Overview</h1>
             </div>
           </div>
@@ -364,13 +365,12 @@ function StaffDashboard() {
             <section className="dashboard-card orders-card" aria-label="Recent counter orders">
             <div className="card-header">
               <div>
-                <h3>Recent Counter Orders</h3>
-                <p>Latest customer transactions received</p>
+                <h3>Recent counter orders</h3>
+                <p>Tap a ticket to see what was ordered and how it was paid.</p>
               </div>
 
               <Link to="/staff/orders" className="view-all">
-                View All Orders
-                <span>→</span>
+                View all orders
               </Link>
             </div>
 
@@ -440,10 +440,10 @@ function StaffDashboard() {
             <section className="dashboard-card waste-log-card" aria-label="Today's waste and spoilage log">
               <div className="waste-card-header">
                 <div>
-                  <h3>Today&apos;s Waste Log</h3>
+                  <h3>Today&apos;s waste log</h3>
                   <p>
                     {wasteSummary.totalWasteEventsToday || 0} logged event
-                    {(wasteSummary.totalWasteEventsToday || 0) === 1 ? "" : "s"} today · Shift inventory deductions
+                    {(wasteSummary.totalWasteEventsToday || 0) === 1 ? "" : "s"} today, deducted from shift stock
                   </p>
                 </div>
                 <button
@@ -452,7 +452,7 @@ function StaffDashboard() {
                   onClick={() => setShowWasteModal(true)}
                 >
                   <Trash2 size={15} aria-hidden="true" />
-                  Log Waste / Spoilage
+                  Log waste
                 </button>
               </div>
 
@@ -497,7 +497,7 @@ function StaffDashboard() {
                         ? "Loading today's waste records..."
                         : wasteLogsError
                           ? "Unable to load today's waste records."
-                          : "No waste or spoilage logged today. Click Log Waste / Spoilage if any stock is spilled or expired."}
+                          : "Nothing wasted yet today. If stock spills or expires, press Log waste."}
                     </span>
                   </div>
                 )}

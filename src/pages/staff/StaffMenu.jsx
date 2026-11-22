@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import {
   CakeSlice,
   ChevronUp,
@@ -34,11 +34,13 @@ import {
   normalizeBaseSizeLabel,
 } from "../../utils/cartStock.js";
 import { StaffQuantityModal } from "./StaffQuantity.jsx";
+import StaffCheckoutModal from "../../components/StaffCheckoutModal.jsx";
 
 import "../../assets/css/staff/staff-menu.css";
 import "../../assets/css/portal-user.css";
 import "../../assets/css/sidebar.css";
 import "../../assets/css/sidebar-collapse.css";
+import "../../assets/css/staff/staff-menu-paper.css";
 
 const categoryTitles = {
   all: "All Items",
@@ -87,7 +89,6 @@ function StaffMenu() {
   const cashierName = user?.displayName || "Cashier";
   const { products = [] } = useMenu() || {};
   const { orders = [] } = useOrders() || {};
-  const navigate = useNavigate();
   const location = useLocation();
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -116,6 +117,7 @@ function StaffMenu() {
     }
   });
   const [customizingItem, setCustomizingItem] = useState(null);
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState(null);
   const toastTimerRef = useRef(null);
 
@@ -388,22 +390,22 @@ function StaffMenu() {
     return order.reduce((sum, item) => sum + Number(item.price || 0) * Number(item.quantity || 0), 0);
   }, [order]);
 
+  const receiptStamp = new Date().toLocaleString("en-PH", {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+
   const handlePlaceOrder = () => {
     if (order.length === 0) return;
-
-    navigate("/staff/order-confirmation", {
-      state: {
-        order,
-        customerName: customerName.trim() || "Walk-in Customer",
-        orderType,
-        notes: customerNote.trim() || undefined,
-      },
-    });
+    setMobileCartOpen(false);
+    setCheckoutOpen(true);
   };
 
   return (
     <div
-      className={`staff-menu-page ${darkMode ? "dark-mode" : ""} ${
+      className={`staff-menu-page pos-paper ${darkMode ? "dark-mode" : ""} ${
         sidebarCollapsed ? "sidebar-collapsed" : ""
       } ${mobileNavOpen ? "mobile-nav-open" : ""} ${isMobile ? "is-mobile" : ""} ${
         mobileCartOpen ? "mobile-cart-open" : ""
@@ -448,7 +450,7 @@ function StaffMenu() {
             </button>
 
             <div className="staff-menu-top-left">
-              <span className="staff-menu-top-eyebrow">STAFF PORTAL · POS REGISTER</span>
+              <span className="staff-menu-top-eyebrow">today&rsquo;s board</span>
               <div className="staff-menu-top-heading">
                 <h1 className="staff-menu-title">Menu &amp; Quick Ordering</h1>
                 <span className="staff-menu-count-badge" aria-live="polite">
@@ -671,12 +673,19 @@ function StaffMenu() {
 
       {/* Right Cart & POS Register Panel */}
       <aside className="staff-menu-order-card">
+          <div className="pos-receipt-paper" aria-hidden="true"><span /></div>
           <div
             className="staff-menu-order-sheet-handle"
             onClick={() => setMobileCartOpen(false)}
             aria-hidden="true"
           >
             <span />
+          </div>
+          <div className="pos-receipt-masthead">
+            <strong>Amaya&rsquo;s Drinks &amp; Bites</strong>
+            <span>
+              {receiptStamp} &middot; Cashier {cashierName}
+            </span>
           </div>
           <div className="staff-menu-order-card-head">
             <div>
@@ -777,7 +786,7 @@ function StaffMenu() {
               <div className="staff-menu-empty-order">
                 <span className="empty-order-icon" aria-hidden="true"><ShoppingBag size={22} strokeWidth={1.8} /></span>
                 <strong>No items yet</strong>
-                <small>Choose a menu item to start this order.</small>
+                <small>Tap a note on the board to ring it up.</small>
               </div>
             )}
           </div>
@@ -791,6 +800,10 @@ function StaffMenu() {
               <span>Total Due</span>
               <span>₱{currentOrderTotal.toFixed(2)}</span>
             </div>
+            <div className="pos-receipt-tail" aria-hidden="true">
+              <span className="pos-receipt-barcode" />
+              <span className="pos-receipt-thanks">salamat po!</span>
+            </div>
 
             <button
               type="button"
@@ -798,7 +811,7 @@ function StaffMenu() {
               disabled={order.length === 0}
               onClick={handlePlaceOrder}
             >
-              Place Order &amp; Checkout <span aria-hidden="true">→</span>
+              Place Order &amp; Checkout
             </button>
           </footer>
       </aside>
@@ -842,6 +855,16 @@ function StaffMenu() {
       </div>
 
       {/* Staff Quantity & Modifiers Modal (Inline Popup) */}
+      {checkoutOpen && (
+        <StaffCheckoutModal
+          order={order}
+          customerName={customerName.trim() || "Walk-in Customer"}
+          orderType={orderType}
+          notes={customerNote.trim()}
+          onClose={() => setCheckoutOpen(false)}
+        />
+      )}
+
       {customizingItem && (
         <StaffQuantityModal
           product={customizingItem}

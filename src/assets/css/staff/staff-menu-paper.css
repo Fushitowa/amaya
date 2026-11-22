@@ -1,0 +1,1212 @@
+/* ==========================================================================
+   Staff POS: "the cashier's board"
+   The menu is a set of sticky notes on a kraft desk, and the current order
+   prints out on a thermal receipt that rests on the counter. Loaded after
+   staff-menu.css; every rule is scoped to .staff-menu-page.pos-paper so it
+   wins over the older layers without !important.
+   ========================================================================== */
+
+.staff-menu-page.pos-paper {
+  --desk: #eee0c8;
+  --desk-top: #f4e9d5;
+  --desk-dot: rgba(122, 82, 40, 0.17);
+  --counter: #e6d3b5;
+  --counter-edge: #d9c09b;
+
+  --ink: #2f1d11;
+  --ink-soft: #6b4a30;
+  --espresso: #3a2416;
+  --espresso-hover: #4d311e;
+  --amber: #f0a43a;
+  --amber-deep: #b8691a;
+  --rust: #b0431d;
+
+  --note-1: #ffe9a3; /* butter */
+  --note-2: #ffd5a3; /* apricot */
+  --note-3: #f8d27e; /* honey */
+  --note-4: #fbcdb4; /* peach */
+  --note-5: #fff0bf; /* lemon */
+
+  --paper: #fffdf6;
+  --paper-ink: #2b2017;
+  --paper-soft: #7c6650;
+  --paper-rule: rgba(84, 58, 36, 0.32);
+
+  --font-ui: "DM Sans", Inter, "Segoe UI", Arial, sans-serif;
+  --font-hand: Caveat, "Segoe Print", "Comic Sans MS", cursive;
+  --font-receipt: "Courier Prime", "Courier New", Courier, monospace;
+  --font-display: "Playfair Display", Georgia, serif;
+
+  background: var(--desk);
+  color: var(--ink);
+  font-family: var(--font-ui);
+}
+
+.staff-menu-page.pos-paper.dark-mode {
+  --desk: #241a13;
+  --desk-top: #2b2018;
+  --desk-dot: rgba(255, 214, 160, 0.07);
+  --counter: #1d1510;
+  --counter-edge: #3c2c20;
+
+  --note-1: #e9d58f;
+  --note-2: #e7bf8f;
+  --note-3: #deb766;
+  --note-4: #e2b6a0;
+  --note-5: #ecdca8;
+
+  --paper: #f1e8d6;
+
+  color: #f6e7cf;
+}
+
+/* -------------------------------------------------------------- the desk */
+
+.staff-menu-page.pos-paper .staff-menu-main {
+  background-color: var(--desk);
+  background-image: radial-gradient(var(--desk-dot) 1px, transparent 1.6px);
+  background-size: 22px 22px;
+}
+
+.staff-menu-page.pos-paper .staff-menu-top {
+  background: var(--desk-top);
+  border-bottom: 1.5px dashed rgba(122, 82, 40, 0.3);
+  box-shadow: none;
+}
+
+.staff-menu-page.pos-paper .staff-menu-top-eyebrow {
+  color: var(--amber-deep);
+  font-family: var(--font-hand);
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  line-height: 1;
+}
+
+.staff-menu-page.pos-paper .staff-menu-title {
+  color: var(--ink);
+  font-family: var(--font-display);
+  letter-spacing: -0.01em;
+}
+
+/* a little paper tag tied to the title */
+.staff-menu-page.pos-paper .staff-menu-count-badge {
+  padding: 3px 10px 3px 14px;
+  border: 0;
+  border-radius: 0;
+  background:
+    radial-gradient(circle at 6px 50%, var(--desk-top) 0 2.5px, transparent 3px),
+    #fff8e6;
+  color: var(--ink-soft);
+  font-family: var(--font-receipt);
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 1px 0 rgba(122, 82, 40, 0.25);
+  clip-path: polygon(9px 0, 100% 0, 100% 100%, 9px 100%, 0 50%);
+}
+
+.staff-menu-page.pos-paper .staff-menu-search input {
+  border: 1.5px solid rgba(122, 82, 40, 0.28);
+  border-radius: 3px;
+  background: #fffcf3;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  box-shadow: inset 0 -2px 0 rgba(240, 164, 58, 0.18);
+}
+
+.staff-menu-page.pos-paper .staff-menu-search input::placeholder {
+  color: #a08670;
+}
+
+.staff-menu-page.pos-paper .staff-menu-search input:focus {
+  border-color: var(--amber-deep);
+  box-shadow: 0 0 0 3px rgba(240, 164, 58, 0.25);
+}
+
+.staff-menu-page.pos-paper .staff-menu-search-icon {
+  color: var(--amber-deep);
+}
+
+.staff-menu-page.pos-paper .staff-menu-search-clear {
+  border-radius: 2px;
+  background: rgba(122, 82, 40, 0.12);
+  color: var(--ink-soft);
+}
+
+.staff-menu-page.pos-paper .staff-menu-top-utility {
+  border-color: rgba(122, 82, 40, 0.22);
+}
+
+/* ---------------------------------------------- category tabs: page flags */
+
+.staff-menu-page.pos-paper .staff-menu-category-tabs {
+  gap: 10px;
+  padding-top: 6px;
+  padding-bottom: 12px;
+}
+
+.staff-menu-page.pos-paper .category-tab-btn {
+  --flag: var(--note-3);
+  height: 40px;
+  min-height: 40px;
+  padding: 0 14px 0 11px;
+  border: 0;
+  border-left: 6px solid var(--flag);
+  border-radius: 0 3px 3px 0;
+  background: rgba(255, 252, 243, 0.92);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-weight: 700;
+  box-shadow:
+    0 1px 0 rgba(122, 82, 40, 0.22),
+    0 6px 10px -8px rgba(92, 58, 22, 0.45);
+  transition: translate 160ms ease, background-color 160ms ease;
+}
+
+.staff-menu-page.pos-paper .category-tab-btn:nth-child(5n + 2) { --flag: var(--note-2); }
+.staff-menu-page.pos-paper .category-tab-btn:nth-child(5n + 3) { --flag: var(--note-4); }
+.staff-menu-page.pos-paper .category-tab-btn:nth-child(5n + 4) { --flag: var(--note-1); }
+.staff-menu-page.pos-paper .category-tab-btn:nth-child(5n + 5) { --flag: var(--amber); }
+
+.staff-menu-page.pos-paper .category-tab-btn:hover {
+  background: #fffaf0;
+  color: var(--ink);
+  translate: 0 -1px;
+}
+
+.staff-menu-page.pos-paper .category-tab-btn.active {
+  border-left-color: var(--espresso);
+  background: var(--flag);
+  color: var(--ink);
+  translate: 0 -2px;
+  box-shadow:
+    0 1px 0 rgba(122, 82, 40, 0.3),
+    0 10px 14px -10px rgba(92, 58, 22, 0.6);
+}
+
+.staff-menu-page.pos-paper .category-tab-btn .category-tab-icon,
+.staff-menu-page.pos-paper .category-tab-btn.active .category-tab-icon {
+  background: transparent;
+  color: var(--amber-deep);
+  box-shadow: none;
+}
+
+.staff-menu-page.pos-paper .category-tab-btn.active .category-tab-icon {
+  color: var(--espresso);
+}
+
+.staff-menu-page.pos-paper .category-tab-btn .category-tab-count,
+.staff-menu-page.pos-paper .category-tab-btn.active .category-tab-count {
+  min-width: 0;
+  padding: 0 0 0 2px;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink-soft);
+  font-family: var(--font-receipt);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.staff-menu-page.pos-paper .category-tab-btn:focus-visible {
+  outline: 2px solid var(--amber-deep);
+  outline-offset: 3px;
+}
+
+/* ------------------------------------------------------- the sticky notes */
+
+.staff-menu-page.pos-paper .staff-menu-grid {
+  grid-template-columns: repeat(auto-fill, minmax(clamp(228px, 16.5vw, 262px), 1fr));
+  gap: 34px 26px;
+  padding: 14px 6px 10px;
+}
+
+.staff-menu-page.pos-paper .staff-menu-card {
+  --note: var(--note-1);
+  --tilt: -1.4deg;
+  --tape-tilt: 3deg;
+  height: auto;
+  min-height: 336px;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background:
+    linear-gradient(172deg, rgba(255, 255, 255, 0.45) 0%, rgba(255, 255, 255, 0) 38%),
+    linear-gradient(0deg, rgba(120, 72, 10, 0.07) 0%, rgba(120, 72, 10, 0) 22%),
+    var(--note);
+  rotate: var(--tilt);
+  box-shadow:
+    0 1px 1px rgba(92, 58, 22, 0.16),
+    0 16px 16px -14px rgba(92, 58, 22, 0.55);
+  transform: none;
+  transition:
+    rotate 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    translate 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms ease;
+}
+
+.staff-menu-page.pos-paper .staff-menu-card:nth-child(5n + 2) { --note: var(--note-2); --tilt: 1.1deg; --tape-tilt: -4deg; }
+.staff-menu-page.pos-paper .staff-menu-card:nth-child(5n + 3) { --note: var(--note-3); --tilt: -0.6deg; --tape-tilt: 2deg; }
+.staff-menu-page.pos-paper .staff-menu-card:nth-child(5n + 4) { --note: var(--note-4); --tilt: 1.5deg; --tape-tilt: -2deg; }
+.staff-menu-page.pos-paper .staff-menu-card:nth-child(5n + 5) { --note: var(--note-5); --tilt: -1deg; --tape-tilt: 5deg; }
+
+/* washi tape */
+.staff-menu-page.pos-paper .staff-menu-card::before {
+  content: "";
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  z-index: 4;
+  width: 84px;
+  height: 24px;
+  translate: -50% 0;
+  rotate: var(--tape-tilt);
+  background:
+    repeating-linear-gradient(-45deg,
+      rgba(232, 155, 45, 0.28) 0 5px,
+      rgba(255, 251, 238, 0.6) 5px 10px);
+  clip-path: polygon(0 6%, 5% 0, 10% 8%, 100% 0, 95% 50%, 100% 100%, 6% 94%, 0 100%, 4% 50%);
+  pointer-events: none;
+}
+
+/* the bottom-right corner, peeling up */
+.staff-menu-page.pos-paper .staff-menu-card::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  width: 26px;
+  height: 26px;
+  background:
+    linear-gradient(315deg, var(--desk) 0 50%, transparent 50%),
+    linear-gradient(315deg, transparent 50%, rgba(92, 58, 22, 0.22) 50%, rgba(255, 255, 255, 0.35) 100%),
+    var(--note);
+  background-blend-mode: normal;
+  pointer-events: none;
+}
+
+.staff-menu-page.pos-paper .staff-menu-card:hover:not(.out-of-stock) {
+  rotate: 0deg;
+  translate: 0 -4px;
+  transform: none;
+  border-color: transparent;
+  box-shadow:
+    0 1px 1px rgba(92, 58, 22, 0.16),
+    0 26px 22px -18px rgba(92, 58, 22, 0.6);
+}
+
+.staff-menu-page.pos-paper .staff-menu-card:active:not(.out-of-stock) {
+  translate: 0 -1px;
+  transform: none;
+}
+
+.staff-menu-page.pos-paper .staff-menu-card:focus-visible {
+  outline: 3px solid var(--espresso);
+  outline-offset: 5px;
+}
+
+/* in the order: circled in pen */
+.staff-menu-page.pos-paper .staff-menu-card.is-selected {
+  border-color: transparent;
+  background:
+    linear-gradient(172deg, rgba(255, 255, 255, 0.45) 0%, rgba(255, 255, 255, 0) 38%),
+    linear-gradient(0deg, rgba(120, 72, 10, 0.07) 0%, rgba(120, 72, 10, 0) 22%),
+    var(--note);
+  outline: 2px dashed var(--amber-deep);
+  outline-offset: 6px;
+  box-shadow:
+    0 1px 1px rgba(92, 58, 22, 0.16),
+    0 16px 16px -14px rgba(92, 58, 22, 0.55);
+}
+
+/* the photo: a small print stuck onto the note */
+.staff-menu-page.pos-paper .staff-menu-card-image-wrap {
+  width: calc(100% - 26px);
+  height: 150px;
+  flex: 0 0 150px;
+  margin: 20px 13px 0;
+  overflow: hidden;
+  border: 6px solid #fffdf7;
+  border-bottom-width: 9px;
+  border-radius: 0;
+  background: #f1e4cf;
+  rotate: calc(var(--tilt) * -1.3);
+  box-shadow: 0 2px 5px rgba(92, 58, 22, 0.2);
+}
+
+.staff-menu-page.pos-paper .staff-menu-card:hover:not(.out-of-stock) .staff-menu-card-image {
+  transform: scale(1.03);
+}
+
+.staff-menu-page.pos-paper .staff-menu-card-image-badges {
+  top: 6px;
+  left: 6px;
+  right: 6px;
+  align-items: flex-start;
+}
+
+.staff-menu-page.pos-paper .staff-menu-category-pill {
+  padding: 0 8px 1px;
+  border: 0;
+  border-radius: 0;
+  background: rgba(255, 253, 247, 0.94);
+  color: var(--ink);
+  font-family: var(--font-hand);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.15;
+  rotate: -3deg;
+  box-shadow: 0 1px 2px rgba(92, 58, 22, 0.25);
+}
+
+/* rubber stamps */
+.staff-menu-page.pos-paper .staff-menu-in-cart-pill,
+.staff-menu-page.pos-paper .staff-menu-out-of-stock-pill {
+  padding: 2px 7px;
+  border: 2px solid var(--rust);
+  border-radius: 2px;
+  background: rgba(255, 250, 240, 0.9);
+  color: var(--rust);
+  font-family: var(--font-receipt);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  rotate: 7deg;
+  box-shadow: none;
+}
+
+.staff-menu-page.pos-paper .staff-menu-out-of-stock-pill {
+  border-color: var(--espresso);
+  color: var(--espresso);
+  rotate: -6deg;
+}
+
+.staff-menu-page.pos-paper .staff-menu-card-body,
+.staff-menu-page.pos-paper.dark-mode .staff-menu-card-body {
+  gap: 6px;
+  padding: 14px 18px 18px;
+  background: transparent;
+}
+
+.staff-menu-page.pos-paper .staff-menu-card-title {
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 16.5px;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+}
+
+.staff-menu-page.pos-paper .staff-menu-card-price {
+  padding: 1px 6px;
+  border: 1.5px dashed rgba(90, 46, 14, 0.4);
+  border-radius: 0;
+  background: rgba(255, 255, 255, 0.5);
+  color: #5a2e0e;
+  font-family: var(--font-receipt);
+  font-size: 14.5px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.staff-menu-page.pos-paper .staff-menu-card-desc {
+  color: var(--ink-soft);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.staff-menu-page.pos-paper .staff-menu-card-actions {
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1.5px dashed rgba(90, 46, 14, 0.25);
+}
+
+.staff-menu-page.pos-paper .staff-menu-card-btn-custom {
+  height: 38px;
+  border: 1.5px solid rgba(58, 36, 22, 0.4);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--espresso);
+  font-family: var(--font-ui);
+  font-weight: 700;
+  box-shadow: none;
+}
+
+.staff-menu-page.pos-paper .staff-menu-card-btn-custom:hover {
+  border-color: var(--espresso);
+  background: rgba(255, 255, 255, 0.5);
+  color: var(--espresso);
+}
+
+.staff-menu-page.pos-paper .staff-menu-card-btn-add,
+.staff-menu-page.pos-paper .staff-menu-card.is-selected .staff-menu-card-btn-add {
+  height: 38px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--espresso);
+  color: #ffe2a6;
+  font-family: var(--font-ui);
+  font-weight: 800;
+  box-shadow: 0 2px 0 #1d110a;
+  transition: background-color 160ms ease, translate 120ms ease, box-shadow 120ms ease;
+}
+
+.staff-menu-page.pos-paper .staff-menu-card:hover:not(.out-of-stock) .staff-menu-card-btn-add:not(:disabled),
+.staff-menu-page.pos-paper .staff-menu-card-btn-add:hover:not(:disabled) {
+  background: var(--espresso-hover);
+}
+
+.staff-menu-page.pos-paper .staff-menu-card-btn-add:active:not(:disabled) {
+  translate: 0 2px;
+  box-shadow: 0 0 0 #1d110a;
+}
+
+.staff-menu-page.pos-paper .staff-menu-card-btn-add:disabled {
+  background: rgba(58, 36, 22, 0.18);
+  color: rgba(58, 36, 22, 0.55);
+  box-shadow: none;
+}
+
+.staff-menu-page.pos-paper .staff-menu-card-btn-custom:focus-visible,
+.staff-menu-page.pos-paper .staff-menu-card-btn-add:focus-visible {
+  outline: 2px solid var(--espresso);
+  outline-offset: 2px;
+}
+
+/* sold out: a faded note, crossed off */
+.staff-menu-page.pos-paper .staff-menu-card.out-of-stock:nth-child(n) {
+  --note: #e7ddcd;
+}
+
+.staff-menu-page.pos-paper .staff-menu-card.out-of-stock,
+.staff-menu-page.pos-paper.dark-mode .staff-menu-card.out-of-stock {
+  border: 0;
+  background:
+    linear-gradient(172deg, rgba(255, 255, 255, 0.4) 0%, rgba(255, 255, 255, 0) 38%),
+    var(--note);
+  opacity: 0.85;
+  filter: saturate(0.6);
+  cursor: not-allowed;
+}
+
+.staff-menu-page.pos-paper .staff-menu-card.out-of-stock .staff-menu-card-image {
+  filter: grayscale(0.85);
+}
+
+.staff-menu-page.pos-paper .staff-menu-card.out-of-stock .staff-menu-card-title {
+  color: var(--ink-soft);
+  text-decoration: line-through 2px rgba(176, 67, 29, 0.6);
+}
+
+/* nothing matches: a lone blank note */
+.staff-menu-page.pos-paper .staff-menu-empty {
+  max-width: 340px;
+  border: 0;
+  border-radius: 0;
+  background: var(--note-5);
+  rotate: -1deg;
+  box-shadow: 0 16px 16px -14px rgba(92, 58, 22, 0.55);
+}
+
+.staff-menu-page.pos-paper .staff-menu-empty p {
+  color: var(--ink);
+  font-family: var(--font-hand);
+  font-size: 22px;
+}
+
+.staff-menu-page.pos-paper .staff-menu-empty-reset {
+  border-radius: 3px;
+  background: var(--espresso);
+  color: #ffe2a6;
+}
+
+/* ------------------------------------------------------ the receipt panel */
+
+.staff-menu-page.pos-paper .staff-menu-order-card,
+.staff-menu-page.pos-paper.dark-mode .staff-menu-order-card {
+  isolation: isolate;
+  padding: 34px 34px 18px;
+  border-left: 1.5px solid var(--counter-edge);
+  background:
+    repeating-linear-gradient(90deg, rgba(92, 58, 22, 0.035) 0 2px, transparent 2px 7px),
+    var(--counter);
+  color: var(--paper-ink);
+  font-family: var(--font-receipt);
+}
+
+/* paper roll: the wrapper casts the shadow, the span is cut to shape */
+.staff-menu-page.pos-paper .pos-receipt-paper {
+  position: absolute;
+  inset: 14px 14px 88px;
+  z-index: -1;
+  filter:
+    drop-shadow(0 1px 1px rgba(92, 58, 22, 0.18))
+    drop-shadow(0 10px 14px rgba(92, 58, 22, 0.22));
+  pointer-events: none;
+}
+
+.staff-menu-page.pos-paper .pos-receipt-paper > span {
+  --tooth: 7px;
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.025), transparent 12%, transparent 88%, rgba(0, 0, 0, 0.025)),
+    var(--paper);
+  -webkit-mask:
+    conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / calc(2 * var(--tooth)) 51% repeat-x,
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / calc(2 * var(--tooth)) 51% repeat-x;
+  mask:
+    conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / calc(2 * var(--tooth)) 51% repeat-x,
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / calc(2 * var(--tooth)) 51% repeat-x;
+}
+
+.staff-menu-page.pos-paper .pos-receipt-masthead {
+  display: grid;
+  gap: 3px;
+  flex: 0 0 auto;
+  padding: 4px 0 12px;
+  border-bottom: 1.5px dashed var(--paper-rule);
+  text-align: center;
+}
+
+.staff-menu-page.pos-paper .pos-receipt-masthead strong {
+  color: var(--paper-ink);
+  font-family: var(--font-receipt);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.staff-menu-page.pos-paper .pos-receipt-masthead span {
+  color: var(--paper-soft);
+  font-size: 11.5px;
+}
+
+.staff-menu-page.pos-paper .staff-menu-order-card-head,
+.staff-menu-page.pos-paper.dark-mode .staff-menu-order-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 0 10px;
+  border-bottom: 1.5px dashed var(--paper-rule);
+}
+
+.staff-menu-page.pos-paper .order-label,
+.staff-menu-page.pos-paper.dark-mode .order-label {
+  display: block;
+  color: var(--paper-ink);
+  font-family: var(--font-receipt);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.staff-menu-page.pos-paper .order-count,
+.staff-menu-page.pos-paper.dark-mode .order-count {
+  display: block;
+  color: var(--paper-soft);
+  font-family: var(--font-receipt);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.staff-menu-page.pos-paper .staff-menu-order-status,
+.staff-menu-page.pos-paper.dark-mode .staff-menu-order-status {
+  padding: 1px 8px;
+  border: 2px solid var(--rust);
+  border-radius: 2px;
+  background: transparent;
+  color: var(--rust);
+  font-family: var(--font-receipt);
+  font-size: 12px;
+  font-weight: 700;
+  rotate: -7deg;
+  opacity: 0.85;
+}
+
+.staff-menu-page.pos-paper .staff-menu-order-setup,
+.staff-menu-page.pos-paper.dark-mode .staff-menu-order-setup {
+  gap: 12px;
+  padding: 12px 0;
+  border: 0;
+  background: transparent;
+}
+
+.staff-menu-page.pos-paper .staff-menu-field-label {
+  color: var(--paper-soft);
+  font-family: var(--font-receipt);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* order type: tick boxes, like a paper form */
+.staff-menu-page.pos-paper .staff-menu-order-types,
+.staff-menu-page.pos-paper.dark-mode .staff-menu-order-types {
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.staff-menu-page.pos-paper .staff-menu-order-type,
+.staff-menu-page.pos-paper.dark-mode .staff-menu-order-type {
+  justify-content: flex-start;
+  gap: 9px;
+  min-height: 34px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--paper-ink);
+  font-family: var(--font-receipt);
+  font-size: 14px;
+  font-weight: 400;
+  box-shadow: none;
+}
+
+.staff-menu-page.pos-paper .staff-menu-order-type svg {
+  display: none;
+}
+
+.staff-menu-page.pos-paper .staff-menu-order-type::before {
+  content: "";
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  flex: 0 0 17px;
+  border: 1.5px solid var(--paper-ink);
+  color: var(--paper);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.staff-menu-page.pos-paper .staff-menu-order-type.active,
+.staff-menu-page.pos-paper.dark-mode .staff-menu-order-type.active {
+  background: transparent;
+  color: var(--paper-ink);
+  font-weight: 700;
+  box-shadow: none;
+}
+
+.staff-menu-page.pos-paper .staff-menu-order-type.active::before {
+  content: "\2713";
+  background: var(--paper-ink);
+}
+
+.staff-menu-page.pos-paper .staff-menu-order-type:hover:not(.active) {
+  background: rgba(240, 164, 58, 0.12);
+}
+
+.staff-menu-page.pos-paper .staff-menu-order-type:focus-visible {
+  outline: 2px solid var(--amber-deep);
+  outline-offset: 1px;
+}
+
+/* customer: label .......... name */
+.staff-menu-page.pos-paper .staff-menu-order-customer-row,
+.staff-menu-page.pos-paper.dark-mode .staff-menu-order-customer-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.staff-menu-page.pos-paper .staff-menu-order-customer-row::after {
+  content: "";
+  order: 1;
+  flex: 1 1 auto;
+  border-bottom: 2px dotted var(--paper-rule);
+  translate: 0 -4px;
+}
+
+.staff-menu-page.pos-paper .staff-menu-customer-pill,
+.staff-menu-page.pos-paper.dark-mode .staff-menu-customer-pill {
+  order: 2;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--paper-ink);
+  font-family: var(--font-receipt);
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow: none;
+}
+
+/* kitchen note: handwriting on ruled lines */
+.staff-menu-page.pos-paper .staff-menu-order-field textarea,
+.staff-menu-page.pos-paper.dark-mode .staff-menu-order-field textarea {
+  min-height: 56px;
+  padding: 2px 6px;
+  border: 0;
+  border-bottom: 1.5px dashed var(--paper-rule);
+  border-radius: 0;
+  background:
+    repeating-linear-gradient(180deg, transparent 0 25px, rgba(84, 58, 36, 0.16) 25px 26px);
+  color: #3d2a8a;
+  font-family: var(--font-hand);
+  font-size: 21px;
+  line-height: 26px;
+  box-shadow: none;
+  resize: none;
+}
+
+.staff-menu-page.pos-paper .staff-menu-order-field textarea::placeholder {
+  color: #a8957f;
+}
+
+.staff-menu-page.pos-paper .staff-menu-order-field textarea:focus {
+  border-bottom-color: var(--amber-deep);
+  outline: none;
+  box-shadow: 0 2px 0 rgba(240, 164, 58, 0.35);
+}
+
+.staff-menu-page.pos-paper .staff-menu-order-list-heading {
+  padding: 10px 0 6px;
+  border-top: 1.5px dashed var(--paper-rule);
+}
+
+.staff-menu-page.pos-paper .staff-menu-order-list-heading h2,
+.staff-menu-page.pos-paper.dark-mode .staff-menu-order-list-heading h2 {
+  color: var(--paper-ink);
+  font-family: var(--font-receipt);
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.staff-menu-page.pos-paper .clear-order-button,
+.staff-menu-page.pos-paper.dark-mode .clear-order-button {
+  padding: 2px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--rust);
+  font-family: var(--font-receipt);
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.staff-menu-page.pos-paper .staff-menu-order-list {
+  padding: 0 4px 6px 0;
+  gap: 0;
+}
+
+.staff-menu-page.pos-paper .staff-menu-order-row,
+.staff-menu-page.pos-paper.dark-mode .staff-menu-order-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  padding: 9px 0;
+  border: 0;
+  border-bottom: 1px dotted var(--paper-rule);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.staff-menu-page.pos-paper .staff-menu-order-thumb {
+  display: none;
+}
+
+.staff-menu-page.pos-paper .staff-menu-order-item-title,
+.staff-menu-page.pos-paper.dark-mode .staff-menu-order-item-title {
+  color: var(--paper-ink);
+  font-family: var(--font-receipt);
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.staff-menu-page.pos-paper .staff-menu-order-item-meta,
+.staff-menu-page.pos-paper .staff-menu-order-item-note {
+  color: var(--paper-soft);
+  font-family: var(--font-receipt);
+  font-size: 12px;
+}
+
+.staff-menu-page.pos-paper .staff-menu-order-item-price,
+.staff-menu-page.pos-paper.dark-mode .staff-menu-order-item-price {
+  color: var(--paper-ink);
+  font-family: var(--font-receipt);
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.staff-menu-page.pos-paper .staff-menu-order-quantity {
+  align-items: center;
+  gap: 5px;
+}
+
+.staff-menu-page.pos-paper .staff-menu-order-quantity button,
+.staff-menu-page.pos-paper.dark-mode .staff-menu-order-quantity button {
+  width: 26px;
+  height: 26px;
+  border: 1.5px solid var(--paper-ink);
+  border-radius: 2px;
+  background: transparent;
+  color: var(--paper-ink);
+  font-family: var(--font-receipt);
+  font-size: 15px;
+  font-weight: 700;
+  box-shadow: none;
+}
+
+.staff-menu-page.pos-paper .staff-menu-order-quantity button:hover {
+  background: var(--paper-ink);
+  color: var(--paper);
+}
+
+.staff-menu-page.pos-paper .staff-menu-order-quantity span,
+.staff-menu-page.pos-paper.dark-mode .staff-menu-order-quantity span {
+  min-width: 20px;
+  color: var(--paper-ink);
+  font-family: var(--font-receipt);
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.staff-menu-page.pos-paper .staff-menu-order-quantity .staff-menu-remove-item,
+.staff-menu-page.pos-paper.dark-mode .staff-menu-order-quantity .staff-menu-remove-item {
+  border-color: transparent;
+  color: var(--rust);
+}
+
+.staff-menu-page.pos-paper .staff-menu-order-quantity .staff-menu-remove-item:hover {
+  background: rgba(176, 67, 29, 0.12);
+  color: var(--rust);
+}
+
+.staff-menu-page.pos-paper .staff-menu-empty-order {
+  gap: 6px;
+  color: var(--paper-soft);
+}
+
+.staff-menu-page.pos-paper .staff-menu-empty-order .empty-order-icon {
+  width: 46px;
+  height: 46px;
+  margin: 0 auto 4px;
+  border: 1.5px dashed var(--paper-rule);
+  border-radius: 0;
+  background: transparent;
+  color: var(--amber-deep);
+}
+
+.staff-menu-page.pos-paper .staff-menu-empty-order strong {
+  color: var(--paper-ink);
+  font-family: var(--font-receipt);
+  font-size: 14px;
+}
+
+.staff-menu-page.pos-paper .staff-menu-empty-order small {
+  color: var(--paper-soft);
+  font-family: var(--font-hand);
+  font-size: 19px;
+}
+
+.staff-menu-page.pos-paper .staff-menu-order-footer,
+.staff-menu-page.pos-paper.dark-mode .staff-menu-order-footer {
+  padding-top: 10px;
+  border-top: 1.5px dashed var(--paper-rule);
+  background: transparent;
+}
+
+.staff-menu-page.pos-paper .staff-menu-summary-line,
+.staff-menu-page.pos-paper.dark-mode .staff-menu-summary-line {
+  padding: 3px 0;
+  color: var(--paper-soft);
+  font-family: var(--font-receipt);
+  font-size: 13.5px;
+}
+
+.staff-menu-page.pos-paper .staff-menu-summary-total,
+.staff-menu-page.pos-paper.dark-mode .staff-menu-summary-total {
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 3px double var(--paper-ink);
+  background: transparent;
+  color: var(--paper-ink);
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.staff-menu-page.pos-paper .staff-menu-summary-total span:last-child,
+.staff-menu-page.pos-paper.dark-mode .staff-menu-summary-total span:last-child {
+  color: var(--paper-ink);
+}
+
+.staff-menu-page.pos-paper .pos-receipt-tail {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 14px 0 4px;
+}
+
+.staff-menu-page.pos-paper .pos-receipt-barcode {
+  width: 72%;
+  height: 30px;
+  opacity: 0.82;
+  background: repeating-linear-gradient(90deg,
+    var(--paper-ink) 0 2px, transparent 2px 4px,
+    var(--paper-ink) 4px 5px, transparent 5px 8px,
+    var(--paper-ink) 8px 11px, transparent 11px 12px,
+    var(--paper-ink) 12px 13px, transparent 13px 16px,
+    var(--paper-ink) 16px 17px, transparent 17px 18px,
+    var(--paper-ink) 18px 20px, transparent 20px 23px);
+}
+
+.staff-menu-page.pos-paper .pos-receipt-thanks {
+  color: var(--amber-deep);
+  font-family: var(--font-hand);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1;
+  rotate: -3deg;
+}
+
+/* sits on the counter, just under the paper */
+.staff-menu-page.pos-paper .staff-menu-submit-order,
+.staff-menu-page.pos-paper.dark-mode .staff-menu-submit-order {
+  width: calc(100% + 40px);
+  min-height: 52px;
+  height: 52px;
+  margin: 34px -20px 0;
+  border: 0;
+  border-radius: 4px;
+  background: var(--espresso);
+  color: #ffe2a6;
+  font-family: var(--font-ui);
+  font-size: 15.5px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  box-shadow:
+    0 3px 0 #1d110a,
+    0 12px 18px -12px rgba(29, 17, 10, 0.7);
+  transition: background-color 160ms ease, translate 120ms ease, box-shadow 120ms ease;
+}
+
+.staff-menu-page.pos-paper .staff-menu-submit-order:hover:not(:disabled),
+.staff-menu-page.pos-paper.dark-mode .staff-menu-submit-order:hover:not(:disabled) {
+  background: var(--espresso-hover);
+  transform: none;
+}
+
+.staff-menu-page.pos-paper .staff-menu-submit-order:active:not(:disabled) {
+  translate: 0 3px;
+  box-shadow: 0 0 0 #1d110a;
+}
+
+.staff-menu-page.pos-paper .staff-menu-submit-order:disabled,
+.staff-menu-page.pos-paper.dark-mode .staff-menu-submit-order:disabled {
+  background: rgba(58, 36, 22, 0.22);
+  color: rgba(58, 36, 22, 0.55);
+  box-shadow: none;
+}
+
+.staff-menu-page.pos-paper .staff-menu-submit-order:focus-visible {
+  outline: 3px solid var(--amber-deep);
+  outline-offset: 3px;
+}
+
+.staff-menu-page.pos-paper.dark-mode .staff-menu-submit-order:disabled {
+  background: rgba(255, 226, 166, 0.12);
+  color: rgba(255, 226, 166, 0.45);
+}
+
+.staff-menu-page.pos-paper .staff-menu-cart-close {
+  border-radius: 2px;
+  background: transparent;
+  color: var(--paper-ink);
+}
+
+/* the toast prints like a little ticket */
+.staff-menu-page.pos-paper .staff-menu-toast {
+  border-radius: 2px;
+  background: var(--espresso);
+  color: #ffe2a6;
+  font-family: var(--font-receipt);
+  font-weight: 700;
+}
+
+/* --------------------------------------------------------------- dark mode */
+
+.staff-menu-page.pos-paper.dark-mode .staff-menu-top {
+  border-bottom-color: rgba(255, 214, 160, 0.14);
+}
+
+.staff-menu-page.pos-paper.dark-mode .staff-menu-title,
+.staff-menu-page.pos-paper.dark-mode .staff-menu-user-info strong {
+  color: #f6e7cf;
+}
+
+.staff-menu-page.pos-paper.dark-mode .staff-menu-top-eyebrow {
+  color: var(--amber);
+}
+
+.staff-menu-page.pos-paper.dark-mode .staff-menu-search input {
+  border-color: rgba(255, 214, 160, 0.18);
+  background: #2f241b;
+  color: #f6e7cf;
+}
+
+.staff-menu-page.pos-paper.dark-mode .category-tab-btn {
+  background: rgba(255, 244, 222, 0.08);
+  color: #f6e7cf;
+}
+
+.staff-menu-page.pos-paper.dark-mode .category-tab-btn:hover {
+  background: rgba(255, 244, 222, 0.14);
+  color: #f6e7cf;
+}
+
+.staff-menu-page.pos-paper.dark-mode .category-tab-btn .category-tab-count {
+  color: #cbb08f;
+}
+
+.staff-menu-page.pos-paper.dark-mode .category-tab-btn.active {
+  background: var(--flag);
+  color: var(--ink);
+}
+
+.staff-menu-page.pos-paper.dark-mode .category-tab-btn.active .category-tab-count {
+  color: var(--ink);
+}
+
+.staff-menu-page.pos-paper.dark-mode .staff-menu-count-badge {
+  background:
+    radial-gradient(circle at 6px 50%, var(--desk-top) 0 2.5px, transparent 3px),
+    #3a2c20;
+  color: #f0d9b5;
+  box-shadow: none;
+}
+
+/* notes keep their dark ink in dark mode; they're paper */
+.staff-menu-page.pos-paper.dark-mode .staff-menu-card,
+.staff-menu-page.pos-paper.dark-mode .staff-menu-card:hover:not(.out-of-stock) {
+  border-color: transparent;
+}
+
+.staff-menu-page.pos-paper.dark-mode .staff-menu-card-title {
+  color: var(--ink);
+}
+
+.staff-menu-page.pos-paper.dark-mode .staff-menu-card-desc {
+  color: var(--ink-soft);
+}
+
+.staff-menu-page.pos-paper.dark-mode .staff-menu-card-price {
+  border-color: rgba(90, 46, 14, 0.4);
+  background: rgba(255, 255, 255, 0.4);
+  color: #5a2e0e;
+}
+
+.staff-menu-page.pos-paper.dark-mode .staff-menu-card-actions {
+  border-top-color: rgba(90, 46, 14, 0.25);
+}
+
+.staff-menu-page.pos-paper.dark-mode .staff-menu-card-btn-custom,
+.staff-menu-page.pos-paper.dark-mode .staff-menu-card-btn-custom:hover {
+  border-color: rgba(58, 36, 22, 0.45);
+  background: transparent;
+  color: var(--espresso);
+}
+
+.staff-menu-page.pos-paper.dark-mode .staff-menu-card-image-wrap {
+  border-color: #f4ead8;
+  background: #d9c8ad;
+}
+
+.staff-menu-page.pos-paper.dark-mode .staff-menu-category-pill {
+  border: 0;
+  background: rgba(255, 253, 247, 0.94);
+  color: var(--ink);
+}
+
+.staff-menu-page.pos-paper.dark-mode .staff-menu-card.out-of-stock:nth-child(n) {
+  --note: #b5a690;
+}
+
+/* staff-menu.css paints dark sold-out cards red with !important */
+.staff-menu-page.pos-paper.dark-mode .staff-menu-card.out-of-stock {
+  border-color: transparent !important;
+  background:
+    linear-gradient(172deg, rgba(255, 255, 255, 0.4) 0%, rgba(255, 255, 255, 0) 38%),
+    var(--note) !important;
+  box-shadow: 0 16px 16px -14px rgba(0, 0, 0, 0.6) !important;
+}
+
+.staff-menu-page.pos-paper.dark-mode .staff-menu-card.out-of-stock .staff-menu-card-title,
+.staff-menu-page.pos-paper.dark-mode .staff-menu-card.out-of-stock .staff-menu-card-desc {
+  color: var(--ink-soft);
+}
+
+/* ---------------------------------------------------------- small screens */
+
+@media (max-width: 800px) {
+  .staff-menu-page.pos-paper .staff-menu-grid {
+    gap: 28px 18px;
+  }
+
+  .staff-menu-page.pos-paper .staff-menu-order-card,
+  .staff-menu-page.pos-paper.dark-mode .staff-menu-order-card {
+    padding: 30px 30px 16px;
+  }
+
+  .staff-menu-page.pos-paper .pos-receipt-paper {
+    inset: 14px 12px 84px;
+  }
+}
+
+@media (max-width: 560px) {
+  .staff-menu-page.pos-paper .staff-menu-grid {
+    gap: 24px 12px;
+    padding-inline: 2px;
+  }
+
+  .staff-menu-page.pos-paper .staff-menu-card {
+    min-height: 0;
+  }
+
+  .staff-menu-page.pos-paper .staff-menu-card::before {
+    width: 60px;
+    height: 20px;
+    top: -10px;
+  }
+
+  .staff-menu-page.pos-paper .staff-menu-card-image-wrap {
+    width: calc(100% - 16px);
+    height: 110px;
+    flex-basis: 110px;
+    margin: 14px 8px 0;
+    border-width: 4px 4px 6px;
+  }
+
+  .staff-menu-page.pos-paper .staff-menu-card-body {
+    padding: 10px 10px 12px;
+  }
+
+  .staff-menu-page.pos-paper .staff-menu-card-title {
+    font-size: 14.5px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .staff-menu-page.pos-paper .staff-menu-card,
+  .staff-menu-page.pos-paper .category-tab-btn,
+  .staff-menu-page.pos-paper .staff-menu-card-btn-add,
+  .staff-menu-page.pos-paper .staff-menu-submit-order {
+    transition: none;
+  }
+
+  .staff-menu-page.pos-paper .staff-menu-card:hover:not(.out-of-stock) {
+    translate: none;
+  }
+}

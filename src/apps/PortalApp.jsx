@@ -6,7 +6,6 @@ import StaffMenu from "../pages/staff/StaffMenu.jsx";
 import StaffOrder from "../pages/staff/StaffOrder.jsx";
 import StaffDashboard from "../pages/staff/StaffDashboard.jsx";
 import StaffSetting from "../pages/staff/StaffSetting.jsx";
-import StaffOrderConfirmation from "../pages/staff/StaffOrderConfirmation.jsx";
 import StaffReceipt from "../pages/staff/StaffReceipt.jsx";
 import StaffQuantity from "../pages/staff/StaffQuantity.jsx";
 import AdminDashboard from "../pages/admin/AdminDashboard.jsx";
@@ -39,7 +38,7 @@ export default function PortalApp() {
             <Route path="/staff/orders" element={<StaffOrder />} />
             <Route path="/staff/dashboard" element={<StaffDashboard />} />
             <Route path="/staff/settings" element={<StaffSetting />} />
-            <Route path="/staff/order-confirmation" element={<StaffOrderConfirmation />} />
+            <Route path="/staff/order-confirmation" element={<Navigate to="/staff/menu" replace />} />
             <Route path="/staff/receipt" element={<StaffReceipt />} />
             <Route path="/staff/quantity" element={<StaffQuantity />} />
             <Route path="/staff/expenses/new" element={<StaffExpenseRecord />} />

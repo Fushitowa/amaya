@@ -1,0 +1,696 @@
+/* ==========================================================================
+   Staff dashboard: "the shift desk"
+   Same kraft desk as the POS board, different stationery:
+   - recent orders are tear-off ticket stubs tucked in a manila folder
+   - the four counts are a tally sheet held on a clipboard
+   - the waste log is a yellow legal pad
+   Loaded after staff-dashboard.css; scoped to .staff-dashboard.desk-paper.
+   ========================================================================== */
+
+.staff-dashboard.desk-paper {
+  --desk: #eee0c8;
+  --desk-top: #f4e9d5;
+  --desk-dot: rgba(122, 82, 40, 0.17);
+
+  --ink: #2f1d11;
+  --ink-soft: #6b4a30;
+  --pencil: #b8691a;
+  --espresso: #3a2416;
+  --rust: #b0431d;
+
+  --folder: #ecd39f;
+  --folder-edge: #d8b877;
+  --ticket: #fffaf0;
+  --ticket-ink: #2b2017;
+  --ticket-soft: #7c6650;
+  --perf: rgba(84, 58, 36, 0.35);
+
+  --board: #95633a;
+  --board-grain: rgba(60, 32, 12, 0.12);
+  --sheet: #fffdf6;
+  --sheet-rule: rgba(176, 130, 80, 0.2);
+
+  --pad: #fff3bd;
+  --pad-rule: rgba(150, 112, 50, 0.22);
+  --pad-margin: rgba(214, 92, 70, 0.55);
+  --pad-band: #8a3a1c;
+
+  --ink-green: #2f7a43;
+  --ink-blue: #2f5b8f;
+  --ink-amber: #b8691a;
+
+  --font-ui: "DM Sans", Inter, "Segoe UI", Arial, sans-serif;
+  --font-hand: Caveat, "Segoe Print", "Comic Sans MS", cursive;
+  --font-receipt: "Courier Prime", "Courier New", Courier, monospace;
+  --font-display: "Playfair Display", Georgia, serif;
+
+  background-color: var(--desk);
+  background-image: radial-gradient(var(--desk-dot) 1px, transparent 1.6px);
+  background-size: 22px 22px;
+  color: var(--ink);
+  font-family: var(--font-ui);
+}
+
+.staff-dashboard.desk-paper.dark-mode {
+  --desk: #241a13;
+  --desk-top: #2b2018;
+  --desk-dot: rgba(255, 214, 160, 0.07);
+
+  --folder: #6a5130;
+  --folder-edge: #7d6038;
+  --ticket: #f1e8d6;
+
+  --board: #4d331f;
+  --board-grain: rgba(0, 0, 0, 0.2);
+  --sheet: #f1e8d6;
+
+  --pad: #e8d99a;
+  --pad-band: #6e2d15;
+
+  color: #f6e7cf;
+}
+
+.staff-dashboard.desk-paper > .staff-main,
+.staff-dashboard.desk-paper.dark-mode > .staff-main {
+  background: transparent;
+}
+
+/* ------------------------------------------------------------------ top */
+
+.staff-dashboard.desk-paper .staff-topbar,
+.staff-dashboard.desk-paper.dark-mode .staff-topbar {
+  background: var(--desk-top);
+  border-bottom: 1.5px dashed rgba(122, 82, 40, 0.3);
+  box-shadow: none;
+}
+
+.staff-dashboard.desk-paper .staff-topbar .page-label,
+.staff-dashboard.desk-paper.dark-mode .staff-topbar .page-label {
+  color: var(--pencil);
+  font-family: var(--font-hand);
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  line-height: 1;
+}
+
+.staff-dashboard.desk-paper .staff-topbar h1 {
+  color: var(--ink);
+  font-family: var(--font-display);
+}
+
+.staff-dashboard.desk-paper .sd-expense-log-link {
+  border: 1.5px solid rgba(122, 82, 40, 0.3);
+  border-radius: 3px;
+  background: #fffcf3;
+  color: var(--ink);
+  box-shadow: 2px 2px 0 rgba(122, 82, 40, 0.18);
+}
+
+.staff-dashboard.desk-paper .sd-expense-log-link:hover {
+  background: #fff4dc;
+}
+
+.staff-dashboard.desk-paper.dark-mode .staff-topbar h1,
+.staff-dashboard.desk-paper.dark-mode .staff-user-info strong {
+  color: #f6e7cf;
+}
+
+.staff-dashboard.desk-paper.dark-mode .sd-expense-log-link {
+  border-color: rgba(255, 214, 160, 0.22);
+  background: #33271e;
+  color: #f6e7cf;
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.3);
+}
+
+.staff-dashboard.desk-paper.dark-mode .sd-expense-log-link:hover {
+  background: #3d2f24;
+}
+
+.staff-dashboard.desk-paper .dashboard-content {
+  gap: 26px;
+  padding-top: 40px;
+}
+
+/* -------------------------------------------- recent orders: manila folder */
+
+.staff-dashboard.desk-paper .dashboard-card.orders-card,
+.staff-dashboard.desk-paper.dark-mode .dashboard-card.orders-card {
+  overflow: visible;
+  padding-top: 0;
+  border: 0;
+  border-radius: 0 4px 4px 4px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0) 120px),
+    var(--folder);
+  color: var(--ink);
+  box-shadow:
+    0 1px 0 var(--folder-edge),
+    0 18px 22px -18px rgba(92, 58, 22, 0.55);
+}
+
+/* the folder tab, replacing the old spiral strip */
+.staff-dashboard.desk-paper .dashboard-card.orders-card::before,
+.staff-dashboard.desk-paper.dark-mode .dashboard-card.orders-card::before {
+  top: -20px;
+  left: 0;
+  right: auto;
+  width: 220px;
+  height: 21px;
+  border: 0;
+  background: var(--folder);
+  background-image: none;
+  clip-path: polygon(0 0, 88% 0, 100% 100%, 0 100%);
+  border-radius: 4px 0 0 0;
+}
+
+.staff-dashboard.desk-paper .orders-card .card-header,
+.staff-dashboard.desk-paper.dark-mode .orders-card .card-header {
+  align-items: flex-end;
+  padding: 14px 24px 12px;
+  border-bottom: 0;
+}
+
+.staff-dashboard.desk-paper .orders-card .card-header h3,
+.staff-dashboard.desk-paper.dark-mode .orders-card .card-header h3 {
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 21px;
+  font-weight: 700;
+}
+
+.staff-dashboard.desk-paper .orders-card .card-header p,
+.staff-dashboard.desk-paper.dark-mode .orders-card .card-header p {
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.staff-dashboard.desk-paper.dark-mode .orders-card .card-header h3 {
+  color: #fbeed6;
+}
+
+.staff-dashboard.desk-paper.dark-mode .orders-card .card-header p {
+  color: #e2c99f;
+}
+
+.staff-dashboard.desk-paper .orders-card .view-all {
+  border: 0;
+  background: transparent;
+  color: var(--espresso);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: var(--pencil);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+.staff-dashboard.desk-paper.dark-mode .orders-card .view-all {
+  color: #fbeed6;
+}
+
+/* column heads typed like a docket */
+.staff-dashboard.desk-paper .orders-bar-head,
+.staff-dashboard.desk-paper.dark-mode .orders-bar-head {
+  margin: 0 24px 4px;
+  padding: 6px 18px 8px;
+  border: 0;
+  border-bottom: 1.5px dashed rgba(92, 58, 22, 0.35);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink-soft);
+  font-family: var(--font-receipt);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.staff-dashboard.desk-paper.dark-mode .orders-bar-head {
+  border-bottom-color: rgba(255, 230, 190, 0.3);
+  color: #e2c99f;
+}
+
+.staff-dashboard.desk-paper .orders-card .orders-table {
+  gap: 12px;
+  padding: 12px 24px 22px;
+}
+
+.staff-dashboard.desk-paper .orders-card .orders-table::-webkit-scrollbar-thumb {
+  background: rgba(92, 58, 22, 0.3);
+}
+
+/* each order: a tear-off ticket with a perforated stub */
+.staff-dashboard.desk-paper .orders-bar-row,
+.staff-dashboard.desk-paper.dark-mode .orders-bar-row {
+  position: relative;
+  padding: 12px 18px;
+  border: 0;
+  border-radius: 2px;
+  background:
+    linear-gradient(90deg, rgba(240, 164, 58, 0.16) 0 6px, transparent 6px),
+    var(--ticket);
+  color: var(--ticket-ink);
+  box-shadow:
+    0 1px 0 rgba(92, 58, 22, 0.2),
+    0 8px 10px -9px rgba(92, 58, 22, 0.5);
+  transition: translate 160ms ease, box-shadow 160ms ease;
+}
+
+.staff-dashboard.desk-paper .orders-bar-row:hover,
+.staff-dashboard.desk-paper.dark-mode .orders-bar-row:hover {
+  border-color: transparent;
+  background:
+    linear-gradient(90deg, rgba(240, 164, 58, 0.5) 0 6px, transparent 6px),
+    var(--ticket);
+  transform: none;
+  translate: 0 -2px;
+  box-shadow:
+    0 1px 0 rgba(92, 58, 22, 0.2),
+    0 14px 14px -10px rgba(92, 58, 22, 0.55);
+}
+
+.staff-dashboard.desk-paper .orders-bar-row:focus-visible {
+  outline: 2.5px solid var(--espresso);
+  outline-offset: 3px;
+}
+
+.staff-dashboard.desk-paper .orders-bar-id {
+  position: relative;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  margin: -12px 0;
+  padding: 12px 14px 12px 0;
+  border-right: 2px dashed var(--perf);
+}
+
+/* half-moon notches where the stub tears off */
+.staff-dashboard.desk-paper .orders-bar-id::before,
+.staff-dashboard.desk-paper .orders-bar-id::after {
+  content: "";
+  position: absolute;
+  right: -8px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--folder);
+}
+
+.staff-dashboard.desk-paper .orders-bar-id::before { top: -7px; }
+.staff-dashboard.desk-paper .orders-bar-id::after { bottom: -7px; }
+
+.staff-dashboard.desk-paper .orders-bar-id strong,
+.staff-dashboard.desk-paper.dark-mode .orders-bar-id strong {
+  display: block;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ticket-ink);
+  font-family: var(--font-receipt);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.staff-dashboard.desk-paper .orders-bar-id span,
+.staff-dashboard.desk-paper.dark-mode .orders-bar-id span {
+  margin-top: 1px;
+  color: var(--pencil);
+  font-family: var(--font-hand);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.staff-dashboard.desk-paper .orders-bar-customer strong,
+.staff-dashboard.desk-paper.dark-mode .orders-bar-customer strong {
+  color: var(--ticket-ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.staff-dashboard.desk-paper .orders-bar-customer small,
+.staff-dashboard.desk-paper.dark-mode .orders-bar-customer small {
+  color: var(--ticket-soft);
+  font-size: 12px;
+}
+
+.staff-dashboard.desk-paper .orders-bar-items,
+.staff-dashboard.desk-paper.dark-mode .orders-bar-items {
+  color: var(--ticket-soft);
+  font-family: var(--font-receipt);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.staff-dashboard.desk-paper .orders-bar-total strong,
+.staff-dashboard.desk-paper.dark-mode .orders-bar-total strong {
+  color: var(--ticket-ink);
+  font-family: var(--font-receipt);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+/* status: a rubber stamp in the right ink */
+.staff-dashboard.desk-paper .order-status,
+.staff-dashboard.desk-paper.dark-mode .order-status {
+  --stamp: var(--ticket-soft);
+  display: inline-block;
+  padding: 2px 8px;
+  border: 2px solid var(--stamp);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--stamp);
+  font-family: var(--font-receipt);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  rotate: -4deg;
+  opacity: 0.9;
+}
+
+.staff-dashboard.desk-paper .order-status.completed { --stamp: var(--ink-green); }
+.staff-dashboard.desk-paper .order-status.cancelled { --stamp: var(--rust); rotate: 3deg; }
+.staff-dashboard.desk-paper .order-status.pending { --stamp: var(--ink-amber); }
+.staff-dashboard.desk-paper .order-status.preparing { --stamp: var(--ink-blue); }
+
+.staff-dashboard.desk-paper .orders-card .empty-orders-state,
+.staff-dashboard.desk-paper.dark-mode .orders-card .empty-orders-state {
+  border: 2px dashed rgba(92, 58, 22, 0.35);
+  border-radius: 2px;
+  background: rgba(255, 250, 240, 0.6);
+  color: var(--ink-soft);
+}
+
+.staff-dashboard.desk-paper .orders-card .empty-orders-state strong {
+  color: var(--ink);
+  font-family: var(--font-hand);
+  font-size: 24px;
+}
+
+/* -------------------------------------------- the counts: clipboard tally */
+
+.staff-dashboard.desk-paper .stats-grid {
+  position: relative;
+  gap: 0;
+  padding: 46px 14px 16px;
+  border-radius: 10px;
+  background:
+    repeating-linear-gradient(97deg, transparent 0 9px, var(--board-grain) 9px 10px, transparent 10px 23px),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(0, 0, 0, 0.08)),
+    var(--board);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08),
+    0 1px 0 rgba(60, 32, 12, 0.5),
+    0 18px 22px -16px rgba(60, 32, 12, 0.7);
+  scrollbar-width: thin;
+}
+
+/* the brass clip */
+.staff-dashboard.desk-paper .stats-grid::before {
+  content: "";
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  z-index: 2;
+  width: 124px;
+  height: 40px;
+  translate: -50% 0;
+  border-radius: 8px 8px 14px 14px;
+  background:
+    radial-gradient(circle at 50% 30%, #6e5124 0 5px, transparent 5.5px),
+    linear-gradient(180deg, #f6e6bf 0%, #cfa165 55%, #94723a 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.6),
+    0 3px 4px rgba(40, 22, 8, 0.45);
+}
+
+.staff-dashboard.desk-paper .stat-card,
+.staff-dashboard.desk-paper.dark-mode .stat-card {
+  gap: 4px;
+  min-height: 0;
+  padding: 16px 18px 14px;
+  border: 0;
+  border-bottom: 1.5px dashed var(--sheet-rule);
+  border-radius: 0;
+  background:
+    repeating-linear-gradient(180deg, transparent 0 27px, var(--sheet-rule) 27px 28px),
+    var(--sheet);
+  color: var(--ink);
+  box-shadow: none;
+  opacity: 1;
+  transform: none;
+}
+
+.staff-dashboard.desk-paper .stat-card:first-child {
+  padding-top: 24px;
+}
+
+.staff-dashboard.desk-paper .stat-card:last-child {
+  border-bottom: 0;
+  box-shadow: 0 3px 0 rgba(40, 22, 8, 0.18);
+}
+
+.staff-dashboard.desk-paper .stat-card:hover,
+.staff-dashboard.desk-paper.dark-mode .stat-card:hover {
+  border-color: var(--sheet-rule);
+  transform: none;
+  box-shadow: none;
+}
+
+.staff-dashboard.desk-paper .stat-card:last-child:hover {
+  box-shadow: 0 3px 0 rgba(40, 22, 8, 0.18);
+}
+
+.staff-dashboard.desk-paper .stat-card-top {
+  align-items: center;
+}
+
+.staff-dashboard.desk-paper .stat-icon,
+.staff-dashboard.desk-paper.dark-mode .stat-icon {
+  width: 26px;
+  height: 26px;
+  flex-basis: 26px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink-soft);
+  box-shadow: none;
+}
+
+/* marker-underlined tags in the colour of each count */
+.staff-dashboard.desk-paper .stat-status,
+.staff-dashboard.desk-paper.dark-mode .stat-status {
+  --mark: rgba(240, 164, 58, 0.45);
+  padding: 0 4px;
+  border: 0;
+  border-radius: 0;
+  background: linear-gradient(transparent 55%, var(--mark) 55% 92%, transparent 92%);
+  color: var(--ink);
+  font-family: var(--font-hand);
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: lowercase;
+  line-height: 1.1;
+}
+
+.staff-dashboard.desk-paper .stat-status-pending { --mark: rgba(214, 92, 70, 0.4); }
+.staff-dashboard.desk-paper .stat-status-preparing { --mark: rgba(90, 140, 210, 0.38); }
+.staff-dashboard.desk-paper .stat-status-completed { --mark: rgba(95, 175, 110, 0.42); }
+
+.staff-dashboard.desk-paper .stat-info {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.staff-dashboard.desk-paper .stat-info span,
+.staff-dashboard.desk-paper.dark-mode .stat-info span {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.staff-dashboard.desk-paper .stat-info h3,
+.staff-dashboard.desk-paper.dark-mode .stat-info h3 {
+  color: var(--ink);
+  font-family: var(--font-hand);
+  font-size: 50px;
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 0.85;
+}
+
+.staff-dashboard.desk-paper .stat-description,
+.staff-dashboard.desk-paper.dark-mode .stat-description {
+  margin: 0;
+  color: var(--ink-soft);
+  font-family: var(--font-receipt);
+  font-size: 12px;
+}
+
+/* ------------------------------------------- waste log: yellow legal pad */
+
+.staff-dashboard.desk-paper .dashboard-card.waste-log-card,
+.staff-dashboard.desk-paper.dark-mode .dashboard-card.waste-log-card {
+  gap: 6px;
+  padding: 16px 22px 18px 62px;
+  border: 0;
+  border-top: 14px solid var(--pad-band);
+  border-radius: 0;
+  background:
+    linear-gradient(90deg,
+      transparent 42px, var(--pad-margin) 42px 43.5px,
+      transparent 43.5px 46px, var(--pad-margin) 46px 47.5px,
+      transparent 47.5px),
+    repeating-linear-gradient(180deg, transparent 0 27px, var(--pad-rule) 27px 28px),
+    var(--pad);
+  background-position: 0 0, 0 6px, 0 0;
+  color: var(--ink);
+  box-shadow:
+    0 1px 0 rgba(92, 58, 22, 0.2),
+    0 16px 18px -16px rgba(92, 58, 22, 0.6);
+}
+
+.staff-dashboard.desk-paper .waste-card-header h3,
+.staff-dashboard.desk-paper.dark-mode .waste-card-header h3 {
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.staff-dashboard.desk-paper .waste-card-header p,
+.staff-dashboard.desk-paper.dark-mode .waste-card-header p {
+  color: var(--ink-soft);
+  font-family: var(--font-receipt);
+  font-size: 12.5px;
+}
+
+.staff-dashboard.desk-paper .staff-waste-cta-btn,
+.staff-dashboard.desk-paper.dark-mode .staff-waste-cta-btn {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 2px solid var(--rust);
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.35);
+  color: var(--rust);
+  font-family: var(--font-receipt);
+  font-size: 14px;
+  font-weight: 700;
+  box-shadow: none;
+  rotate: -1.5deg;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.staff-dashboard.desk-paper .staff-waste-cta-btn:hover,
+.staff-dashboard.desk-paper.dark-mode .staff-waste-cta-btn:hover {
+  border-color: var(--rust);
+  background: var(--rust);
+  color: #fff6e6;
+  transform: none;
+}
+
+.staff-dashboard.desk-paper .staff-waste-cta-btn:focus-visible {
+  outline: 2px solid var(--espresso);
+  outline-offset: 3px;
+}
+
+.staff-dashboard.desk-paper .waste-log-list {
+  gap: 0;
+}
+
+.staff-dashboard.desk-paper .waste-log-row,
+.staff-dashboard.desk-paper.dark-mode .waste-log-row {
+  padding: 6px 0;
+  border: 0;
+  border-bottom: 1px solid var(--pad-rule);
+  border-radius: 0;
+  background: transparent;
+}
+
+.staff-dashboard.desk-paper .waste-log-main strong,
+.staff-dashboard.desk-paper.dark-mode .waste-log-main strong {
+  color: var(--ink);
+}
+
+.staff-dashboard.desk-paper .waste-log-qty {
+  border: 0;
+  background: transparent;
+  color: var(--rust);
+  font-family: var(--font-receipt);
+  font-weight: 700;
+}
+
+.staff-dashboard.desk-paper .waste-log-reason,
+.staff-dashboard.desk-paper .waste-log-reversed {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink-soft);
+  font-family: var(--font-hand);
+  font-size: 17px;
+  font-weight: 600;
+  text-transform: lowercase;
+}
+
+.staff-dashboard.desk-paper .waste-log-sub,
+.staff-dashboard.desk-paper .waste-log-sub span,
+.staff-dashboard.desk-paper .waste-log-sub time {
+  color: var(--ink-soft);
+}
+
+.staff-dashboard.desk-paper .waste-log-empty,
+.staff-dashboard.desk-paper.dark-mode .waste-log-empty {
+  border: 0;
+  background: transparent;
+  color: var(--ink-soft);
+  font-family: var(--font-hand);
+  font-size: 21px;
+  text-align: left;
+}
+
+.staff-dashboard.desk-paper .staff-waste-feedback,
+.staff-dashboard.desk-paper .staff-waste-error {
+  border-radius: 2px;
+  font-family: var(--font-receipt);
+}
+
+/* ------------------------------------------------------------ small sizes */
+
+@media (max-width: 1100px) {
+  .staff-dashboard.desk-paper .stats-grid {
+    padding-top: 46px;
+  }
+}
+
+@media (max-width: 650px) {
+  .staff-dashboard.desk-paper .dashboard-card.waste-log-card {
+    padding-left: 54px;
+  }
+
+  .staff-dashboard.desk-paper .orders-card .orders-table,
+  .staff-dashboard.desk-paper .orders-bar-head {
+    padding-inline: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .staff-dashboard.desk-paper .orders-bar-row,
+  .staff-dashboard.desk-paper .staff-waste-cta-btn {
+    transition: none;
+  }
+
+  .staff-dashboard.desk-paper .orders-bar-row:hover {
+    translate: none;
+  }
+}
