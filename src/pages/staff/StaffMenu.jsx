@@ -843,8 +843,8 @@ function StaffMenu() {
             <strong>₱{currentOrderTotal.toFixed(2)}</strong>
             <small>
               {totalItems > 0
-                ? `${totalItems} item${totalItems === 1 ? "" : "s"} · Tap to review order`
-                : "No items yet · Tap to open register"}
+                ? `${totalItems} item${totalItems === 1 ? "" : "s"} · Tap to review`
+                : "No items yet"}
             </small>
           </span>
           <ChevronUp

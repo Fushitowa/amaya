@@ -694,3 +694,764 @@
     translate: none;
   }
 }
+
+/* ==========================================================================
+   Staff dashboard on phones (<= 800px): the shift desk, in your hand.
+   Same kraft desk as the menu board:
+   - revenue prints on a torn receipt slip
+   - the four counts are sticky notes
+   - shortcuts are tear-off tickets
+   - the waste log is the yellow legal pad
+   - recent orders sit in a manila folder as ticket stubs
+   Scoped to .staff-dashboard.is-mobile.desk-paper so it beats the older mobile layer.
+   ========================================================================== */
+
+.staff-dashboard.is-mobile.desk-paper {
+  --note-1: #ffe9a3; /* butter */
+  --note-3: #f8d27e; /* honey */
+  --note-4: #fbcdb4; /* peach */
+  --note-5: #fff0bf; /* lemon */
+  --paper: #fffdf6;
+  --amber: #f0a43a;
+  --amber-deep: #b8691a;
+  --stub-stripe: rgba(240, 164, 58, 0.5);
+}
+
+.staff-dashboard.is-mobile.desk-paper.dark-mode {
+  --note-1: #e9d58f;
+  --note-3: #deb766;
+  --note-4: #e2b6a0;
+  --note-5: #ecdca8;
+  --paper: #f1e8d6;
+}
+
+.staff-dashboard.is-mobile.desk-paper {
+  /* the shared sidebar rule sets align-items: flex-start, which shrinks the column to its content */
+  align-items: stretch;
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-main {
+  width: 100%;
+  min-width: 0;
+  padding: 0 14px calc(112px + env(safe-area-inset-bottom, 0px));
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-ui);
+}
+
+/* ----- app bar ----- */
+.staff-dashboard.is-mobile.desk-paper .sd-appbar {
+  min-height: 0;
+  gap: 10px;
+  margin: 0 -14px 0;
+  padding: 12px 14px 10px;
+  border-bottom: 1.5px dashed rgba(122, 82, 40, 0.3);
+  background: var(--desk-top);
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-icon-btn {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  border: 1.5px solid rgba(122, 82, 40, 0.3);
+  border-radius: 3px;
+  background: #fffcf3;
+  color: var(--espresso);
+  box-shadow: 0 2px 0 rgba(122, 82, 40, 0.25);
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-icon-btn:active {
+  translate: 0 2px;
+  box-shadow: none;
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-appbar-title span {
+  color: var(--pencil);
+  font-family: var(--font-hand);
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-appbar-title h1 {
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.staff-dashboard.is-mobile.desk-paper.dark-mode .sd-appbar-title h1 {
+  color: #f6e7cf;
+}
+
+.staff-dashboard.is-mobile.desk-paper .staff-notif-trigger {
+  width: 44px;
+  height: 44px;
+  border: 1.5px solid rgba(122, 82, 40, 0.3);
+  border-radius: 3px;
+  background: #fffcf3;
+  color: var(--espresso);
+  box-shadow: 0 2px 0 rgba(122, 82, 40, 0.25);
+}
+
+.staff-dashboard.is-mobile.desk-paper .staff-notif-badge {
+  border-color: var(--desk-top);
+  background: var(--rust);
+}
+
+/* the notification sheet drops from under the app bar instead of hanging off the bell */
+.staff-dashboard.is-mobile.desk-paper .staff-notif-panel {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 68px);
+  left: 12px;
+  right: 12px;
+  width: auto;
+  max-height: calc(100dvh - 150px);
+  overflow-y: auto;
+}
+
+/* ----- shift + cashier tags ----- */
+.staff-dashboard.is-mobile.desk-paper .sd-ops-strip {
+  padding: 12px 0 4px;
+}
+
+.staff-dashboard.is-mobile.desk-paper .sop-compact {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  width: 100%;
+}
+
+.staff-dashboard.is-mobile.desk-paper .sop-compact .sop-chip-btn {
+  justify-content: center;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1.5px dashed rgba(122, 82, 40, 0.38);
+  border-radius: 3px;
+  background: #fffcf3;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.staff-dashboard.is-mobile.desk-paper .sop-compact .sop-chip-btn.is-open {
+  border-color: #7fae6f;
+  background: #eef7e8;
+  color: #2f6a24;
+}
+
+.staff-dashboard.is-mobile.desk-paper .sop-compact .sop-chip-btn.is-closed {
+  border-color: #d9a441;
+  background: #fff4d6;
+  color: #8a5410;
+}
+
+.staff-dashboard.is-mobile.desk-paper .sop-compact .sop-chip-btn span:not(.sop-dot) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ----- revenue: a receipt slip, torn along the bottom ----- */
+.staff-dashboard.is-mobile.desk-paper .sd-hero {
+  position: relative;
+  gap: 4px;
+  margin: 18px 0 0;
+  padding: 18px 20px 24px;
+  border-radius: 2px;
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.025), transparent 10%, transparent 90%, rgba(0, 0, 0, 0.025)),
+    var(--paper);
+  color: var(--paper-ink, #2b2017);
+  filter:
+    drop-shadow(0 1px 1px rgba(92, 58, 22, 0.2))
+    drop-shadow(0 12px 10px rgba(92, 58, 22, 0.22));
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-hero::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% - 1px);
+  height: 8px;
+  background: conic-gradient(from -45deg at bottom, #0000, var(--paper) 1deg 89deg, #0000 90deg) bottom / 16px 100% repeat-x;
+  pointer-events: none;
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-hero-date {
+  align-self: flex-start;
+  margin-bottom: 10px;
+  padding: 2px 8px;
+  border: 2px solid var(--rust);
+  border-radius: 2px;
+  background: transparent;
+  color: var(--rust);
+  font-family: var(--font-receipt);
+  font-size: 12.5px;
+  font-weight: 700;
+  rotate: -2.5deg;
+  opacity: 0.9;
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-hero-label {
+  color: var(--ticket-soft);
+  font-family: var(--font-receipt);
+  font-size: 13.5px;
+  opacity: 1;
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-hero-amount {
+  padding-bottom: 8px;
+  border-bottom: 3px double var(--ticket-ink);
+  color: var(--ticket-ink);
+  font-family: var(--font-receipt);
+  font-size: clamp(38px, 12.5vw, 52px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+  overflow-wrap: anywhere;
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-hero-sub {
+  margin-top: 8px;
+  color: var(--ticket-soft);
+  font-family: var(--font-receipt);
+  font-size: 12.5px;
+  opacity: 1;
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-hero-sub i {
+  flex: 0 0 8px;
+  background: var(--ink-green);
+  box-shadow: 0 0 0 4px rgba(47, 122, 67, 0.2);
+}
+
+/* ----- the four counts: sticky notes ----- */
+.staff-dashboard.is-mobile.desk-paper .sd-kpis {
+  gap: 26px 14px;
+  margin-top: 34px;
+  padding: 0 2px;
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-kpi {
+  --note: var(--note-1);
+  --tilt: -1.3deg;
+  --tape-tilt: 3deg;
+  --mark: rgba(240, 164, 58, 0.5);
+  position: relative;
+  gap: 0;
+  min-height: 132px;
+  padding: 20px 14px 14px;
+  border-radius: 0;
+  background:
+    linear-gradient(172deg, rgba(255, 255, 255, 0.45) 0%, rgba(255, 255, 255, 0) 38%),
+    linear-gradient(0deg, rgba(120, 72, 10, 0.07) 0%, rgba(120, 72, 10, 0) 22%),
+    var(--note);
+  color: var(--ink);
+  rotate: var(--tilt);
+  box-shadow:
+    0 1px 1px rgba(92, 58, 22, 0.16),
+    0 16px 16px -14px rgba(92, 58, 22, 0.55);
+  transition: rotate 200ms ease, translate 200ms ease;
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-kpi:nth-child(2) { --note: var(--note-4); --tilt: 1.1deg; --tape-tilt: -4deg; --mark: rgba(214, 92, 70, 0.4); }
+.staff-dashboard.is-mobile.desk-paper .sd-kpi:nth-child(3) { --note: var(--note-3); --tilt: 0.7deg; --tape-tilt: 2deg; --mark: rgba(90, 140, 210, 0.4); }
+.staff-dashboard.is-mobile.desk-paper .sd-kpi:nth-child(4) { --note: var(--note-5); --tilt: -1deg; --tape-tilt: 5deg; --mark: rgba(95, 175, 110, 0.45); }
+
+.staff-dashboard.is-mobile.desk-paper .sd-kpi:active {
+  rotate: 0deg;
+  translate: 0 -2px;
+  transform: none;
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-kpi:focus-visible {
+  outline: 3px solid var(--espresso);
+  outline-offset: 4px;
+}
+
+/* washi tape */
+.staff-dashboard.is-mobile.desk-paper .sd-kpi::before {
+  content: "";
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  width: 58px;
+  height: 19px;
+  translate: -50% 0;
+  rotate: var(--tape-tilt);
+  background:
+    repeating-linear-gradient(-45deg,
+      rgba(232, 155, 45, 0.28) 0 5px,
+      rgba(255, 251, 238, 0.6) 5px 10px);
+  clip-path: polygon(0 6%, 5% 0, 10% 8%, 100% 0, 95% 50%, 100% 100%, 6% 94%, 0 100%, 4% 50%);
+  pointer-events: none;
+}
+
+/* the corner, peeling up */
+.staff-dashboard.is-mobile.desk-paper .sd-kpi::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 18px;
+  height: 18px;
+  background:
+    linear-gradient(315deg, var(--desk) 0 50%, transparent 50%),
+    linear-gradient(315deg, transparent 50%, rgba(92, 58, 22, 0.22) 50%, rgba(255, 255, 255, 0.35) 100%),
+    var(--note);
+  pointer-events: none;
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-kpi-icon {
+  width: 24px;
+  height: 24px;
+  margin-bottom: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink-soft);
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-kpi strong {
+  margin-top: 2px;
+  color: var(--ink);
+  font-family: var(--font-hand);
+  font-size: 58px;
+  font-weight: 700;
+  line-height: 0.95;
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-kpi > span:last-child {
+  align-self: flex-start;
+  margin-top: 4px;
+  padding: 0 3px;
+  background: linear-gradient(transparent 58%, var(--mark) 58% 92%, transparent 92%);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 800;
+}
+
+/* ----- headings on the desk ----- */
+.staff-dashboard.is-mobile.desk-paper .sd-section {
+  margin: 30px 2px 12px;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-section-row {
+  align-items: center;
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-section-row .sd-section {
+  margin-right: 8px;
+}
+
+.staff-dashboard.is-mobile.desk-paper.dark-mode .sd-section {
+  color: #f6e7cf;
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-section-row a {
+  margin-right: 2px;
+  color: var(--espresso);
+  font-size: 14px;
+  font-weight: 800;
+  text-decoration: underline;
+  text-decoration-color: var(--pencil);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+.staff-dashboard.is-mobile.desk-paper.dark-mode .sd-section-row a {
+  color: #fbeed6;
+}
+
+/* ----- shortcuts: tear-off tickets ----- */
+.staff-dashboard.is-mobile.desk-paper .sd-actions {
+  gap: 12px;
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-action {
+  --stripe: var(--stub-stripe);
+  position: relative;
+  min-height: 70px;
+  gap: 14px;
+  padding: 10px 16px 10px 0;
+  border: 0;
+  border-radius: 2px;
+  background:
+    linear-gradient(90deg, var(--stripe) 0 6px, transparent 6px),
+    var(--ticket);
+  color: var(--pencil);
+  box-shadow:
+    0 1px 0 rgba(92, 58, 22, 0.2),
+    0 8px 10px -9px rgba(92, 58, 22, 0.5);
+  transition: translate 140ms ease, box-shadow 140ms ease;
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-action:active {
+  translate: 0 1px;
+  background:
+    linear-gradient(90deg, var(--stripe) 0 6px, transparent 6px),
+    #fff4dc;
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-action:focus-visible {
+  outline: 2.5px solid var(--espresso);
+  outline-offset: 3px;
+}
+
+/* the stub: icon on the left, torn off along a dashed line with half-moon notches */
+.staff-dashboard.is-mobile.desk-paper .sd-action-icon {
+  position: relative;
+  align-self: stretch;
+  width: 68px;
+  height: auto;
+  flex: 0 0 68px;
+  margin: -10px 0;
+  padding-left: 6px;
+  border-right: 2px dashed var(--perf);
+  border-radius: 0;
+  background: transparent;
+  color: var(--espresso);
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-action-icon::before,
+.staff-dashboard.is-mobile.desk-paper .sd-action-icon::after {
+  content: "";
+  position: absolute;
+  right: -8px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--desk);
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-action-icon::before { top: -7px; }
+.staff-dashboard.is-mobile.desk-paper .sd-action-icon::after { bottom: -7px; }
+
+.staff-dashboard.is-mobile.desk-paper .sd-action-text strong {
+  color: var(--ticket-ink);
+  font-size: 15.5px;
+  font-weight: 800;
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-action-text small {
+  color: var(--ticket-soft);
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-action-waste {
+  --stripe: rgba(176, 67, 29, 0.6);
+  border: 0;
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-action-waste .sd-action-icon {
+  background: transparent;
+  color: var(--rust);
+}
+
+.staff-dashboard.is-mobile.desk-paper.dark-mode .sd-action-waste {
+  color: var(--pencil);
+}
+
+.staff-dashboard.is-mobile.desk-paper.dark-mode .sd-action-waste .sd-action-icon {
+  background: transparent;
+  color: var(--rust);
+}
+
+/* ----- waste log: yellow legal pad ----- */
+.staff-dashboard.is-mobile.desk-paper .sd-section-action-link {
+  min-height: 40px;
+  padding: 0 12px;
+  border: 2px solid var(--rust);
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.35);
+  color: var(--rust);
+  font-family: var(--font-receipt);
+  font-size: 14px;
+  font-weight: 700;
+  rotate: -1.5deg;
+}
+
+.staff-dashboard.is-mobile.desk-paper.dark-mode .sd-section-action-link {
+  background: rgba(255, 244, 222, 0.08);
+  color: #f0a58a;
+  border-color: #f0a58a;
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-section-action-link:active {
+  background: var(--rust);
+  color: #fff6e6;
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-waste-feedback {
+  margin-top: 12px;
+  border-radius: 2px;
+  font-family: var(--font-receipt);
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-waste-card {
+  padding: 8px 16px 12px 54px;
+  border: 0;
+  border-top: 12px solid var(--pad-band);
+  border-radius: 0;
+  background:
+    linear-gradient(90deg,
+      transparent 38px, var(--pad-margin) 38px 39.5px,
+      transparent 39.5px 42px, var(--pad-margin) 42px 43.5px,
+      transparent 43.5px),
+    repeating-linear-gradient(180deg, transparent 0 27px, var(--pad-rule) 27px 28px),
+    var(--pad);
+  background-position: 0 0, 0 6px, 0 0;
+  color: var(--ink);
+  box-shadow:
+    0 1px 0 rgba(92, 58, 22, 0.2),
+    0 16px 18px -16px rgba(92, 58, 22, 0.6);
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-waste-list {
+  padding: 0;
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-waste-row {
+  gap: 3px;
+  padding: 9px 0;
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-waste-row + .sd-waste-row {
+  border-top: 1px solid var(--pad-rule);
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-waste-row-top strong {
+  color: var(--ink);
+  font-size: 14.5px;
+  font-weight: 800;
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-waste-qty-badge {
+  padding: 0;
+  background: transparent;
+  color: var(--rust);
+  font-family: var(--font-receipt);
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-waste-row-meta {
+  color: var(--ink-soft);
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-waste-reason-chip,
+.staff-dashboard.is-mobile.desk-paper .sd-waste-reversed-chip {
+  padding: 0;
+  background: transparent;
+  color: var(--ink-soft);
+  font-family: var(--font-hand);
+  font-size: 18px;
+  font-weight: 600;
+  text-transform: lowercase;
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-waste-reversed-chip {
+  color: var(--rust);
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-waste-note {
+  color: var(--ink-soft);
+  font-family: var(--font-receipt);
+  font-size: 12px;
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-waste-row-meta small {
+  font-family: var(--font-receipt);
+  font-size: 11.5px;
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-waste-empty {
+  align-items: flex-start;
+  padding: 14px 0 12px;
+  color: var(--ink-soft);
+  text-align: left;
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-waste-empty svg {
+  display: none;
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-waste-empty strong {
+  color: var(--ink);
+  font-family: var(--font-hand);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-waste-empty span {
+  font-family: var(--font-receipt);
+  font-size: 12px;
+}
+
+/* ----- recent orders: ticket stubs in a manila folder ----- */
+.staff-dashboard.is-mobile.desk-paper .sd-recent {
+  padding: 14px 12px 14px;
+  border-radius: 0 4px 4px 4px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0) 120px),
+    var(--folder);
+  scrollbar-color: rgba(92, 58, 22, 0.4) transparent;
+  box-shadow:
+    0 1px 0 var(--folder-edge),
+    0 18px 22px -18px rgba(92, 58, 22, 0.55);
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-recent::-webkit-scrollbar-thumb {
+  background: rgba(92, 58, 22, 0.35) padding-box;
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-recent li + li {
+  margin-top: 10px;
+  border-top: 0;
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-recent-row {
+  gap: 12px;
+  padding: 12px 14px 12px 16px;
+  border-radius: 2px;
+  background:
+    linear-gradient(90deg, var(--stub-stripe) 0 6px, transparent 6px),
+    var(--ticket);
+  color: var(--ticket-ink);
+  box-shadow:
+    0 1px 0 rgba(92, 58, 22, 0.2),
+    0 8px 10px -9px rgba(92, 58, 22, 0.5);
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-recent-row:active {
+  background:
+    linear-gradient(90deg, var(--stub-stripe) 0 6px, transparent 6px),
+    #fff4dc;
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-recent-row:focus-visible {
+  outline: 2.5px solid var(--espresso);
+  outline-offset: 2px;
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-dot {
+  display: none;
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-recent-text strong {
+  color: var(--ticket-ink);
+  font-family: var(--font-receipt);
+  font-size: 14px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-recent-text small {
+  color: var(--ticket-soft);
+  font-family: var(--font-receipt);
+  font-size: 11.5px;
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-recent-end {
+  gap: 6px;
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-recent-end b {
+  color: var(--ticket-ink);
+  font-family: var(--font-receipt);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+/* status: a rubber stamp in the right ink */
+.staff-dashboard.is-mobile.desk-paper .sd-recent-end em {
+  --stamp: var(--ticket-soft);
+  padding: 1px 7px;
+  border: 2px solid var(--stamp);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--stamp);
+  font-family: var(--font-receipt);
+  font-size: 12px;
+  font-weight: 700;
+  rotate: -4deg;
+  opacity: 0.9;
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-recent-end em.pending { --stamp: var(--ink-amber); background: transparent; color: var(--ink-amber); }
+.staff-dashboard.is-mobile.desk-paper .sd-recent-end em.preparing { --stamp: var(--ink-blue); background: transparent; color: var(--ink-blue); }
+.staff-dashboard.is-mobile.desk-paper .sd-recent-end em.completed { --stamp: var(--ink-green); background: transparent; color: var(--ink-green); }
+.staff-dashboard.is-mobile.desk-paper .sd-recent-end em.cancelled { --stamp: var(--rust); background: transparent; color: var(--rust); rotate: 3deg; }
+
+.staff-dashboard.is-mobile.desk-paper .sd-recent .sd-empty {
+  border: 2px dashed rgba(92, 58, 22, 0.35);
+  border-radius: 2px;
+  background: rgba(255, 250, 240, 0.6);
+  color: var(--ink-soft);
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-recent .sd-empty strong {
+  color: var(--ink);
+  font-family: var(--font-hand);
+  font-size: 24px;
+}
+
+/* ----- new order: a button sitting on the desk ----- */
+.staff-dashboard.is-mobile.desk-paper .sd-fab {
+  right: 14px;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  min-height: 54px;
+  padding: 0 20px 0 16px;
+  border-radius: 4px;
+  background: var(--amber);
+  color: var(--espresso);
+  font-family: var(--font-ui);
+  font-size: 15.5px;
+  font-weight: 800;
+  box-shadow:
+    0 3px 0 #a8650f,
+    0 16px 22px -12px rgba(58, 36, 22, 0.65);
+  transition: translate 120ms ease, box-shadow 120ms ease;
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-fab:active {
+  transform: none;
+  translate: 0 3px;
+  box-shadow: 0 0 0 #a8650f;
+}
+
+.staff-dashboard.is-mobile.desk-paper .sd-fab:focus-visible {
+  outline: 3px solid var(--espresso);
+  outline-offset: 3px;
+}
+
+@media (max-width: 360px) {
+  .staff-dashboard.is-mobile.desk-paper .sd-kpi strong {
+    font-size: 50px;
+  }
+
+  .staff-dashboard.is-mobile.desk-paper .sd-action-icon {
+    width: 58px;
+    flex-basis: 58px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .staff-dashboard.is-mobile.desk-paper .sd-kpi,
+  .staff-dashboard.is-mobile.desk-paper .sd-action,
+  .staff-dashboard.is-mobile.desk-paper .sd-fab {
+    transition: none;
+  }
+}

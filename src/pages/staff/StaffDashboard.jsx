@@ -145,7 +145,7 @@ function StaffDashboard() {
     ];
 
     return (
-      <div className={`staff-dashboard is-mobile ${darkMode ? "dark-mode" : ""} ${mobileNavOpen ? "mobile-nav-open" : ""}`}>
+      <div className={`staff-dashboard is-mobile desk-paper ${darkMode ? "dark-mode" : ""} ${mobileNavOpen ? "mobile-nav-open" : ""}`}>
         {mobileNavOpen && <div className="sd-backdrop" onClick={() => setMobileNavOpen(false)} aria-hidden="true" />}
         <Sidebar
           role="staff"

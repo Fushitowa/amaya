@@ -19,6 +19,7 @@ import {
 } from "../../utils/cartStock.js";
 
 import "../../assets/css/staff/staff-quantity.css";
+import "../../assets/css/staff/staff-quantity-paper.css";
 
 // Sugar-level presets were removed: drink sweetness is no longer chosen here.
 // All size and add-on options come from the Admin catalog.
@@ -30,6 +31,7 @@ export function QuantityModifierContent({ product, order: orderProp, onConfirm, 
   const { products = [] } = useMenu() || {};
   const location = useLocation();
   const [quantity, setQuantity] = useState(1);
+  const [stockOpen, setStockOpen] = useState(true);
 
   const currentOrderCart = useMemo(
     () => (Array.isArray(orderProp) ? orderProp : location.state?.order || []),
@@ -106,6 +108,9 @@ export function QuantityModifierContent({ product, order: orderProp, onConfirm, 
     ingredientShortages.length > 0 ||
     hasDepletedOrShortIngredient ||
     (Number.isFinite(maxServingsFromIngredients) && maxServingsFromIngredients <= 0);
+  const stockShortCount = ingredientStockLines.filter(
+    (entry) => !entry.configured || entry.availableAfter <= 0,
+  ).length;
 
   const sizeAvailability = useMemo(() => {
     const map = new Map();
@@ -173,7 +178,7 @@ export function QuantityModifierContent({ product, order: orderProp, onConfirm, 
     <section className="staff-quantity-workspace">
       {/* Product Overview */}
       <section className="quantity-product-card">
-        <div>
+        <div className="qp-head">
           <div className="quantity-product-image-wrap">
             <MenuProductImage
               src={catalogProduct?.image}
@@ -182,50 +187,60 @@ export function QuantityModifierContent({ product, order: orderProp, onConfirm, 
               fallbackStyle={{ width: 220, height: 220, borderRadius: 10 }}
             />
           </div>
-          <span className="quantity-product-category">{catalogProduct?.category || "Menu Item"}</span>
-          <h2 className="quantity-product-title">{itemName}</h2>
-          <p className="quantity-product-description">
-            {catalogProduct?.description || "Freshly crafted favorite from Amaya Drinks & Bites."}
-          </p>
-          <section className={`quantity-stock-panel ${hasIngredientShortage ? "has-shortage" : ""}`} aria-live="polite" aria-label="Ingredient stock check">
-            <div className="quantity-stock-heading">
-              <strong>Ingredient stock</strong>
-              <span>{selectedSize} × {quantity}</span>
+          <div className="qp-head-text">
+            <span className="quantity-product-category">{catalogProduct?.category || "Menu Item"}</span>
+            <h2 className="quantity-product-title">{itemName}</h2>
+            <div className="quantity-product-meta">
+              <span className="price-label">Base price</span>
+              <span className="unit-price">₱{basePrice.toFixed(2)}</span>
             </div>
-            {ingredientStockLines.length ? (
-              <div className="quantity-stock-list">
-                {ingredientStockLines.map((entry) => {
-                  const isDepletedOrShort = !entry.configured || entry.availableAfter <= 0;
-                  const unitLabel = entry.unit ? ` ${entry.unit}` : "";
-                  const badgeText = !entry.configured
-                    ? "Setup needed"
-                    : entry.availableAfter < 0
-                    ? "Short"
-                    : entry.availableAfter === 0
-                    ? `0${unitLabel} left`
-                    : `${formatStock(entry.availableAfter)}${unitLabel} left`;
-
-                  return (
-                    <div className={`quantity-stock-row ${isDepletedOrShort ? "short" : ""}`} key={entry.id || entry.name}>
-                      <span><strong>{entry.name}</strong><small>{entry.configured ? `Uses ${formatStock(entry.required)} ${entry.unit} · ${formatStock(entry.inventoryQuantity)} ${entry.unit} on hand` : "Inventory recipe link needs setup"}</small></span>
-                      <b>{badgeText}</b>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <p className="quantity-stock-empty">No ingredients or tracked add-ons are linked to this item.</p>
-            )}
-            {ingredientShortages.length > 0 && (
-              <p className="quantity-stock-warning" role="alert">Not enough stock for: {ingredientShortages.map((entry) => entry.name).join(", ")}. Reduce the quantity or restock first.</p>
-            )}
-          </section>
+            <p className="quantity-product-description">
+              {catalogProduct?.description || "Freshly crafted favorite from Amaya Drinks & Bites."}
+            </p>
+          </div>
         </div>
 
-        <div className="quantity-product-meta">
-          <span className="price-label">Base price</span>
-          <span className="unit-price">₱{basePrice.toFixed(2)}</span>
-        </div>
+        <details
+          className={`quantity-stock-panel ${hasIngredientShortage ? "has-shortage" : ""}`}
+          aria-live="polite"
+          aria-label="Ingredient stock check"
+          open={stockOpen || hasIngredientShortage}
+          onToggle={(e) => setStockOpen(e.currentTarget.open)}
+        >
+          <summary className="quantity-stock-heading">
+            <strong>Ingredients</strong>
+            <span className="quantity-stock-status">
+              {stockShortCount > 0 ? `${stockShortCount} short` : "All in stock"}
+            </span>
+          </summary>
+          {ingredientStockLines.length ? (
+            <div className="quantity-stock-list">
+              {ingredientStockLines.map((entry) => {
+                const isDepletedOrShort = !entry.configured || entry.availableAfter <= 0;
+                const unitLabel = entry.unit ? ` ${entry.unit}` : "";
+                const badgeText = !entry.configured
+                  ? "Setup needed"
+                  : entry.availableAfter < 0
+                  ? "Short"
+                  : entry.availableAfter === 0
+                  ? `0${unitLabel} left`
+                  : `${formatStock(entry.availableAfter)}${unitLabel} left`;
+
+                return (
+                  <div className={`quantity-stock-row ${isDepletedOrShort ? "short" : ""}`} key={entry.id || entry.name}>
+                    <span><strong>{entry.name}</strong><small>{entry.configured ? `needs ${formatStock(entry.required)} · has ${formatStock(entry.inventoryQuantity)}${unitLabel}` : "recipe link needs setup"}</small></span>
+                    <b>{badgeText}</b>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="quantity-stock-empty">No ingredients or tracked add-ons are linked to this item.</p>
+          )}
+          {ingredientShortages.length > 0 && (
+            <p className="quantity-stock-warning" role="alert">Not enough stock for: {ingredientShortages.map((entry) => entry.name).join(", ")}. Reduce the quantity or restock first.</p>
+          )}
+        </details>
       </section>
 
       {/* Modifiers & Quantity */}

@@ -1210,3 +1210,512 @@
     translate: none;
   }
 }
+
+/* ==========================================================================
+   Phones & small tablets (<= 800px): the board, re-laid for a thumb.
+   - header: one tidy block (menu button, title, bell, avatar / shift chips / search)
+   - category flags stick to the top while the notes scroll under them
+   - notes sit two-up, tilted less, with a photo, price tag and one-thumb buttons
+   - the register bar rests on the desk like a little till
+   Scoped to .staff-menu-page.pos-paper so it beats the older mobile layers.
+   ========================================================================== */
+
+@media (max-width: 800px) {
+  .staff-menu-page.pos-paper .staff-menu-main {
+    padding: 0 14px calc(116px + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* ----- header ----- */
+  .staff-menu-page.pos-paper .staff-menu-top {
+    position: static;
+    display: grid;
+    grid-template-columns: 42px minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "nav brand bell user"
+      "ops ops ops ops"
+      "search search search search";
+    align-items: center;
+    gap: 10px 8px;
+    margin: 0 -14px 0;
+    padding: 12px 14px 14px;
+    min-height: 0;
+  }
+
+  .staff-menu-page.pos-paper .staff-menu-top-brand-row,
+  .staff-menu-page.pos-paper .staff-menu-top-actions,
+  .staff-menu-page.pos-paper .staff-menu-top-utility,
+  .staff-menu-page.pos-paper .staff-menu-top-heading {
+    display: contents;
+  }
+
+  .staff-menu-page.pos-paper .staff-menu-mobile-nav-btn {
+    grid-area: nav;
+    width: 42px;
+    height: 42px;
+    border: 1.5px solid rgba(122, 82, 40, 0.3);
+    border-radius: 3px;
+    background: #fffcf3;
+    color: var(--espresso);
+    box-shadow: 0 2px 0 rgba(122, 82, 40, 0.25);
+  }
+
+  .staff-menu-page.pos-paper .staff-menu-top-left {
+    grid-area: brand;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 0 10px;
+    min-width: 0;
+  }
+
+  .staff-menu-page.pos-paper .staff-menu-top-eyebrow {
+    grid-column: 1;
+    grid-row: 1;
+    font-size: 18px;
+    letter-spacing: 0;
+    white-space: nowrap;
+  }
+
+  .staff-menu-page.pos-paper .staff-menu-count-badge {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: start;
+    padding: 2px 8px 2px 13px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  .staff-menu-page.pos-paper .staff-menu-title {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    font-size: 19px;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    white-space: normal;
+    text-wrap: balance;
+  }
+
+  .staff-menu-page.pos-paper .staff-notif {
+    grid-area: bell;
+  }
+
+  .staff-menu-page.pos-paper .staff-menu-user {
+    grid-area: user;
+    justify-self: end;
+  }
+
+  /* the notification sheet drops from under the header instead of hanging off the bell */
+  .staff-menu-page.pos-paper .staff-notif-panel {
+    position: fixed;
+    top: calc(env(safe-area-inset-top, 0px) + 66px);
+    left: 12px;
+    right: 12px;
+    width: auto;
+    max-height: calc(100dvh - 150px);
+    overflow-y: auto;
+  }
+
+  /* shift + cashier: two even tags, easy to hit */
+  .staff-menu-page.pos-paper .sop-compact {
+    grid-area: ops;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
+    width: 100%;
+  }
+
+  .staff-menu-page.pos-paper .sop-compact .sop-chip-btn {
+    justify-content: center;
+    min-width: 0;
+    min-height: 42px;
+    padding: 0 12px;
+    border: 1.5px dashed rgba(122, 82, 40, 0.38);
+    border-radius: 3px;
+    background: #fffcf3;
+    color: var(--ink);
+    font-family: var(--font-ui);
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  .staff-menu-page.pos-paper .sop-compact .sop-chip-btn.is-open {
+    border-color: #7fae6f;
+    background: #eef7e8;
+    color: #2f6a24;
+  }
+
+  .staff-menu-page.pos-paper .sop-compact .sop-chip-btn.is-closed {
+    border-color: #d9a441;
+    background: #fff4d6;
+    color: #8a5410;
+  }
+
+  .staff-menu-page.pos-paper .sop-compact .sop-chip-btn span:not(.sop-dot) {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .staff-menu-page.pos-paper .staff-menu-search {
+    grid-area: search;
+    width: 100%;
+  }
+
+  .staff-menu-page.pos-paper .staff-menu-search input {
+    width: 100%;
+    height: 46px;
+    padding: 0 40px 0 40px;
+    font-size: 16px; /* keeps iOS from zooming in on focus */
+  }
+
+  .staff-menu-page.pos-paper .staff-menu-search-icon {
+    left: 13px;
+  }
+
+  .staff-menu-page.pos-paper .staff-menu-search-clear {
+    right: 8px;
+    width: 28px;
+    height: 28px;
+  }
+
+  /* ----- category flags: they stay put while the notes scroll ----- */
+  .staff-menu-page.pos-paper .staff-menu-category-tabs {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    margin: 0 -14px;
+    padding: 12px 14px 12px;
+    gap: 8px;
+    border-bottom: 1.5px dashed rgba(122, 82, 40, 0.3);
+    background: var(--desk);
+    scroll-padding-inline: 14px;
+  }
+
+  .staff-menu-page.pos-paper .category-tab-btn {
+    height: 42px;
+    min-height: 42px;
+    padding: 0 14px 0 10px;
+    font-size: 13px;
+  }
+
+  /* ----- the notes ----- */
+  .staff-menu-page.pos-paper .staff-menu-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 30px 14px;
+    padding: 26px 2px 8px;
+    justify-content: stretch;
+  }
+
+  .staff-menu-page.pos-paper .staff-menu-card {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    height: auto;
+    rotate: calc(var(--tilt) * 0.55);
+  }
+
+  .staff-menu-page.pos-paper .staff-menu-card::before {
+    width: 58px;
+    height: 19px;
+    top: -10px;
+  }
+
+  .staff-menu-page.pos-paper .staff-menu-card::after {
+    width: 18px;
+    height: 18px;
+  }
+
+  .staff-menu-page.pos-paper .staff-menu-card-image-wrap {
+    width: calc(100% - 16px);
+    height: auto;
+    aspect-ratio: 4 / 3;
+    flex: 0 0 auto;
+    margin: 14px 8px 0;
+    border-width: 4px 4px 7px;
+  }
+
+  .staff-menu-page.pos-paper .staff-menu-card-image-wrap img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .staff-menu-page.pos-paper .staff-menu-card-image-badges {
+    top: 4px;
+    left: 4px;
+    right: 4px;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 4px;
+  }
+
+  .staff-menu-page.pos-paper .staff-menu-category-pill {
+    max-width: calc(100% - 4px);
+    overflow: hidden;
+    font-size: 14.5px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .staff-menu-page.pos-paper .staff-menu-in-cart-pill,
+  .staff-menu-page.pos-paper .staff-menu-out-of-stock-pill {
+    padding: 1px 6px;
+    font-size: 10.5px;
+    white-space: nowrap;
+  }
+
+  .staff-menu-page.pos-paper .staff-menu-card-body {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 10px 11px 12px;
+  }
+
+  /* name on top, price tag under it, so neither gets squeezed */
+  .staff-menu-page.pos-paper .staff-menu-card-head-row {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+
+  .staff-menu-page.pos-paper .staff-menu-card-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    margin: 0;
+    overflow: hidden;
+    font-size: 14.5px;
+    line-height: 1.22;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .staff-menu-page.pos-paper .staff-menu-card-price {
+    padding: 1px 6px;
+    font-size: 13px;
+  }
+
+  .staff-menu-page.pos-paper .staff-menu-card-desc {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    margin: 0;
+    overflow: hidden;
+    font-size: 11.5px;
+    line-height: 1.35;
+  }
+
+  /* options collapses to a gear so "Add" gets the room */
+  .staff-menu-page.pos-paper .staff-menu-card-actions {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr);
+    gap: 6px;
+    margin-top: auto;
+    padding-top: 10px;
+  }
+
+  .staff-menu-page.pos-paper .staff-menu-card-btn-custom,
+  .staff-menu-page.pos-paper .staff-menu-card-btn-add {
+    width: 100%;
+    height: 42px;
+    padding: 0 6px;
+    font-size: 12.5px;
+  }
+
+  .staff-menu-page.pos-paper .staff-menu-card-btn-custom span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .staff-menu-page.pos-paper .staff-menu-card-btn-add span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .staff-menu-page.pos-paper .staff-menu-card.is-selected {
+    outline-offset: 5px;
+  }
+
+  .staff-menu-page.pos-paper .staff-menu-empty {
+    grid-column: 1 / -1;
+    justify-self: center;
+    width: 100%;
+  }
+
+  /* ----- the register bar ----- */
+  .staff-menu-page.pos-paper .staff-menu-mobile-cart-bar {
+    left: 10px;
+    right: 10px;
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    gap: 8px;
+    padding: 8px;
+    border: 0;
+    border-radius: 5px;
+    background: var(--espresso);
+    box-shadow:
+      0 3px 0 #1d110a,
+      0 18px 26px -14px rgba(29, 17, 10, 0.75);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .staff-menu-page.pos-paper .staff-menu-mobile-cart-trigger {
+    gap: 10px;
+    padding: 2px 4px;
+    color: #ffe2a6;
+  }
+
+  .staff-menu-page.pos-paper .staff-menu-mobile-cart-badge {
+    width: 42px;
+    height: 42px;
+    border-radius: 3px;
+    background: rgba(255, 226, 166, 0.14);
+    color: #ffe2a6;
+  }
+
+  .staff-menu-page.pos-paper .staff-menu-mobile-cart-count {
+    border-color: var(--espresso);
+    background: var(--amber);
+    color: var(--espresso);
+  }
+
+  .staff-menu-page.pos-paper .staff-menu-mobile-cart-meta strong {
+    color: #fff3d6;
+    font-family: var(--font-receipt);
+    font-size: 18px;
+  }
+
+  .staff-menu-page.pos-paper .staff-menu-mobile-cart-meta small {
+    color: rgba(255, 226, 166, 0.72);
+    font-size: 11.5px;
+  }
+
+  .staff-menu-page.pos-paper .staff-menu-mobile-cart-chevron {
+    color: rgba(255, 226, 166, 0.7);
+  }
+
+  .staff-menu-page.pos-paper .staff-menu-mobile-cart-checkout {
+    min-height: 46px;
+    padding: 0 18px;
+    border-radius: 3px;
+    background: var(--amber);
+    color: var(--espresso);
+    font-family: var(--font-ui);
+    font-size: 14px;
+    font-weight: 800;
+    box-shadow: 0 2px 0 #a8650f;
+    transition: translate 120ms ease, box-shadow 120ms ease;
+  }
+
+  .staff-menu-page.pos-paper .staff-menu-mobile-cart-checkout:active:not(:disabled) {
+    translate: 0 2px;
+    box-shadow: 0 0 0 #a8650f;
+  }
+
+  .staff-menu-page.pos-paper .staff-menu-mobile-cart-checkout:disabled {
+    background: rgba(255, 226, 166, 0.16);
+    color: rgba(255, 226, 166, 0.55);
+    box-shadow: none;
+  }
+
+  .staff-menu-page.pos-paper .staff-menu-mobile-cart-trigger:focus-visible,
+  .staff-menu-page.pos-paper .staff-menu-mobile-cart-checkout:focus-visible {
+    outline: 2px solid var(--amber);
+    outline-offset: 2px;
+  }
+
+  .staff-menu-page.pos-paper .staff-menu-toast {
+    bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+    max-width: calc(100vw - 28px);
+    border-radius: 3px;
+  }
+}
+
+@media (max-width: 560px) {
+  /* the receipt sheet: tighter paper margins so the content is not pinched */
+  .staff-menu-page.pos-paper .staff-menu-order-card,
+  .staff-menu-page.pos-paper.dark-mode .staff-menu-order-card {
+    padding: 8px 24px calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .staff-menu-page.pos-paper .pos-receipt-paper {
+    inset: 18px 10px 92px;
+  }
+}
+
+@media (max-width: 380px) {
+  .staff-menu-page.pos-paper .staff-menu-main {
+    padding-inline: 12px;
+  }
+
+  .staff-menu-page.pos-paper .staff-menu-top,
+  .staff-menu-page.pos-paper .staff-menu-category-tabs {
+    margin-inline: -12px;
+    padding-inline: 12px;
+  }
+
+  .staff-menu-page.pos-paper .staff-menu-top-eyebrow {
+    font-size: 16px;
+  }
+
+  .staff-menu-page.pos-paper .staff-menu-title {
+    font-size: 17px;
+  }
+
+  .staff-menu-page.pos-paper .staff-menu-grid {
+    gap: 28px 12px;
+  }
+
+  .staff-menu-page.pos-paper .staff-menu-card-btn-add svg {
+    display: none;
+  }
+
+  .staff-menu-page.pos-paper .staff-menu-mobile-cart-chevron {
+    display: none;
+  }
+
+  .staff-menu-page.pos-paper .staff-menu-mobile-cart-checkout {
+    padding: 0 14px;
+  }
+}
+
+@media (max-width: 330px) {
+  .staff-menu-page.pos-paper .staff-menu-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* wider phones / small tablets: three notes across once there is room */
+@media (min-width: 561px) and (max-width: 800px) {
+  .staff-menu-page.pos-paper .staff-menu-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 32px 18px;
+  }
+}
+
+@media (max-width: 800px) {
+  .staff-menu-page.pos-paper .staff-notif-trigger {
+    width: 44px;
+    height: 44px;
+    border: 1.5px solid rgba(122, 82, 40, 0.3);
+    border-radius: 3px;
+    background: #fffcf3;
+    color: var(--espresso);
+    box-shadow: 0 2px 0 rgba(122, 82, 40, 0.25);
+  }
+
+  .staff-menu-page.pos-paper .staff-notif-badge {
+    border-color: var(--desk-top);
+    background: var(--rust);
+  }
+}

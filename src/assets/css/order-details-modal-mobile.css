@@ -1,0 +1,1032 @@
+/* ==========================================================================
+   Order details on phones (<= 780px): the order ticket.
+   Same kraft-desk language as the staff menu, dashboard and orders:
+   - a bottom sheet on the dotted desk, with tickets laid on it
+   - every ordered item is a ticket row: photo, name, amount, quantity, revert
+   - totals read like a receipt, the collected total is the espresso bar
+   - ingredients, order info and history fold away until needed
+   - Print / Close (and Void) are pinned in the thumb zone
+   Sizing follows common mobile guidance: 44-48px targets, 16px side margins,
+   safe-area padding, 16px form fields, one primary action.
+   Desktop and tablet layouts are untouched. Loaded after order-details-modal.css.
+   ========================================================================== */
+
+/* on wide screens the wrapper adds no box of its own */
+.odm-confirm-row {
+  display: contents;
+}
+
+@media (max-width: 780px) {
+  .odm-backdrop {
+    --odm-sheet: #f4e9d5;
+    --odm-dot: rgba(122, 82, 40, 0.15);
+    --odm-head-ink: #2f1d11;
+    --odm-head-soft: #6b4a30;
+    --odm-ticket: #fffaf0;
+    --odm-ink: #2b2017;
+    --odm-soft: #6f5a46;
+    --odm-perf: rgba(84, 58, 36, 0.35);
+    --odm-stripe: rgba(240, 164, 58, 0.55);
+    --odm-espresso: #3a2416;
+    --odm-amber: #f0a43a;
+    --odm-pencil: #b8691a;
+    --odm-rust: #b0431d;
+    --odm-green: #2f7a43;
+    --odm-blue: #2f5b8f;
+    --odm-font-ui: "DM Sans", Inter, "Segoe UI", Arial, sans-serif;
+    --odm-font-hand: Caveat, "Segoe Print", "Comic Sans MS", cursive;
+    --odm-font-receipt: "Courier Prime", "Courier New", Courier, monospace;
+    --odm-font-display: "Playfair Display", Georgia, serif;
+    --odm-shadow:
+      0 1px 0 rgba(92, 58, 22, 0.2),
+      0 8px 10px -9px rgba(92, 58, 22, 0.5);
+
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .odm-backdrop.dark-mode {
+    --odm-sheet: #241a13;
+    --odm-dot: rgba(255, 214, 160, 0.07);
+    --odm-head-ink: #f6e7cf;
+    --odm-head-soft: #d5bf9f;
+    --odm-ticket: #f1e8d6;
+  }
+
+  /* ----- the sheet ----- */
+  .odm-backdrop .odm-dialog,
+  .odm-backdrop.dark-mode .odm-dialog {
+    width: 100%;
+    max-height: 94dvh;
+    border: 0;
+    border-radius: 12px 12px 0 0;
+    background-color: var(--odm-sheet);
+    background-image: radial-gradient(var(--odm-dot) 1px, transparent 1.6px);
+    background-size: 22px 22px;
+    color: var(--odm-head-ink);
+    font-family: var(--odm-font-ui);
+    box-shadow: 0 -14px 40px rgba(24, 16, 12, 0.35);
+    transform-origin: bottom center;
+    animation: odmSheetIn 280ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+
+  .odm-backdrop.is-closing .odm-dialog {
+    animation: odmSheetOut 180ms cubic-bezier(0.25, 1, 0.5, 1) forwards;
+  }
+
+  .odm-backdrop .odm-dialog::before {
+    content: "";
+    flex: 0 0 auto;
+    width: 40px;
+    height: 4px;
+    margin: 8px auto 0;
+    border-radius: 2px;
+    background: var(--odm-perf);
+  }
+
+  @keyframes odmSheetIn {
+    from { opacity: 1; transform: translateY(100%); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes odmSheetOut {
+    from { opacity: 1; transform: translateY(0); }
+    to { opacity: 1; transform: translateY(100%); }
+  }
+
+  /* ----- header: order number, status, customer + time ----- */
+  .odm-backdrop .odm-dialog .odm-header {
+    align-items: flex-start;
+    gap: 10px;
+    padding: 8px 12px 12px 16px;
+    border-bottom: 1.5px dashed rgba(122, 82, 40, 0.34);
+    background: transparent;
+  }
+
+  .odm-backdrop.dark-mode .odm-dialog .odm-header {
+    border-bottom-color: rgba(255, 214, 160, 0.2);
+    background: transparent;
+  }
+
+  .odm-backdrop .odm-dialog .odm-header-left {
+    flex: 1;
+    min-width: 0;
+    align-items: flex-start;
+  }
+
+  .odm-backdrop .odm-dialog .odm-title-row {
+    gap: 8px;
+  }
+
+  .odm-backdrop .odm-dialog .odm-title-row h3 {
+    flex: 1 1 100%;
+    margin: 4px 0 0;
+    color: var(--odm-head-ink);
+    font-family: var(--odm-font-receipt);
+    font-size: 15.5px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+
+  /* status: a rubber stamp in the right ink */
+  .odm-backdrop .odm-dialog .odm-status-pill {
+    padding: 1px 8px;
+    border: 2px solid currentColor;
+    border-radius: 3px;
+    background: transparent;
+    font-family: var(--odm-font-receipt);
+    font-size: 12px;
+    letter-spacing: 0.02em;
+    text-transform: none;
+    rotate: -2deg;
+  }
+
+  .odm-backdrop .odm-dialog .odm-status-pill.pending { background: transparent; color: var(--odm-pencil); border-color: currentColor; }
+  .odm-backdrop .odm-dialog .odm-status-pill.preparing { background: transparent; color: var(--odm-blue); border-color: currentColor; }
+  .odm-backdrop .odm-dialog .odm-status-pill.completed { background: transparent; color: var(--odm-green); border-color: currentColor; }
+  .odm-backdrop .odm-dialog .odm-status-pill.cancelled { background: transparent; color: var(--odm-rust); border-color: currentColor; }
+  .odm-backdrop.dark-mode .odm-dialog .odm-status-pill.pending { color: #f0b266; }
+  .odm-backdrop.dark-mode .odm-dialog .odm-status-pill.preparing { color: #8fb6e8; }
+  .odm-backdrop.dark-mode .odm-dialog .odm-status-pill.completed { color: #8fd3a2; }
+  .odm-backdrop.dark-mode .odm-dialog .odm-status-pill.cancelled { color: #f0a58a; }
+
+  .odm-backdrop .odm-dialog .odm-subtitle {
+    margin-top: 6px;
+    color: var(--odm-head-soft);
+    font-size: 13px;
+  }
+
+  .odm-backdrop .odm-dialog .odm-icon-btn {
+    width: 48px;
+    height: 48px;
+    border: 1.5px solid rgba(122, 82, 40, 0.3);
+    border-radius: 3px;
+    background: #fffcf3;
+    color: var(--odm-espresso);
+    box-shadow: 0 2px 0 rgba(122, 82, 40, 0.25);
+  }
+
+  .odm-backdrop .odm-dialog .odm-icon-btn:active {
+    translate: 0 2px;
+    box-shadow: none;
+  }
+
+  /* ----- body: one column, everything stretched to the same width ----- */
+  .odm-backdrop .odm-dialog .odm-body {
+    padding: 16px 16px 0;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .odm-backdrop .odm-dialog .odm-layout {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+  }
+
+  .odm-backdrop .odm-dialog .odm-layout > div {
+    order: 2;
+    min-width: 0;
+  }
+
+  /* dissolve the aside so its parts can sit where a phone needs them */
+  .odm-backdrop .odm-dialog .odm-aside {
+    display: contents;
+  }
+
+  .odm-backdrop .odm-dialog .odm-confirm-row { order: 0; }
+  .odm-backdrop .odm-dialog .odm-fold--meta { order: 3; }
+  .odm-backdrop .odm-dialog .odm-fold--timeline { order: 4; }
+  .odm-backdrop .odm-dialog .odm-actions { order: 5; }
+
+  .odm-backdrop .odm-dialog .odm-alert {
+    margin-bottom: 14px;
+    border-radius: 2px;
+    font-family: var(--odm-font-receipt);
+    font-size: 13px;
+  }
+
+  /* ----- confirmation: one ticket, status on the left, action on the right ----- */
+  .odm-backdrop .odm-dialog .odm-confirm-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 12px;
+    padding: 10px 10px 10px 18px;
+    border-radius: 2px;
+    background:
+      linear-gradient(90deg, var(--odm-stripe) 0 6px, transparent 6px),
+      var(--odm-ticket);
+    box-shadow: var(--odm-shadow);
+  }
+
+  .odm-backdrop .odm-dialog .odm-confirm-badge {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    font-family: var(--odm-font-receipt);
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0;
+  }
+
+  .odm-backdrop .odm-dialog .odm-confirm-badge.confirmed { color: var(--odm-green); }
+  .odm-backdrop .odm-dialog .odm-confirm-badge.pending { color: var(--odm-pencil); }
+  .odm-backdrop .odm-dialog .odm-confirm-badge.cancelled { color: var(--odm-rust); }
+
+  .odm-backdrop .odm-dialog .odm-confirm-row .odm-btn {
+    margin-left: auto;
+    min-height: 44px;
+    padding: 0 14px;
+  }
+
+  /* ----- section titles ----- */
+  .odm-backdrop .odm-dialog .odm-section-head {
+    margin-bottom: 10px;
+  }
+
+  .odm-backdrop .odm-dialog .odm-section-head h4 {
+    color: var(--odm-head-ink);
+    font-family: var(--odm-font-display);
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    text-transform: none;
+  }
+
+  .odm-backdrop .odm-dialog .odm-count-badge {
+    padding: 1px 8px;
+    border: 2px solid var(--odm-perf);
+    border-radius: 2px;
+    background: transparent;
+    color: var(--odm-head-soft);
+    font-family: var(--odm-font-receipt);
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  /* ----- ordered items: ticket rows ----- */
+  .odm-backdrop .odm-dialog .odm-item-list {
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+
+  .odm-backdrop .odm-dialog .odm-item,
+  .odm-backdrop .odm-dialog .odm-item:hover,
+  .odm-backdrop.dark-mode .odm-dialog .odm-item,
+  .odm-backdrop.dark-mode .odm-dialog .odm-item:hover {
+    grid-template-columns: 52px minmax(0, 1fr) auto auto;
+    grid-template-areas: "thumb text total revert";
+    align-items: center;
+    gap: 0 12px;
+    padding: 12px 6px 12px 18px;
+    border: 0;
+    border-radius: 2px;
+    background:
+      linear-gradient(90deg, var(--odm-stripe) 0 6px, transparent 6px),
+      var(--odm-ticket);
+    color: var(--odm-ink);
+    box-shadow: var(--odm-shadow);
+  }
+
+  .odm-backdrop .odm-dialog .odm-item-thumb {
+    grid-area: thumb;
+    width: 52px;
+    height: 52px;
+    border: 3px solid #fffdf7;
+    border-bottom-width: 6px;
+    border-radius: 0;
+    background: #f1e4cf;
+    box-shadow: 0 2px 4px rgba(92, 58, 22, 0.28);
+    rotate: -3deg;
+  }
+
+  .odm-backdrop .odm-dialog .odm-item-thumb-fallback {
+    color: #7c5238;
+    font-family: var(--odm-font-hand);
+    font-size: 1.7rem;
+  }
+
+  /* quantity rides on the photo corner */
+  .odm-backdrop .odm-dialog .odm-qty-pill,
+  .odm-backdrop.dark-mode .odm-dialog .odm-qty-pill {
+    grid-area: thumb;
+    z-index: 1;
+    justify-self: end;
+    align-self: end;
+    min-width: 20px;
+    margin: 0 -8px -6px 0;
+    padding: 0 5px;
+    border: 0;
+    border-radius: 0;
+    background: var(--odm-espresso);
+    color: #ffe2a6;
+    font-family: var(--odm-font-receipt);
+    font-size: 11.5px;
+    font-weight: 700;
+    line-height: 18px;
+  }
+
+  .odm-backdrop .odm-dialog .odm-item-text {
+    grid-area: text;
+    flex-flow: row wrap;
+    align-items: baseline;
+    gap: 2px 8px;
+  }
+
+  .odm-backdrop .odm-dialog .odm-item-text strong,
+  .odm-backdrop.dark-mode .odm-dialog .odm-item-text strong {
+    flex: 1 1 100%;
+    color: var(--odm-ink);
+    font-size: 15px;
+    font-weight: 800;
+    line-height: 1.22;
+  }
+
+  .odm-backdrop .odm-dialog .odm-item-desc,
+  .odm-backdrop .odm-dialog .odm-item-unit,
+  .odm-backdrop.dark-mode .odm-dialog .odm-item-desc,
+  .odm-backdrop.dark-mode .odm-dialog .odm-item-unit {
+    color: var(--odm-soft);
+    font-size: 12.5px;
+  }
+
+  .odm-backdrop .odm-dialog .odm-item-unit {
+    font-family: var(--odm-font-receipt);
+    font-size: 12px;
+  }
+
+  .odm-backdrop .odm-dialog .odm-item-note {
+    flex: 1 1 100%;
+    color: var(--odm-pencil);
+    font-size: 12.5px;
+  }
+
+  .odm-backdrop .odm-dialog .odm-item-total,
+  .odm-backdrop.dark-mode .odm-dialog .odm-item-total {
+    grid-area: total;
+    min-width: 0;
+    color: var(--odm-ink);
+    font-family: var(--odm-font-receipt);
+    font-size: 16px;
+    font-weight: 700;
+    text-align: right;
+  }
+
+  /* revert: a quiet icon on each ticket */
+  .odm-backdrop .odm-dialog .odm-item-revert-btn,
+  .odm-backdrop.dark-mode .odm-dialog .odm-item-revert-btn {
+    grid-area: revert;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 3px;
+    background: transparent;
+    color: var(--odm-rust);
+  }
+
+  .odm-backdrop .odm-dialog .odm-item-revert-btn span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .odm-backdrop .odm-dialog .odm-item-revert-btn svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .odm-backdrop .odm-dialog .odm-item-revert-btn:active:not(:disabled) {
+    background: rgba(176, 67, 29, 0.14);
+  }
+
+  /* ----- amounts: a receipt ----- */
+  .odm-backdrop .odm-dialog .odm-costs {
+    position: relative;
+    gap: 11px;
+    margin-bottom: 14px;
+    padding: 16px 18px 22px;
+    border: 0;
+    border-radius: 2px;
+    background:
+      linear-gradient(90deg, rgba(0, 0, 0, 0.025), transparent 10%, transparent 90%, rgba(0, 0, 0, 0.025)),
+      #fffdf6;
+    filter:
+      drop-shadow(0 1px 1px rgba(92, 58, 22, 0.2))
+      drop-shadow(0 10px 8px rgba(92, 58, 22, 0.2));
+  }
+
+  /* torn along the bottom */
+  .odm-backdrop .odm-dialog .odm-costs::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: calc(100% - 1px);
+    height: 8px;
+    background: conic-gradient(from -45deg at bottom, #0000, #fffdf6 1deg 89deg, #0000 90deg) bottom / 16px 100% repeat-x;
+    pointer-events: none;
+  }
+
+  .odm-backdrop .odm-dialog .odm-cost-row {
+    gap: 12px;
+    font-family: var(--odm-font-receipt);
+    font-size: 14px;
+  }
+
+  .odm-backdrop .odm-dialog .odm-cost-row span,
+  .odm-backdrop.dark-mode .odm-dialog .odm-cost-row span {
+    color: var(--odm-soft);
+  }
+
+  .odm-backdrop .odm-dialog .odm-cost-row strong {
+    color: var(--odm-ink);
+    font-weight: 700;
+    text-align: right;
+  }
+
+  .odm-backdrop .odm-dialog .odm-method-pill,
+  .odm-backdrop.dark-mode .odm-dialog .odm-method-pill {
+    padding: 1px 8px;
+    border: 2px solid var(--odm-green);
+    border-radius: 3px;
+    background: transparent;
+    color: var(--odm-green);
+    font-family: var(--odm-font-receipt);
+    font-size: 12px;
+    rotate: -2deg;
+  }
+
+  .odm-backdrop .odm-dialog .odm-tag-exact,
+  .odm-backdrop.dark-mode .odm-dialog .odm-tag-exact {
+    margin-left: 4px;
+    padding: 0;
+    background: transparent;
+    color: var(--odm-soft);
+    font-family: var(--odm-font-receipt);
+  }
+
+  /* collected total: the espresso bar, like the register */
+  .odm-backdrop .odm-dialog .odm-total-banner {
+    margin: 4px 0 0;
+    padding: 15px 16px;
+    border-radius: 3px;
+    background: var(--odm-espresso);
+    box-shadow: 0 3px 0 #1d110a;
+  }
+
+  .odm-backdrop .odm-dialog .odm-total-banner.is-voided {
+    background: #7f2a14;
+    box-shadow: 0 3px 0 #4a1709;
+  }
+
+  .odm-backdrop .odm-dialog .odm-total-label {
+    color: #ffe2a6;
+    font-size: 14.5px;
+    font-weight: 800;
+  }
+
+  .odm-backdrop .odm-dialog .odm-total-banner strong {
+    color: #fff3d6;
+    font-family: var(--odm-font-receipt);
+    font-size: 24px;
+    font-weight: 700;
+  }
+
+  /* ----- folded sections: tickets that open on tap ----- */
+  .odm-backdrop .odm-dialog .odm-fold {
+    margin-top: 16px;
+    border-radius: 2px;
+    background:
+      linear-gradient(90deg, var(--odm-stripe) 0 6px, transparent 6px),
+      var(--odm-ticket);
+    color: var(--odm-ink);
+    box-shadow: var(--odm-shadow);
+  }
+
+  .odm-backdrop .odm-dialog .odm-layout > .odm-fold,
+  .odm-backdrop .odm-dialog .odm-aside > .odm-fold {
+    margin-top: 0;
+  }
+
+  .odm-backdrop .odm-dialog .odm-fold-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 56px;
+    padding: 0 14px 0 20px;
+    color: var(--odm-ink);
+    font-size: 15.5px;
+    font-weight: 800;
+    list-style: none;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  .odm-backdrop .odm-dialog .odm-fold-summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .odm-backdrop .odm-dialog .odm-fold-summary svg {
+    flex: 0 0 auto;
+    color: var(--odm-pencil);
+    transition: rotate 200ms ease;
+  }
+
+  .odm-backdrop .odm-dialog .odm-fold[open] > .odm-fold-summary svg {
+    rotate: 180deg;
+  }
+
+  .odm-backdrop .odm-dialog .odm-fold[open] > .odm-fold-summary {
+    border-bottom: 2px dashed var(--odm-perf);
+  }
+
+  .odm-backdrop .odm-dialog .odm-fold-summary:focus-visible {
+    outline: 2.5px solid var(--odm-espresso);
+    outline-offset: -3px;
+  }
+
+  .odm-backdrop .odm-dialog .odm-fold-body {
+    padding: 6px 16px 14px 20px;
+  }
+
+  /* inside a fold the section box and its title are redundant */
+  .odm-backdrop .odm-dialog .odm-fold .odm-cogs-card,
+  .odm-backdrop.dark-mode .odm-dialog .odm-fold .odm-cogs-card {
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .odm-backdrop .odm-dialog .odm-fold .odm-section-head h4 {
+    display: none;
+  }
+
+  .odm-backdrop .odm-dialog .odm-fold .odm-section-head {
+    justify-content: flex-end;
+    margin: 8px 0 0;
+  }
+
+  .odm-backdrop .odm-dialog .odm-fold .odm-section-head:not(:has(*)) {
+    display: none;
+  }
+
+  /* ingredients: two lines each */
+  .odm-backdrop .odm-dialog .odm-cogs-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    margin: 10px 0;
+  }
+
+  .odm-backdrop .odm-dialog .odm-cogs-stat,
+  .odm-backdrop.dark-mode .odm-dialog .odm-cogs-stat {
+    padding: 8px;
+    border: 1.5px dashed var(--odm-perf);
+    border-radius: 2px;
+    background: transparent;
+  }
+
+  .odm-backdrop .odm-dialog .odm-cogs-stat span {
+    color: var(--odm-soft);
+    font-size: 11px;
+    text-transform: none;
+  }
+
+  .odm-backdrop .odm-dialog .odm-cogs-stat strong {
+    color: var(--odm-ink);
+    font-family: var(--odm-font-receipt);
+    font-size: 14px;
+    overflow-wrap: anywhere;
+  }
+
+  .odm-backdrop .odm-dialog .odm-consumption-ruler {
+    display: none;
+  }
+
+  .odm-backdrop .odm-dialog .odm-consumption-bar-list {
+    max-height: 280px;
+    gap: 0;
+    padding: 0;
+  }
+
+  .odm-backdrop .odm-dialog .odm-consumption-bar-row,
+  .odm-backdrop .odm-dialog .odm-consumption-bar-row:hover,
+  .odm-backdrop.dark-mode .odm-dialog .odm-consumption-bar-row,
+  .odm-backdrop.dark-mode .odm-dialog .odm-consumption-bar-row:hover,
+  .odm-backdrop .odm-dialog .odm-consumption-bars-wrap.is-operational-only .odm-consumption-bar-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "main cost"
+      "source qty";
+    gap: 4px 12px;
+    padding: 10px 0;
+    border: 0;
+    border-bottom: 1px dashed var(--odm-perf);
+    border-radius: 0;
+    background: transparent;
+    transform: none;
+  }
+
+  .odm-backdrop .odm-dialog .odm-consumption-bar-row:last-child {
+    border-bottom: 0;
+  }
+
+  .odm-backdrop .odm-dialog .odm-consumption-bars-wrap.is-operational-only .odm-consumption-bar-row {
+    grid-template-areas:
+      "main qty"
+      "source .";
+  }
+
+  .odm-backdrop .odm-dialog .odm-consumption-bar-main { grid-area: main; }
+  .odm-backdrop .odm-dialog .odm-consumption-bar-source { grid-area: source; }
+  .odm-backdrop .odm-dialog .odm-consumption-bar-qty { grid-area: qty; text-align: right; }
+  .odm-backdrop .odm-dialog .odm-consumption-bar-cost { grid-area: cost; }
+
+  .odm-backdrop .odm-dialog .odm-consumption-bar-idx,
+  .odm-backdrop.dark-mode .odm-dialog .odm-consumption-bar-idx {
+    padding: 0;
+    background: transparent;
+    color: var(--odm-soft);
+    font-family: var(--odm-font-receipt);
+    font-size: 11.5px;
+  }
+
+  .odm-backdrop .odm-dialog .odm-consumption-bar-title,
+  .odm-backdrop.dark-mode .odm-dialog .odm-consumption-bar-title {
+    color: var(--odm-ink);
+    font-size: 14px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .odm-backdrop .odm-dialog .odm-consumption-source-tag,
+  .odm-backdrop.dark-mode .odm-dialog .odm-consumption-source-tag {
+    padding: 0;
+    background: transparent;
+    color: var(--odm-soft);
+    font-family: var(--odm-font-hand);
+    font-size: 17px;
+    line-height: 1;
+    text-transform: lowercase;
+  }
+
+  .odm-backdrop .odm-dialog .odm-consumption-qty-chip,
+  .odm-backdrop.dark-mode .odm-dialog .odm-consumption-qty-chip {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--odm-ink);
+    font-family: var(--odm-font-receipt);
+    font-size: 13px;
+  }
+
+  .odm-backdrop .odm-dialog .odm-consumption-bar-cost,
+  .odm-backdrop.dark-mode .odm-dialog .odm-consumption-bar-cost {
+    color: var(--odm-ink);
+    font-family: var(--odm-font-receipt);
+    font-size: 14px;
+  }
+
+  .odm-backdrop .odm-dialog .odm-tag-reversed {
+    border: 1.5px solid var(--odm-green);
+    border-radius: 2px;
+    background: transparent;
+    color: var(--odm-green);
+    font-family: var(--odm-font-receipt);
+  }
+
+  .odm-backdrop .odm-dialog .odm-fold .odm-subtitle,
+  .odm-backdrop.dark-mode .odm-dialog .odm-fold .odm-subtitle {
+    color: var(--odm-soft);
+    font-family: var(--odm-font-receipt);
+    font-size: 12.5px;
+  }
+
+  /* ----- order info + history ----- */
+  .odm-backdrop .odm-dialog .odm-meta > div,
+  .odm-backdrop.dark-mode .odm-dialog .odm-meta > div {
+    min-height: 44px;
+    align-items: center;
+    padding: 6px 0;
+    border-bottom: 1px dashed var(--odm-perf);
+    font-size: 13px;
+  }
+
+  .odm-backdrop .odm-dialog .odm-meta > div:last-child {
+    border-bottom: 0;
+  }
+
+  .odm-backdrop .odm-dialog .odm-meta dt,
+  .odm-backdrop.dark-mode .odm-dialog .odm-meta dt {
+    color: var(--odm-soft);
+    font-size: 12.5px;
+  }
+
+  .odm-backdrop .odm-dialog .odm-meta dd {
+    min-width: 0;
+    color: var(--odm-ink);
+    font-family: var(--odm-font-receipt);
+    font-size: 12.5px;
+    overflow-wrap: anywhere;
+  }
+
+  .odm-backdrop .odm-dialog .odm-fold .odm-timeline,
+  .odm-backdrop.dark-mode .odm-dialog .odm-fold .odm-timeline {
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .odm-backdrop .odm-dialog .odm-timeline-list,
+  .odm-backdrop.dark-mode .odm-dialog .odm-timeline-list {
+    margin-top: 12px;
+    border-left: 2px dashed var(--odm-perf);
+  }
+
+  .odm-backdrop .odm-dialog .odm-timeline-item::before,
+  .odm-backdrop.dark-mode .odm-dialog .odm-timeline-item::before {
+    border-radius: 2px;
+    background: var(--odm-espresso);
+    box-shadow: 0 0 0 3px var(--odm-ticket);
+  }
+
+  .odm-backdrop .odm-dialog .odm-timeline-item.is-cancelled::before {
+    background: var(--odm-rust);
+  }
+
+  .odm-backdrop .odm-dialog .odm-timeline-item strong,
+  .odm-backdrop.dark-mode .odm-dialog .odm-timeline-item strong {
+    color: var(--odm-ink);
+    font-family: var(--odm-font-receipt);
+    font-size: 13px;
+  }
+
+  .odm-backdrop .odm-dialog .odm-timeline-item span,
+  .odm-backdrop.dark-mode .odm-dialog .odm-timeline-item span,
+  .odm-backdrop .odm-dialog .odm-timeline-item small,
+  .odm-backdrop.dark-mode .odm-dialog .odm-timeline-item small {
+    color: var(--odm-soft);
+  }
+
+  /* ----- actions: pinned in the thumb zone ----- */
+  .odm-backdrop .odm-dialog .odm-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    align-self: stretch;
+    gap: 8px;
+    margin: 0 -16px;
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+    border-top: 1.5px dashed rgba(122, 82, 40, 0.4);
+    background: var(--odm-sheet);
+    box-shadow: 0 -12px 16px -12px rgba(92, 58, 22, 0.4);
+  }
+
+  .odm-backdrop .odm-dialog .odm-actions .odm-btn.primary { grid-column: 1; }
+  .odm-backdrop .odm-dialog .odm-actions .odm-btn.neutral { grid-column: 2; }
+  .odm-backdrop .odm-dialog .odm-actions .odm-btn.neutral:only-child { grid-column: 1 / -1; }
+
+  /* destructive action: its own quiet row, clearly apart from Print and Close */
+  .odm-backdrop .odm-dialog .odm-actions .odm-btn.danger-outline {
+    grid-column: 1 / -1;
+    order: 3;
+    border-color: transparent;
+    background: transparent;
+    color: var(--odm-rust);
+  }
+
+  .odm-backdrop.dark-mode .odm-dialog .odm-actions .odm-btn.danger-outline {
+    color: #f0a58a;
+  }
+
+  /* ----- buttons: the same espresso as "Add to Order" ----- */
+  .odm-backdrop .odm-dialog .odm-btn {
+    min-height: 48px;
+    padding: 0 16px;
+    border-radius: 3px;
+    font-family: var(--odm-font-ui);
+    font-size: 15px;
+    font-weight: 800;
+  }
+
+  .odm-backdrop .odm-dialog .odm-btn.primary,
+  .odm-backdrop .odm-dialog .odm-btn.danger-solid {
+    border: 0;
+    background: var(--odm-espresso);
+    color: #ffe2a6;
+    box-shadow: 0 3px 0 #1d110a;
+  }
+
+  .odm-backdrop .odm-dialog .odm-btn.danger-solid {
+    background: #8c2f14;
+    box-shadow: 0 3px 0 #4a1709;
+    color: #fff0d6;
+  }
+
+  .odm-backdrop .odm-dialog .odm-btn.neutral,
+  .odm-backdrop.dark-mode .odm-dialog .odm-btn.neutral {
+    border: 1.5px solid rgba(58, 36, 22, 0.4);
+    background: #fffcf3;
+    color: var(--odm-espresso);
+  }
+
+  .odm-backdrop .odm-dialog .odm-btn.secondary,
+  .odm-backdrop.dark-mode .odm-dialog .odm-btn.secondary {
+    border: 0;
+    background: var(--odm-espresso);
+    color: #ffe2a6;
+    box-shadow: 0 3px 0 #1d110a;
+  }
+
+  .odm-backdrop .odm-dialog .odm-btn.primary:active:not(:disabled),
+  .odm-backdrop .odm-dialog .odm-btn.secondary:active:not(:disabled),
+  .odm-backdrop .odm-dialog .odm-btn.danger-solid:active:not(:disabled) {
+    transform: none;
+    translate: 0 3px;
+    box-shadow: none;
+  }
+
+  .odm-backdrop .odm-dialog .odm-btn:focus-visible,
+  .odm-backdrop .odm-dialog .odm-icon-btn:focus-visible,
+  .odm-backdrop .odm-dialog .odm-item-revert-btn:focus-visible {
+    outline: 2.5px solid var(--odm-amber);
+    outline-offset: 2px;
+  }
+
+  /* ----- void / revert forms ----- */
+  .odm-backdrop .odm-dialog .odm-void-panel {
+    gap: 16px;
+    color: var(--odm-head-ink);
+  }
+
+  .odm-backdrop .odm-dialog .odm-void-summary,
+  .odm-backdrop.dark-mode .odm-dialog .odm-void-summary {
+    gap: 12px;
+    padding: 14px 16px 14px 20px;
+    border: 0;
+    border-radius: 2px;
+    background:
+      linear-gradient(90deg, var(--odm-stripe) 0 6px, transparent 6px),
+      var(--odm-ticket);
+    color: var(--odm-ink);
+    box-shadow: var(--odm-shadow);
+  }
+
+  .odm-backdrop .odm-dialog .odm-void-summary span,
+  .odm-backdrop.dark-mode .odm-dialog .odm-void-summary span,
+  .odm-backdrop .odm-dialog .odm-revert-meta,
+  .odm-backdrop.dark-mode .odm-dialog .odm-revert-meta,
+  .odm-backdrop .odm-dialog .odm-stepper-val small,
+  .odm-backdrop.dark-mode .odm-dialog .odm-stepper-val small {
+    color: var(--odm-soft);
+    font-family: var(--odm-font-receipt);
+    font-size: 12px;
+  }
+
+  .odm-backdrop .odm-dialog .odm-void-summary strong {
+    color: var(--odm-ink);
+    font-size: 15px;
+  }
+
+  .odm-backdrop .odm-dialog .odm-stepper-btn,
+  .odm-backdrop.dark-mode .odm-dialog .odm-stepper-btn {
+    width: 44px;
+    height: 44px;
+    border: 1.5px solid rgba(58, 36, 22, 0.4);
+    border-radius: 3px;
+    background: #fffcf3;
+    color: var(--odm-espresso);
+  }
+
+  .odm-backdrop .odm-dialog .odm-chip-btn,
+  .odm-backdrop.dark-mode .odm-dialog .odm-chip-btn {
+    min-height: 44px;
+    padding: 0 14px;
+    border: 1.5px dashed rgba(58, 36, 22, 0.4);
+    border-radius: 3px;
+    background: #fffcf3;
+    color: var(--odm-espresso);
+    font-family: var(--odm-font-ui);
+    font-size: 13.5px;
+    font-weight: 700;
+  }
+
+  .odm-backdrop .odm-dialog .odm-chip-btn.is-active,
+  .odm-backdrop.dark-mode .odm-dialog .odm-chip-btn.is-active {
+    border: 1.5px solid var(--odm-espresso);
+    background: var(--odm-espresso);
+    color: #ffe2a6;
+  }
+
+  .odm-backdrop .odm-dialog .odm-input,
+  .odm-backdrop .odm-dialog .odm-textarea,
+  .odm-backdrop.dark-mode .odm-dialog .odm-input,
+  .odm-backdrop.dark-mode .odm-dialog .odm-textarea {
+    border: 1.5px solid rgba(122, 82, 40, 0.34);
+    border-radius: 3px;
+    background: #fffcf3;
+    color: var(--odm-ink);
+    font-size: 16px; /* keeps iOS from zooming in on focus */
+  }
+
+  .odm-backdrop .odm-dialog .odm-input {
+    min-height: 48px;
+  }
+
+  .odm-backdrop .odm-dialog .odm-textarea {
+    min-height: 96px;
+  }
+
+  .odm-backdrop .odm-dialog .odm-char-counter,
+  .odm-backdrop.dark-mode .odm-dialog .odm-char-counter {
+    color: var(--odm-head-soft);
+    font-family: var(--odm-font-receipt);
+  }
+
+  .odm-backdrop .odm-dialog .odm-radio-card,
+  .odm-backdrop.dark-mode .odm-dialog .odm-radio-card {
+    padding: 14px;
+    border: 1.5px dashed rgba(58, 36, 22, 0.4);
+    border-radius: 2px;
+    background: var(--odm-ticket);
+    color: var(--odm-ink);
+  }
+
+  .odm-backdrop .odm-dialog .odm-radio-card.is-selected,
+  .odm-backdrop.dark-mode .odm-dialog .odm-radio-card.is-selected {
+    border: 1.5px solid var(--odm-espresso);
+    background: #fff4dc;
+  }
+
+  .odm-backdrop .odm-dialog .odm-radio-card small,
+  .odm-backdrop.dark-mode .odm-dialog .odm-radio-card small {
+    color: var(--odm-soft);
+  }
+
+  .odm-backdrop .odm-dialog .odm-admin-auth-box,
+  .odm-backdrop.dark-mode .odm-dialog .odm-admin-auth-box {
+    border: 1.5px dashed var(--odm-pencil);
+    border-radius: 2px;
+    background: #fff4d6;
+  }
+
+  .odm-backdrop .odm-dialog .odm-admin-auth-head,
+  .odm-backdrop.dark-mode .odm-dialog .odm-admin-auth-head {
+    color: #7c4a12;
+  }
+
+  .odm-backdrop .odm-dialog .odm-admin-auth-note,
+  .odm-backdrop.dark-mode .odm-dialog .odm-admin-auth-note {
+    color: #6b4a30;
+  }
+
+  .odm-backdrop .odm-dialog .odm-password-label span {
+    color: var(--odm-head-ink);
+  }
+
+  .odm-backdrop .odm-dialog .odm-void-footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+    gap: 8px;
+    margin: 4px -16px 0;
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+    border-top: 1.5px dashed rgba(122, 82, 40, 0.4);
+    background: var(--odm-sheet);
+    box-shadow: 0 -12px 16px -12px rgba(92, 58, 22, 0.4);
+  }
+}
+
+@media (max-width: 340px) {
+  .odm-backdrop .odm-dialog .odm-cogs-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .odm-backdrop .odm-dialog .odm-item {
+    padding-left: 16px;
+    gap: 0 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .odm-backdrop .odm-dialog,
+  .odm-backdrop.is-closing .odm-dialog {
+    animation-duration: 120ms;
+  }
+
+  .odm-backdrop .odm-dialog .odm-fold-summary svg {
+    transition: none;
+  }
+}

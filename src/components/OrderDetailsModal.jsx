@@ -5,6 +5,7 @@ import {
   Banknote,
   CalendarDays,
   Check,
+  ChevronDown,
   Clock,
   CreditCard,
   Hash,
@@ -44,6 +45,7 @@ import { peso } from "../utils/staffActivityFormatters.js";
 import { usePrefersReducedMotion } from "../utils/usePrefersReducedMotion.js";
 
 import "../assets/css/order-details-modal.css";
+import "../assets/css/order-details-modal-mobile.css";
 
 const SELF_REVERT_GRACE_MS = 5 * 60 * 1000;
 // Called only from the revert button's click handler, never during render.
@@ -57,6 +59,36 @@ const FOCUSABLE_SELECTOR = [
   "textarea:not([disabled])",
   "[tabindex]:not([tabindex='-1'])",
 ].join(", ");
+
+const PHONE_QUERY = "(max-width: 780px)";
+
+// True on phone-width screens, where secondary sections fold away.
+function useIsPhone() {
+  const [isPhone, setIsPhone] = useState(
+    () => typeof window !== "undefined" && window.matchMedia(PHONE_QUERY).matches,
+  );
+  useEffect(() => {
+    const query = window.matchMedia(PHONE_QUERY);
+    const sync = () => setIsPhone(query.matches);
+    query.addEventListener("change", sync);
+    return () => query.removeEventListener("change", sync);
+  }, []);
+  return isPhone;
+}
+
+// On phones a secondary section becomes a collapsed row; everywhere else it renders as before.
+function PhoneFold({ phone, title, className = "", children }) {
+  if (!phone) return children;
+  return (
+    <details className={`odm-fold ${className}`}>
+      <summary className="odm-fold-summary">
+        <span>{title}</span>
+        <ChevronDown size={20} aria-hidden="true" />
+      </summary>
+      <div className="odm-fold-body">{children}</div>
+    </details>
+  );
+}
 
 function OrderDetailsModal({
   order,
@@ -77,6 +109,7 @@ function OrderDetailsModal({
   const ordersContext = useOrders();
   const { businessSettings } = useBusiness() || {};
   const prefersReducedMotion = usePrefersReducedMotion();
+  const isPhone = useIsPhone();
 
   const revertOrderItemFn = onRevertOrderItem || ordersContext?.revertOrderItem;
 
@@ -962,6 +995,7 @@ function OrderDetailsModal({
                   <strong>{peso(orderTotal)}</strong>
                 </div>
 
+                <PhoneFold phone={isPhone} title={canViewCostBreakdown ? "Cost & ingredients" : "Ingredients used"} className="odm-fold--cogs">
                 {canViewCostBreakdown ? (
                   <section className="odm-cogs-card" aria-label="Ingredient COGS and Margin Breakdown">
                     <div className="odm-section-head">
@@ -1090,9 +1124,11 @@ function OrderDetailsModal({
                     )}
                   </section>
                 )}
+                </PhoneFold>
               </div>
 
               <aside className="odm-aside">
+                <div className="odm-confirm-row">
                 {isCancelled ? (
                   <span className="odm-confirm-badge cancelled">
                     <ShieldAlert size={15} strokeWidth={2.4} aria-hidden="true" />
@@ -1121,7 +1157,9 @@ function OrderDetailsModal({
                     {actionBusy ? "Confirming..." : "Confirm Order"}
                   </button>
                 )}
+                </div>
 
+                <PhoneFold phone={isPhone} title="Order info" className="odm-fold--meta">
                 <dl className="odm-meta">
                   <div>
                     <dt><Hash size={13} strokeWidth={2.2} aria-hidden="true" /> Order ID</dt>
@@ -1172,7 +1210,9 @@ function OrderDetailsModal({
                     <dd>{displayOrder.notes || "None"}</dd>
                   </div>
                 </dl>
+                </PhoneFold>
 
+                <PhoneFold phone={isPhone} title="Status history" className="odm-fold--timeline">
                 <div className="odm-timeline">
                   <div className="odm-section-head">
                     <h4>Status Audit Trail</h4>
@@ -1203,6 +1243,7 @@ function OrderDetailsModal({
                     </p>
                   )}
                 </div>
+                </PhoneFold>
 
                 <div className="odm-actions">
                   {typeof onPrintReceipt === "function" && (

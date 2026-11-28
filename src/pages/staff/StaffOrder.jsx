@@ -5,8 +5,9 @@ import {
   CheckCircle2,
   ClipboardList,
   Clock,
+  LayoutGrid,
+  List,
   Menu,
-  MoreVertical,
   Printer,
   Search,
   Utensils,
@@ -29,7 +30,6 @@ import {
   getOrderTime,
   getPaymentMethodLabel,
   getPaymentStatusLabel,
-  ORDER_STATUS_FLOW,
   useOrders,
   WALK_IN_CUSTOMER_NAME,
   WALK_IN_INITIALS,
@@ -37,6 +37,7 @@ import {
 import { useBusiness, defaultBusinessSettings } from "../../context/BusinessContext.jsx";
 
 import "../../assets/css/staff/staff-orders.css";
+import "../../assets/css/staff/staff-orders-paper.css";
 import "../../assets/css/portal-user.css";
 import "../../assets/css/sidebar.css";
 import "../../assets/css/sidebar-collapse.css";
@@ -62,7 +63,7 @@ function StaffOrder() {
     return map;
   }, [products]);
 
-  const [activeFilter, setActiveFilter] = useState("All");
+  const [activeFilter, setActiveFilter] = useState("Pending");
   const [searchQuery, setSearchQuery] = useState("");
   const [orderToPrint, setOrderToPrint] = useState(null);
   const [selectedOrder, setSelectedOrder] = useState(null);
@@ -70,6 +71,21 @@ function StaffOrder() {
   const [toastMessage, setToastMessage] = useState(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [viewMode, setViewMode] = useState(() => {
+    try {
+      return localStorage.getItem("amaya-staff-orders-view") === "grid" ? "grid" : "list";
+    } catch {
+      return "list";
+    }
+  });
+  const changeViewMode = (mode) => {
+    setViewMode(mode);
+    try {
+      localStorage.setItem("amaya-staff-orders-view", mode);
+    } catch {
+      /* the choice just will not be remembered */
+    }
+  };
   const [actionOrder, setActionOrder] = useState(null);
   const modalTriggerRef = useRef(null);
   const [isMobile, setIsMobile] = useState(
@@ -164,7 +180,7 @@ function StaffOrder() {
   };
 
   return (
-    <div className={`staff-orders-page ${darkMode ? "dark-mode" : ""} ${sidebarCollapsed ? "sidebar-collapsed" : ""} ${isMobile ? "is-mobile" : ""} ${mobileNavOpen ? "mobile-nav-open" : ""}`}>
+    <div className={`staff-orders-page orders-paper ${darkMode ? "dark-mode" : ""} ${sidebarCollapsed ? "sidebar-collapsed" : ""} ${isMobile ? "is-mobile" : ""} ${mobileNavOpen ? "mobile-nav-open" : ""}`}>
       {mobileNavOpen && <div className="so-backdrop" onClick={() => setMobileNavOpen(false)} aria-hidden="true" />}
       <Sidebar
         role="staff"
@@ -216,84 +232,64 @@ function StaffOrder() {
             </div>
           </section>
 
-          <ul className="so-list">
+          <div className="so-viewbar">
+            <span className="so-viewcount" aria-live="polite">
+              {visibleOrders.length} order{visibleOrders.length === 1 ? "" : "s"}
+            </span>
+            <div className="so-viewtoggle" role="group" aria-label="Order layout">
+              <button type="button" aria-pressed={viewMode === "list"} onClick={() => changeViewMode("list")}>
+                <List size={18} aria-hidden="true" />
+                <span>List</span>
+              </button>
+              <button type="button" aria-pressed={viewMode === "grid"} onClick={() => changeViewMode("grid")}>
+                <LayoutGrid size={18} aria-hidden="true" />
+                <span>Grid</span>
+              </button>
+            </div>
+          </div>
+
+          <ul className={`so-list so-list--${viewMode}`}>
             {visibleOrders.length ? visibleOrders.map((order) => {
               const items = order.items || [];
               const itemCount = items.reduce((n, i) => n + Number(i.quantity || 0), 0);
               const status = String(order.status || "").toLowerCase();
-              const isCancelled = order.status === "Cancelled";
-              const stepIndex = ORDER_STATUS_FLOW.indexOf(order.status);
+              const canComplete = order.status !== "Completed" && order.status !== "Cancelled";
+              const firstTitle = items[0]?.title;
               return (
-                <li key={order.id} className={`so-card ${status}`}>
-                  <div className="so-card-head">
-                    <button type="button" className="so-card-title" onClick={(e) => openOrderDetails(order, e)} aria-label={`View details for order ${order.id}`}>
-                      <span className="so-time"><Clock size={13} aria-hidden="true" />{getOrderTime(order.createdAt)}</span>
+                <li key={order.id} className={`so-item ${status}`}>
+                  <button
+                    type="button"
+                    className="so-item-main"
+                    onClick={(e) => openOrderDetails(order, e)}
+                    aria-label={`View details for order ${order.id}`}
+                  >
+                    <span className="so-item-thumb">
+                      <MenuProductImage src={productImageByName.get(firstTitle)} alt="" className="order-card-item-thumb-image" />
+                      <b>{itemCount}</b>
+                    </span>
+                    <span className="so-item-text">
+                      <span className="so-time">{getOrderTime(order.createdAt)}</span>
                       <strong>{order.id}</strong>
                       <span className="so-who">{order.customer || order.customerName || WALK_IN_CUSTOMER_NAME} · {order.type || "Counter"}</span>
-                    </button>
+                      <span className="so-item-lines">{items.map((i) => i.title).join(", ") || "No item details"}</span>
+                    </span>
+                    <span className="so-item-end">
+                      <strong className="so-amount">₱{Number(order.total || 0).toFixed(2)}</strong>
+                      <span className={`so-stamp ${status}`}>{order.status}</span>
+                    </span>
+                  </button>
+                  {canComplete && (
                     <button
                       type="button"
-                      className="so-more"
-                      onClick={(e) => {
-                        modalTriggerRef.current = e.currentTarget;
-                        setActionOrder(order);
-                      }}
-                      aria-label={`More actions for ${order.id}`}
+                      className="so-complete"
+                      disabled={updatingOrderId === order.id}
+                      onClick={() => handleStatusChange(order.id, order.status, "Completed")}
+                      aria-label={`Complete order ${order.id}`}
                     >
-                      <MoreVertical size={22} />
+                      <Check size={20} strokeWidth={2.6} aria-hidden="true" />
+                      <span>{updatingOrderId === order.id ? "Completing…" : "Complete"}</span>
                     </button>
-                  </div>
-
-                  <button type="button" className="so-lines" onClick={(e) => openOrderDetails(order, e)} tabIndex={-1} aria-hidden="true">
-                    <span className="so-thumbs">
-                      {items.slice(0, 4).map((item, i) => (
-                        <span className="so-thumb" key={`${item.title}-${i}`}>
-                          <MenuProductImage src={productImageByName.get(item.title)} alt="" className="order-card-item-thumb-image" />
-                          <b>{item.quantity || 1}</b>
-                        </span>
-                      ))}
-                      {items.length > 4 && <span className="so-thumb more">+{items.length - 4}</span>}
-                    </span>
-                    <span className="so-lines-text">{items.map((i) => i.title).join(", ") || "No item details"}</span>
-                  </button>
-
-                  {isCancelled ? (
-                    <div className="so-cancelled-banner">
-                      <XCircle size={15} strokeWidth={2.2} aria-hidden="true" />
-                      <span>Voided / Cancelled — stock ledger recorded</span>
-                    </div>
-                  ) : (
-                    <ol className="so-steps" aria-label={`Progress: ${order.status}`}>
-                      {ORDER_STATUS_FLOW.map((step, i) => (
-                        <li key={step} className={i < stepIndex ? "done" : i === stepIndex ? "now" : ""}>
-                          <i aria-hidden="true">{i < stepIndex ? <Check size={12} strokeWidth={3.5} /> : null}</i>
-                          <span>{step}</span>
-                        </li>
-                      ))}
-                    </ol>
                   )}
-
-                  <div className="so-card-foot">
-                    <div className="so-total">
-                      <small>{itemCount} item{itemCount === 1 ? "" : "s"}</small>
-                      <strong>₱{Number(order.total || 0).toFixed(2)}</strong>
-                    </div>
-                    {isCancelled ? (
-                      <span className="so-cancelled-pill"><XCircle size={17} aria-hidden="true" /> Cancelled</span>
-                    ) : order.status !== "Completed" ? (
-                      <button
-                        type="button"
-                        className="so-advance"
-                        disabled={updatingOrderId === order.id}
-                        onClick={() => handleStatusChange(order.id, order.status, "Completed")}
-                      >
-                        {updatingOrderId === order.id ? "Completing…" : "Complete Order"}
-                        <span aria-hidden="true">→</span>
-                      </button>
-                    ) : (
-                      <span className="so-done"><CheckCircle2 size={18} aria-hidden="true" /> Completed</span>
-                    )}
-                  </div>
                 </li>
               );
             }) : (
@@ -331,10 +327,10 @@ function StaffOrder() {
 
           <nav className="so-nav" aria-label="Order status">
             {[
-              { key: "All", label: "All", Icon: ClipboardList, count: totalOrdersCount },
               { key: "Pending", label: "Pending", Icon: Clock, count: pendingCount },
               { key: "Preparing", label: "Preparing", Icon: Utensils, count: preparingCount },
               { key: "Completed", label: "Done", Icon: CheckCircle2, count: completedCount },
+              { key: "All", label: "All", Icon: ClipboardList, count: totalOrdersCount },
               { key: "Cancelled", label: "Voided", Icon: XCircle, count: cancelledCount },
             ].map(({ key, label, Icon, count }) => (
               <button key={key} type="button" className={activeFilter === key ? "on" : ""} aria-current={activeFilter === key ? "page" : undefined} onClick={() => setActiveFilter(key)}>

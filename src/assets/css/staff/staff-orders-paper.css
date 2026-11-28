@@ -1,0 +1,1077 @@
+/* ==========================================================================
+   Staff orders on phones (<= 800px): the ticket rail.
+   Same kraft desk as the menu board and the shift desk:
+   - every order is a tear-off ticket, its footer the perforated stub
+   - the queue summary is a torn receipt slip
+   - status is a pencil tick-box trail and a rubber stamp
+   - the status tabs are page flags along the bottom
+   Everything is scoped to .staff-orders-page.is-mobile.orders-paper, so the
+   desktop orders page is untouched. Loaded after staff-orders.css.
+   ========================================================================== */
+
+.staff-orders-page.orders-paper {
+  --desk: #eee0c8;
+  --desk-top: #f4e9d5;
+  --desk-dot: rgba(122, 82, 40, 0.17);
+  --ink: #2f1d11;
+  --ink-soft: #6b4a30;
+  --pencil: #b8691a;
+  --espresso: #3a2416;
+  --espresso-hover: #4d311e;
+  --amber: #f0a43a;
+  --rust: #b0431d;
+  --note-3: #f8d27e;
+  --note-5: #fff0bf;
+  --ticket: #fffaf0;
+  --ticket-ink: #2b2017;
+  --ticket-soft: #7c6650;
+  --perf: rgba(84, 58, 36, 0.35);
+  --ink-green: #2f7a43;
+  --ink-blue: #2f5b8f;
+  --ink-amber: #b8691a;
+  --paper: #fffdf6;
+
+  --font-ui: "DM Sans", Inter, "Segoe UI", Arial, sans-serif;
+  --font-hand: Caveat, "Segoe Print", "Comic Sans MS", cursive;
+  --font-receipt: "Courier Prime", "Courier New", Courier, monospace;
+  --font-display: "Playfair Display", Georgia, serif;
+}
+
+.staff-orders-page.orders-paper.dark-mode {
+  --desk: #241a13;
+  --desk-top: #2b2018;
+  --desk-dot: rgba(255, 214, 160, 0.07);
+  --note-3: #deb766;
+  --note-5: #ecdca8;
+  --ticket: #f1e8d6;
+  --paper: #f1e8d6;
+}
+
+.staff-orders-page.is-mobile.orders-paper {
+  /* the shared sidebar rule sets align-items: flex-start, which shrinks the column to its content */
+  align-items: stretch;
+  background-color: var(--desk);
+  background-image: radial-gradient(var(--desk-dot) 1px, transparent 1.6px);
+  background-size: 22px 22px;
+  color: var(--ink);
+  font-family: var(--font-ui);
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-main {
+  width: 100%;
+  min-width: 0;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px));
+}
+
+/* ----- app bar ----- */
+.staff-orders-page.is-mobile.orders-paper .so-appbar {
+  gap: 8px;
+  min-height: 0;
+  padding: 12px 14px 10px;
+  border-bottom: 1.5px dashed rgba(122, 82, 40, 0.3);
+  background: var(--desk-top);
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-title {
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 23px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.staff-orders-page.is-mobile.orders-paper.dark-mode .so-title {
+  color: #f6e7cf;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-icon-btn,
+.staff-orders-page.is-mobile.orders-paper .staff-notif-trigger {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  border: 1.5px solid rgba(122, 82, 40, 0.3);
+  border-radius: 3px;
+  background: #fffcf3;
+  color: var(--espresso);
+  box-shadow: 0 2px 0 rgba(122, 82, 40, 0.25);
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-icon-btn:active {
+  translate: 0 2px;
+  box-shadow: none;
+  background: #fff4dc;
+}
+
+.staff-orders-page.is-mobile.orders-paper .staff-notif-badge {
+  border-color: var(--desk-top);
+  background: var(--rust);
+}
+
+.staff-orders-page.is-mobile.orders-paper .staff-notif-panel {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 68px);
+  left: 12px;
+  right: 12px;
+  width: auto;
+  max-height: calc(100dvh - 150px);
+  overflow-y: auto;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-search {
+  height: 44px;
+  padding: 0 4px 0 12px;
+  border: 1.5px solid rgba(122, 82, 40, 0.3);
+  border-radius: 3px;
+  background: #fffcf3;
+  color: var(--pencil);
+  box-shadow: inset 0 -2px 0 rgba(240, 164, 58, 0.18);
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-search input {
+  color: var(--ink);
+  font-family: var(--font-ui);
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-search button {
+  border-radius: 3px;
+  color: var(--ink-soft);
+}
+
+/* ----- shift + cashier tags ----- */
+.staff-orders-page.is-mobile.orders-paper .so-ops-wrap {
+  margin: 12px 14px 14px;
+}
+
+.staff-orders-page.is-mobile.orders-paper .sop-compact {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  width: 100%;
+}
+
+.staff-orders-page.is-mobile.orders-paper .sop-compact .sop-chip-btn {
+  justify-content: center;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1.5px dashed rgba(122, 82, 40, 0.38);
+  border-radius: 3px;
+  background: #fffcf3;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.staff-orders-page.is-mobile.orders-paper .sop-compact .sop-chip-btn.is-open {
+  border-color: #7fae6f;
+  background: #eef7e8;
+  color: #2f6a24;
+}
+
+.staff-orders-page.is-mobile.orders-paper .sop-compact .sop-chip-btn.is-closed {
+  border-color: #d9a441;
+  background: #fff4d6;
+  color: #8a5410;
+}
+
+.staff-orders-page.is-mobile.orders-paper .sop-compact .sop-chip-btn span:not(.sop-dot) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ----- queue: a receipt slip, torn along the bottom ----- */
+.staff-orders-page.is-mobile.orders-paper .so-queue {
+  position: relative;
+  margin: 4px 14px 28px;
+  padding: 16px 18px 22px;
+  border-radius: 2px;
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.025), transparent 10%, transparent 90%, rgba(0, 0, 0, 0.025)),
+    var(--paper);
+  background-image: none;
+  background-color: var(--paper);
+  color: var(--ticket-ink);
+  filter:
+    drop-shadow(0 1px 1px rgba(92, 58, 22, 0.2))
+    drop-shadow(0 12px 10px rgba(92, 58, 22, 0.22));
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-queue::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% - 1px);
+  height: 8px;
+  background: conic-gradient(from -45deg at bottom, #0000, var(--paper) 1deg 89deg, #0000 90deg) bottom / 16px 100% repeat-x;
+  pointer-events: none;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-queue-head {
+  align-items: center;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-queue-head > div {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-queue-head strong {
+  margin: 0;
+  color: var(--ticket-ink);
+  font-family: var(--font-hand);
+  font-size: 58px;
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 0.9;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-queue-head span {
+  color: var(--ticket-soft);
+  font-family: var(--font-receipt);
+  font-size: 14px;
+  opacity: 1;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-queue-head em {
+  padding: 1px 7px;
+  border: 2px solid var(--ink-green);
+  border-radius: 2px;
+  color: var(--ink-green);
+  font-family: var(--font-receipt);
+  font-size: 12.5px;
+  font-weight: 700;
+  rotate: -3deg;
+  opacity: 0.9;
+  white-space: nowrap;
+}
+
+/* a pencilled ruler instead of a glossy bar */
+.staff-orders-page.is-mobile.orders-paper .so-queue-bar {
+  gap: 0;
+  height: 14px;
+  margin-top: 14px;
+  overflow: hidden;
+  border: 2px solid var(--ticket-ink);
+  border-radius: 2px;
+  background: repeating-linear-gradient(90deg, transparent 0 9px, rgba(84, 58, 36, 0.18) 9px 10px);
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-queue-bar i {
+  border-radius: 0;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-queue-bar .p { background: var(--amber); }
+.staff-orders-page.is-mobile.orders-paper .so-queue-bar .r { background: #6f9bd6; }
+.staff-orders-page.is-mobile.orders-paper .so-queue-bar .c { background: #5fae6e; }
+
+/* ----- the tickets ----- */
+.staff-orders-page.is-mobile.orders-paper .so-list {
+  gap: 20px;
+  padding: 0 14px;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-card {
+  --so-accent: var(--ink-amber);
+  position: relative;
+  padding: 4px 0 0;
+  border: 0;
+  border-radius: 2px;
+  background:
+    linear-gradient(90deg, var(--so-accent) 0 6px, transparent 6px),
+    var(--ticket);
+  color: var(--ticket-ink);
+  box-shadow:
+    0 1px 0 rgba(92, 58, 22, 0.2),
+    0 10px 12px -10px rgba(92, 58, 22, 0.55);
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-card.pending { --so-accent: var(--ink-amber); }
+.staff-orders-page.is-mobile.orders-paper .so-card.preparing { --so-accent: var(--ink-blue); background: linear-gradient(90deg, var(--so-accent) 0 6px, transparent 6px), var(--ticket); }
+.staff-orders-page.is-mobile.orders-paper .so-card.completed { --so-accent: var(--ink-green); }
+.staff-orders-page.is-mobile.orders-paper .so-card.cancelled {
+  --so-accent: var(--rust);
+  border: 0;
+  background: linear-gradient(90deg, var(--so-accent) 0 6px, transparent 6px), #f3e8d6;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-card-head {
+  padding-left: 6px;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-card-title {
+  gap: 1px;
+  padding: 10px 6px 4px 14px;
+  border-radius: 2px;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-time {
+  color: var(--pencil);
+  font-family: var(--font-hand);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-time svg {
+  display: none;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-card-title strong {
+  color: var(--ticket-ink);
+  font-family: var(--font-receipt);
+  font-size: 15.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-who {
+  color: var(--ticket-soft);
+  font-size: 13px;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-more {
+  width: 44px;
+  height: 44px;
+  margin: 4px 4px 0 0;
+  border-radius: 3px;
+  color: var(--ink-soft);
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-more:active {
+  background: rgba(240, 164, 58, 0.2);
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-lines {
+  padding: 6px 14px 6px 20px;
+}
+
+/* photos: small prints, overlapped on the ticket */
+.staff-orders-page.is-mobile.orders-paper .so-thumb {
+  width: 46px;
+  height: 46px;
+  margin-left: -12px;
+  border: 3px solid #fffdf7;
+  border-bottom-width: 5px;
+  border-radius: 0;
+  background: #f1e4cf;
+  box-shadow: 0 2px 4px rgba(92, 58, 22, 0.28);
+  rotate: -3deg;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-thumb:nth-child(even) { rotate: 3deg; }
+.staff-orders-page.is-mobile.orders-paper .so-thumb:first-child { margin-left: 0; }
+
+.staff-orders-page.is-mobile.orders-paper .so-thumb b {
+  right: -1px;
+  bottom: -1px;
+  min-width: 16px;
+  height: 16px;
+  border-radius: 0;
+  background: var(--espresso);
+  color: #ffe2a6;
+  font-family: var(--font-receipt);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-thumb.more {
+  background: #f1e4cf;
+  color: var(--ink-soft);
+  font-family: var(--font-receipt);
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-lines-text {
+  color: var(--ticket-soft);
+  font-size: 13px;
+}
+
+/* progress: tick boxes joined by a dashed pencil line */
+.staff-orders-page.is-mobile.orders-paper .so-steps {
+  margin: 8px 18px 12px 20px;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-steps li {
+  color: var(--ticket-soft);
+  font-family: var(--font-receipt);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-steps li::before {
+  top: 9px;
+  height: 0;
+  border-top: 2px dashed var(--perf);
+  background: transparent;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-steps li.done::before,
+.staff-orders-page.is-mobile.orders-paper .so-steps li.now::before {
+  border-top: 3px solid var(--so-accent);
+  background: transparent;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-steps i {
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid var(--ticket-ink);
+  border-radius: 3px;
+  background: var(--ticket);
+  color: #fff;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-steps li.done i {
+  border-color: var(--ink-green);
+  background: var(--ink-green);
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-steps li.now i {
+  border: 1.5px solid var(--so-accent);
+  border-radius: 3px;
+  background: var(--so-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--so-accent) 22%, transparent);
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-steps li.now i::after {
+  border-radius: 1px;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-steps li.now,
+.staff-orders-page.is-mobile.orders-paper .so-steps li.done,
+.staff-orders-page.is-mobile.orders-paper .so-card.preparing .so-steps li.now span,
+.staff-orders-page.is-mobile.orders-paper .so-card.pending .so-steps li.now span {
+  color: var(--ticket-ink);
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-cancelled-banner {
+  margin: 8px 18px 12px 20px;
+  padding: 8px 10px;
+  border: 1.5px dashed var(--rust);
+  border-radius: 2px;
+  background: transparent;
+  color: var(--rust);
+  font-family: var(--font-receipt);
+  font-size: 12px;
+}
+
+/* the stub: torn off along a dashed line with half-moon notches */
+.staff-orders-page.is-mobile.orders-paper .so-card-foot {
+  position: relative;
+  margin: 0;
+  padding: 12px 14px 12px 20px;
+  border-top: 2px dashed var(--perf);
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-card-foot::before,
+.staff-orders-page.is-mobile.orders-paper .so-card-foot::after {
+  content: "";
+  position: absolute;
+  top: -8px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--desk);
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-card-foot::before { left: -7px; }
+.staff-orders-page.is-mobile.orders-paper .so-card-foot::after { right: -7px; }
+
+.staff-orders-page.is-mobile.orders-paper .so-total small {
+  color: var(--ticket-soft);
+  font-family: var(--font-receipt);
+  font-size: 12px;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-total strong {
+  color: var(--ticket-ink);
+  font-family: var(--font-receipt);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+/* complete: the same espresso button as "Add to Order" */
+.staff-orders-page.is-mobile.orders-paper .so-advance,
+.staff-orders-page.is-mobile.orders-paper .so-card.pending .so-advance,
+.staff-orders-page.is-mobile.orders-paper .so-card.preparing .so-advance {
+  min-height: 50px;
+  padding: 0 18px;
+  border-radius: 3px;
+  background: var(--espresso);
+  color: #ffe2a6;
+  font-family: var(--font-ui);
+  font-size: 15px;
+  font-weight: 800;
+  box-shadow: 0 3px 0 #1d110a;
+  transition: translate 120ms ease, box-shadow 120ms ease, background-color 160ms ease;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-advance:active:not(:disabled) {
+  transform: none;
+  translate: 0 3px;
+  box-shadow: 0 0 0 #1d110a;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-advance:disabled {
+  background: rgba(58, 36, 22, 0.22);
+  color: rgba(58, 36, 22, 0.55);
+  box-shadow: none;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-advance:focus-visible,
+.staff-orders-page.is-mobile.orders-paper .so-card-title:focus-visible,
+.staff-orders-page.is-mobile.orders-paper .so-more:focus-visible {
+  outline: 2.5px solid var(--espresso);
+  outline-offset: 2px;
+}
+
+/* status stamps */
+.staff-orders-page.is-mobile.orders-paper .so-done,
+.staff-orders-page.is-mobile.orders-paper .so-cancelled-pill {
+  min-height: 0;
+  padding: 4px 10px;
+  border: 2px solid var(--ink-green);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--ink-green);
+  font-family: var(--font-receipt);
+  font-size: 14px;
+  font-weight: 700;
+  rotate: -4deg;
+  opacity: 0.92;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-cancelled-pill {
+  border-color: var(--rust);
+  color: var(--rust);
+  rotate: 3deg;
+}
+
+/* ----- nothing here: a lone blank note ----- */
+.staff-orders-page.is-mobile.orders-paper .so-empty {
+  margin-top: 8px;
+  padding: 30px 22px 26px;
+  border-radius: 0;
+  background: var(--note-5);
+  color: var(--ink-soft);
+  rotate: -1deg;
+  box-shadow:
+    0 1px 1px rgba(92, 58, 22, 0.16),
+    0 16px 16px -14px rgba(92, 58, 22, 0.55);
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-empty-icon {
+  width: 56px;
+  height: 56px;
+  border: 1.5px dashed var(--perf);
+  border-radius: 0;
+  background: transparent;
+  color: var(--pencil);
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-empty strong {
+  color: var(--ink);
+  font-family: var(--font-hand);
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.05;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-empty > span:not(.so-empty-icon) {
+  font-family: var(--font-receipt);
+  font-size: 13px;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-empty-cta {
+  border-radius: 3px;
+  background: var(--espresso);
+  color: #ffe2a6;
+  font-family: var(--font-ui);
+  font-weight: 800;
+  box-shadow: 0 3px 0 #1d110a;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-empty-cta.ghost {
+  background: transparent;
+  color: var(--espresso);
+  border: 1.5px solid rgba(58, 36, 22, 0.4);
+  box-shadow: none;
+}
+
+/* ----- status tabs: page flags along the bottom ----- */
+.staff-orders-page.is-mobile.orders-paper .so-nav {
+  padding: 8px 6px calc(8px + env(safe-area-inset-bottom, 0px));
+  border-top: 1.5px dashed rgba(122, 82, 40, 0.35);
+  background: var(--desk-top);
+  box-shadow: 0 -10px 18px -14px rgba(92, 58, 22, 0.5);
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-nav button {
+  color: var(--ink-soft);
+  font-family: var(--font-ui);
+  font-weight: 700;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-nav button.on {
+  color: var(--ink);
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-nav-pill {
+  border-radius: 0 3px 3px 0;
+  border-left: 5px solid transparent;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-nav button.on .so-nav-pill {
+  border-left-color: var(--espresso);
+  background: var(--note-3);
+  box-shadow: 0 1px 0 rgba(122, 82, 40, 0.3);
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-nav-pill b {
+  top: -6px;
+  right: -2px;
+  height: 17px;
+  border-radius: 2px;
+  background: var(--rust);
+  font-family: var(--font-receipt);
+  font-weight: 700;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-nav button:focus-visible {
+  outline: 2px solid var(--pencil);
+  outline-offset: 2px;
+}
+
+/* ----- action sheet ----- */
+.staff-orders-page.is-mobile.orders-paper .so-sheet {
+  border-radius: 6px 6px 0 0;
+  border-top: 3px double var(--ticket-ink);
+  background: var(--ticket);
+  color: var(--ticket-ink);
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-sheet-handle {
+  border-radius: 1px;
+  background: var(--perf);
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-sheet h2 {
+  color: var(--ticket-ink);
+  font-family: var(--font-receipt);
+  font-size: 14px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-sheet button {
+  border-radius: 3px;
+  color: var(--ticket-ink);
+  font-family: var(--font-ui);
+  font-weight: 700;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-sheet button:active {
+  background: rgba(240, 164, 58, 0.22);
+}
+
+@media (max-width: 360px) {
+  .staff-orders-page.is-mobile.orders-paper .so-card-foot {
+    padding-inline: 16px 10px;
+    gap: 8px;
+  }
+
+  .staff-orders-page.is-mobile.orders-paper .so-advance {
+    padding: 0 12px;
+    font-size: 14px;
+  }
+
+  .staff-orders-page.is-mobile.orders-paper .so-queue-head strong {
+    font-size: 50px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .staff-orders-page.is-mobile.orders-paper .so-advance {
+    transition: none;
+  }
+}
+
+/* ==========================================================================
+   List view and grid view
+   List: one compact ticket per order, so a long queue scans fast.
+   Grid: two tickets across, with the photo up top, for browsing by item.
+   The toggle remembers the choice.
+   ========================================================================== */
+
+.staff-orders-page.is-mobile.orders-paper .so-viewbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 14px 14px;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-viewcount {
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.staff-orders-page.is-mobile.orders-paper.dark-mode .so-viewcount {
+  color: #f6e7cf;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-viewtoggle {
+  display: inline-flex;
+  padding: 3px;
+  border: 1.5px solid rgba(122, 82, 40, 0.3);
+  border-radius: 3px;
+  background: #fffcf3;
+  box-shadow: 0 2px 0 rgba(122, 82, 40, 0.25);
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-viewtoggle button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 42px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--ink-soft);
+  font-family: var(--font-ui);
+  font-size: 13.5px;
+  font-weight: 800;
+  touch-action: manipulation;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-viewtoggle button[aria-pressed="true"] {
+  background: var(--espresso);
+  color: #ffe2a6;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-viewtoggle button:focus-visible {
+  outline: 2.5px solid var(--amber);
+  outline-offset: 1px;
+}
+
+/* ----- shared ticket pieces ----- */
+.staff-orders-page.is-mobile.orders-paper .so-item {
+  --so-accent: var(--ink-amber);
+  position: relative;
+  min-width: 0;
+  border-radius: 2px;
+  background:
+    linear-gradient(90deg, var(--so-accent) 0 6px, transparent 6px),
+    var(--ticket);
+  color: var(--ticket-ink);
+  box-shadow:
+    0 1px 0 rgba(92, 58, 22, 0.2),
+    0 10px 12px -10px rgba(92, 58, 22, 0.55);
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-item.pending { --so-accent: var(--ink-amber); }
+.staff-orders-page.is-mobile.orders-paper .so-item.preparing { --so-accent: var(--ink-blue); }
+.staff-orders-page.is-mobile.orders-paper .so-item.completed { --so-accent: var(--ink-green); }
+.staff-orders-page.is-mobile.orders-paper .so-item.cancelled {
+  --so-accent: var(--rust);
+  background: linear-gradient(90deg, var(--so-accent) 0 6px, transparent 6px), #f3e8d6;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-item-main {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  touch-action: manipulation;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-item-main:focus-visible,
+.staff-orders-page.is-mobile.orders-paper .so-complete:focus-visible {
+  outline: 2.5px solid var(--espresso);
+  outline-offset: 2px;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-item-thumb {
+  position: relative;
+  display: block;
+  overflow: visible;
+  border: 3px solid #fffdf7;
+  border-bottom-width: 6px;
+  background: #f1e4cf;
+  box-shadow: 0 2px 4px rgba(92, 58, 22, 0.28);
+  rotate: -3deg;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-item-thumb img,
+.staff-orders-page.is-mobile.orders-paper .so-item-thumb > :first-child {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-item-thumb b {
+  position: absolute;
+  right: -8px;
+  bottom: -9px;
+  min-width: 20px;
+  padding: 0 5px;
+  background: var(--espresso);
+  color: #ffe2a6;
+  font-family: var(--font-receipt);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-item-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-item-text .so-time {
+  display: block;
+  color: var(--pencil);
+  font-family: var(--font-hand);
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-item-text strong {
+  color: var(--ticket-ink);
+  font-family: var(--font-receipt);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-item-text .so-who {
+  color: var(--ticket-soft);
+  font-size: 12.5px;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-item-lines {
+  color: var(--ticket-soft);
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-item-end {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-amount {
+  color: var(--ticket-ink);
+  font-family: var(--font-receipt);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+/* status: a rubber stamp in the right ink */
+.staff-orders-page.is-mobile.orders-paper .so-stamp {
+  --stamp: var(--ticket-soft);
+  padding: 0 6px;
+  border: 2px solid var(--stamp);
+  border-radius: 3px;
+  color: var(--stamp);
+  font-family: var(--font-receipt);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.45;
+  rotate: -3deg;
+  opacity: 0.92;
+  white-space: nowrap;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-stamp.pending { --stamp: var(--ink-amber); }
+.staff-orders-page.is-mobile.orders-paper .so-stamp.preparing { --stamp: var(--ink-blue); }
+.staff-orders-page.is-mobile.orders-paper .so-stamp.completed { --stamp: var(--ink-green); }
+.staff-orders-page.is-mobile.orders-paper .so-stamp.cancelled { --stamp: var(--rust); rotate: 3deg; }
+
+/* complete: the same espresso button as Add to Order on the menu */
+.staff-orders-page.is-mobile.orders-paper .so-complete {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--espresso);
+  color: #ffe2a6;
+  font-family: var(--font-ui);
+  font-size: 14px;
+  font-weight: 800;
+  box-shadow: 0 3px 0 #1d110a;
+  touch-action: manipulation;
+  transition: translate 120ms ease, box-shadow 120ms ease;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-complete:active:not(:disabled) {
+  translate: 0 3px;
+  box-shadow: 0 0 0 #1d110a;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-complete:disabled {
+  background: rgba(58, 36, 22, 0.22);
+  color: rgba(58, 36, 22, 0.55);
+  box-shadow: none;
+}
+
+/* ----- list view: compact rows ----- */
+.staff-orders-page.is-mobile.orders-paper .so-list--list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-list--list .so-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px 0 0;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-list--list .so-item-main {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 12px;
+  padding: 12px 4px 12px 20px;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-list--list .so-item-thumb {
+  width: 52px;
+  height: 52px;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-list--list .so-item-lines {
+  display: none;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-list--list .so-complete {
+  flex: 0 0 48px;
+  width: 48px;
+  height: 48px;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-list--list .so-complete span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ----- grid view: two tickets across ----- */
+.staff-orders-page.is-mobile.orders-paper .so-list--grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 16px 12px;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-list--grid .so-item {
+  display: flex;
+  flex-direction: column;
+  padding: 0 0 12px;
+  background:
+    linear-gradient(180deg, var(--so-accent) 0 6px, transparent 6px),
+    var(--ticket);
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-list--grid .so-item.cancelled {
+  background: linear-gradient(180deg, var(--so-accent) 0 6px, transparent 6px), #f3e8d6;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-list--grid .so-item-main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 10px 4px;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-list--grid .so-item-thumb {
+  width: calc(100% - 8px);
+  height: auto;
+  margin: 0 4px;
+  aspect-ratio: 4 / 3;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-list--grid .so-item-text {
+  flex: 1 1 auto;
+  gap: 2px;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-list--grid .so-item-lines {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  margin-top: 2px;
+  font-size: 12px;
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-list--grid .so-item-end {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 8px;
+  padding-top: 8px;
+  border-top: 2px dashed var(--perf);
+}
+
+.staff-orders-page.is-mobile.orders-paper .so-list--grid .so-complete {
+  min-height: 46px;
+  margin: 6px 10px 0;
+}
+
+@media (max-width: 330px) {
+  .staff-orders-page.is-mobile.orders-paper .so-list--grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .staff-orders-page.is-mobile.orders-paper .so-viewtoggle button {
+    padding: 0 10px;
+  }
+}
+
+@media (min-width: 561px) and (max-width: 800px) {
+  .staff-orders-page.is-mobile.orders-paper .so-list--grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .staff-orders-page.is-mobile.orders-paper .so-complete {
+    transition: none;
+  }
+}
