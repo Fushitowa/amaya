@@ -35,6 +35,7 @@ import "../../assets/css/admin/MenuNotebook.css";
 import "../../assets/css/portal-user.css";
 import "../../assets/css/sidebar.css";
 import "../../assets/css/sidebar-collapse.css";
+import { numberFormat } from "../../../shared/intlCache.js";
 
 
 
@@ -2498,7 +2499,7 @@ function AdminMenuManagement() {
 														</details>
 
 														{convertedAddonQty != null && addonDraft.label.trim() && (
-															<p className="mb-help">Uses {convertedAddonQty.toLocaleString(undefined, { maximumFractionDigits: 6 })} {draftStockUnit} from Inventory each time.</p>
+															<p className="mb-help">Uses {numberFormat(undefined, { maximumFractionDigits: 6 }).format(convertedAddonQty)} {draftStockUnit} from Inventory each time.</p>
 														)}
 														{matchedAddonDraft && amountAttachedToUnit(matchedAddonDraft.unit) && (
 															<p className="mb-alert is-bad" role="alert">

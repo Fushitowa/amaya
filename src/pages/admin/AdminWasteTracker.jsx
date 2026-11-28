@@ -10,6 +10,7 @@ import "../../assets/css/admin/WasteNotebook.css";
 import "../../assets/css/admin/AdminWasteTracker.css";
 import "../../assets/css/sidebar.css";
 import "../../assets/css/sidebar-collapse.css";
+import { dateTimeFormat } from "../../../shared/intlCache.js";
 
 const WASTE_SCOPES = [
   { key: "today", label: "Today", when: "today", empty: "today" },
@@ -21,7 +22,7 @@ function formatWasteDateTime(value) {
   if (!value) return "—";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "—";
-  return new Intl.DateTimeFormat("en-PH", {
+  return dateTimeFormat("en-PH", {
     timeZone: "Asia/Manila",
     dateStyle: "medium",
     timeStyle: "short",

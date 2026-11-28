@@ -26,13 +26,14 @@ import MenuProductImage from "../../components/MenuProductImage.jsx";
 import staffAvatar from "../../assets/images/icon/staff1.svg";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { useTheme } from "../../context/ThemeContext.jsx";
-import { useMenu, resolveProductSizes } from "../../context/MenuContext.jsx";
+import { findProductById, useMenu, resolveProductSizes } from "../../context/MenuContext.jsx";
 import { useOrders } from "../../context/OrdersContext.jsx";
 import {
   canFulfillCartAddition,
   getDefaultProductSize,
   normalizeBaseSizeLabel,
 } from "../../utils/cartStock.js";
+import { localeString } from "../../../shared/intlCache.js";
 import { StaffQuantityModal } from "./StaffQuantity.jsx";
 import StaffCheckoutModal from "../../components/StaffCheckoutModal.jsx";
 
@@ -162,6 +163,14 @@ function StaffMenu() {
     const rawCategories = allFormattedProducts.map((p) => String(p.category || "").trim()).filter(Boolean);
     const unique = Array.from(new Set(rawCategories));
     return ["all", ...unique];
+  }, [allFormattedProducts]);
+
+  // Products per category for the tab badges, counted once per catalog change (was one filter of
+  // the whole catalog per tab on every render). Keyed by the raw category, like the old filter.
+  const categoryCounts = useMemo(() => {
+    const counts = new Map();
+    for (const product of allFormattedProducts) counts.set(product.category, (counts.get(product.category) || 0) + 1);
+    return counts;
   }, [allFormattedProducts]);
 
   // Filter products by active category and search term
@@ -390,7 +399,14 @@ function StaffMenu() {
     return order.reduce((sum, item) => sum + Number(item.price || 0) * Number(item.quantity || 0), 0);
   }, [order]);
 
-  const receiptStamp = new Date().toLocaleString("en-PH", {
+  // Quantity of each product already in the cart, for the card badges (was a cart scan per card).
+  const cartQtyByProduct = useMemo(() => {
+    const qty = new Map();
+    for (const line of order) qty.set(line.productId, (qty.get(line.productId) || 0) + Number(line.quantity || 0));
+    return qty;
+  }, [order]);
+
+  const receiptStamp = localeString(new Date(), "en-PH", {
     month: "short",
     day: "numeric",
     hour: "numeric",
@@ -508,10 +524,7 @@ function StaffMenu() {
             const label = getCategoryTitle(key);
             const isActive = activeCategory === key;
             const Icon = categoryIcons[String(key).toLowerCase().trim()] || Coffee;
-            const count =
-              key === "all"
-                ? allFormattedProducts.length
-                : allFormattedProducts.filter((p) => p.category === key).length;
+            const count = key === "all" ? allFormattedProducts.length : categoryCounts.get(key) || 0;
 
             return (
               <button
@@ -536,9 +549,7 @@ function StaffMenu() {
           {visibleItems.length > 0 ? (
             visibleItems.map((item, index) => {
               const isOutOfStock = isItemOutOfStock(item);
-              const inCartQty = order
-                .filter((o) => o.productId === item.id)
-                .reduce((n, o) => n + Number(o.quantity || 0), 0);
+              const inCartQty = cartQtyByProduct.get(item.id) || 0;
 
               return (
                 <article
@@ -756,7 +767,7 @@ function StaffMenu() {
           <div className="staff-menu-order-list">
             {order.length > 0 ? (
               order.map((item, idx) => {
-                const catalogItem = allFormattedProducts.find((product) => product.id === item.productId);
+                const catalogItem = findProductById(allFormattedProducts, item.productId);
                 const image = item.image || catalogItem?.image;
                 return (
                   <article className="staff-menu-order-row" key={`${item.title}-${idx}`}>

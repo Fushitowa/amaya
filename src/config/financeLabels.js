@@ -2,6 +2,8 @@
 // `label` is plain language for the owner. `term` is the accounting name, kept as a tooltip
 // so the proper term is still there for an accountant (or a panel) to see.
 
+import { localeDateString } from "../../shared/intlCache.js";
+
 export const FIN_TABS = {
   recon: { label: "Daily Cash & Stock Check", term: "Daily Asset Reconciliation" },
   pnl: { label: "Profit Report", term: "Profit & Loss (P&L), Income Statement" },
@@ -69,5 +71,5 @@ export { drawerVarianceStatus } from "../../shared/drawerThresholds.js";
 export function monthLabel(month) {
   const [year, mm] = String(month).split("-").map(Number);
   if (!year || !mm) return String(month);
-  return new Date(Date.UTC(year, mm - 1, 1)).toLocaleDateString("en-PH", { month: "long", year: "numeric", timeZone: "UTC" });
+  return localeDateString(new Date(Date.UTC(year, mm - 1, 1)), "en-PH", { month: "long", year: "numeric", timeZone: "UTC" });
 }

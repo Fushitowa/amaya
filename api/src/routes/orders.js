@@ -7,6 +7,7 @@ import { parseOptionalClientRequestId } from "../utils/validation.js";
 import { loadBusinessSettings } from "./settings.js";
 import {
   findUnusedOrderNumber,
+  groupRowsByKey,
   loadOrderByNumber,
   loadOrders,
   loadOrderSummary,
@@ -25,6 +26,23 @@ import {
 export { selectRecipe };
 
 const router = Router();
+
+// Subtract an amount from one numeric column on many rows in a single UPDATE, refusing any row that
+// would go below zero. pairs = [[id, amount], ...]. If a row is refused this throws, and the caller's
+// transaction rolls back, so an order never half-applies. table and column are code constants.
+async function decrementGuarded(connection, table, column, pairs, message) {
+  if (!pairs.length) return;
+  const amountById = pairs.map(() => "WHEN ? THEN ?").join(" ");
+  const amountParams = pairs.flat();
+  const [result] = await connection.execute(
+    `UPDATE ${table}
+        SET ${column} = ${column} - CASE id ${amountById} END
+      WHERE id IN (${pairs.map(() => "?").join(",")})
+        AND ${column} >= CASE id ${amountById} END`,
+    [...amountParams, ...pairs.map(([id]) => id), ...amountParams],
+  );
+  if (result.affectedRows !== pairs.length) throw httpError(409, message);
+}
 
 router.get("/summary", requireAuth, requireRole("admin"), async (_request, response) => {
   response.json(await loadOrderSummary());
@@ -86,6 +104,7 @@ router.post("/", requireAuth, requireRole("admin", "staff"), async (request, res
   const cleanClientRequestId = parseOptionalClientRequestId(request.body?.clientRequestId);
   const customer = String(request.body.customerName || "Walk-in Customer").trim().slice(0, 160) || "Walk-in Customer";
   const orderNotes = String(request.body?.notes || "").trim().slice(0, 500) || null;
+  const stationName = String(request.body?.stationName || "").trim().slice(0, 80) || null;
   const validatedItems = items.map((item) => {
     const productId = Number(item.productId);
     const quantity = Number(item.quantity);
@@ -124,8 +143,10 @@ router.post("/", requireAuth, requireRole("admin", "staff"), async (request, res
     await connection.beginTransaction();
     txOpen = true;
     orderNumber = await findUnusedOrderNumber(connection);
+    // open_user_id is user_id while a shift is open and NULL once it closes, with a UNIQUE key
+    // (migration 040): one point lookup that locks one index record, not the cashier's whole history.
     const [[activeSession]] = await connection.execute(
-      "SELECT id FROM cashier_sessions WHERE user_id = ? AND status = 'open' ORDER BY opened_at DESC, id DESC LIMIT 1 FOR UPDATE",
+      "SELECT id FROM cashier_sessions WHERE open_user_id = ? LIMIT 1 FOR UPDATE",
       [request.authUser.sub],
     );
     const sessionId = activeSession ? Number(activeSession.id) : null;
@@ -148,15 +169,41 @@ router.post("/", requireAuth, requireRole("admin", "staff"), async (request, res
     const lineItems = [];
     let subtotal = 0;
 
-    for (const { item, productId, quantity } of validatedItems) {
+    // Sizes for every product in one round trip (was one query per line). Matching stays in JS below.
+    const [sizeRows] = await connection.execute(
+      `SELECT id, product_id, label, price FROM product_sizes
+        WHERE product_id IN (${lockProductMarks})
+        ORDER BY display_order ASC, id ASC`,
+      sortedProductIds,
+    );
+    const sizesByProduct = groupRowsByKey(sizeRows, "product_id");
+
+    // Every requested add-on in one round trip (was one query per add-on). Each UNION ALL branch is
+    // the old single-add-on query, so `pa.label = ?` still compares with the column's collation
+    // (case- and accent-insensitive): "pearl" keeps matching "Pearl".
+    const addonRequests = [];
+    const addonKeysByLine = validatedItems.map(({ item, productId }) => {
+      const names = Array.isArray(item.addons) ? [...new Set(item.addons.map((addon) => String(addon).trim()).filter(Boolean))] : [];
+      return names.map((name) => addonRequests.push([productId, name]) - 1);
+    });
+    const addonsByKey = new Map();
+    if (addonRequests.length) {
+      const [addonRows] = await connection.execute(
+        addonRequests.map((_, key) => `SELECT ${key} AS request_key, pa.label, pa.price, pa.inventory_item_id, pa.quantity_used, pa.usage_unit,
+                i.name AS inventory_name, i.unit AS inventory_unit
+           FROM product_addons pa LEFT JOIN inventory_items i ON i.id = pa.inventory_item_id
+          WHERE pa.product_id = ? AND pa.label = ?`).join(" UNION ALL "),
+        addonRequests.flat(),
+      );
+      for (const row of addonRows) addonsByKey.set(Number(row.request_key), row);
+    }
+
+    for (const [lineIndex, { item, productId, quantity }] of validatedItems.entries()) {
       const product = productsById.get(productId);
       if (!product || !product.is_available) throw httpError(409, "A selected menu item is unavailable.");
 
       const requestedSizeLabel = String(item.size || "Regular").trim().slice(0, 80);
-      const [productSizes] = await connection.execute(
-        "SELECT id, label, price FROM product_sizes WHERE product_id = ? ORDER BY display_order ASC, id ASC",
-        [productId],
-      );
+      const productSizes = sizesByProduct.get(productId) || [];
       let size = productSizes.find(
         (s) => String(s.label || "").trim().toLowerCase() === requestedSizeLabel.toLowerCase(),
       );
@@ -169,16 +216,9 @@ router.post("/", requireAuth, requireRole("admin", "staff"), async (request, res
       }
       if (!size) throw httpError(400, `The selected size for ${product.name} is no longer available.`);
       const canonicalSizeLabel = String(size.label).trim().slice(0, 80);
-      const addonNames = Array.isArray(item.addons) ? [...new Set(item.addons.map((addon) => String(addon).trim()).filter(Boolean))] : [];
       const addonPrices = [];
-      for (const addonName of addonNames) {
-        const [[addon]] = await connection.execute(
-          `SELECT pa.label, pa.price, pa.inventory_item_id, pa.quantity_used, pa.usage_unit,
-                  i.name AS inventory_name, i.unit AS inventory_unit
-             FROM product_addons pa LEFT JOIN inventory_items i ON i.id = pa.inventory_item_id
-            WHERE pa.product_id = ? AND pa.label = ?`,
-          [productId, addonName],
-        );
+      for (const key of addonKeysByLine[lineIndex]) {
+        const addon = addonsByKey.get(key);
         if (!addon) throw httpError(400, `An add-on for ${product.name} is no longer available.`);
         const stockQuantityPerServing = toInventoryQuantity(addon.quantity_used, addon.usage_unit || addon.inventory_unit, addon.inventory_unit);
         if (!addon.inventory_item_id || !stockQuantityPerServing || !addon.inventory_unit) {
@@ -397,8 +437,8 @@ router.post("/", requireAuth, requireRole("admin", "staff"), async (request, res
       `INSERT INTO orders (
          order_number, customer_name, order_type, order_status, payment_status, payment_method,
          subtotal, discount_amount, discount_label, tax_amount, total, cash_tendered, change_due, paid_at, created_by, cashier_name,
-         notes, paid_by, session_id, client_request_id
-       ) VALUES (?, ?, ?, 'Pending', 'Paid', ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, ?, ?, ?, ?, ?, ?)`,
+         station_name, notes, paid_by, session_id, client_request_id
+       ) VALUES (?, ?, ?, 'Pending', 'Paid', ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, ?, ?, ?, ?, ?, ?, ?)`,
       [
         orderNumber,
         customer,
@@ -413,6 +453,7 @@ router.post("/", requireAuth, requireRole("admin", "staff"), async (request, res
         change,
         request.authUser.sub,
         cashierName,
+        stationName,
         orderNotes,
         request.authUser.sub,
         sessionId,
@@ -426,31 +467,31 @@ router.post("/", requireAuth, requireRole("admin", "staff"), async (request, res
       [created.insertId, request.authUser.sub, cashierName],
     );
 
-    for (const [inventoryItemId, ingredient] of inventoryNeeds) {
-      if (ingredient.required <= 0) continue;
-      const [stockResult] = await connection.execute(
-        "UPDATE inventory_items SET quantity = quantity - ? WHERE id = ? AND quantity >= ?",
-        [ingredient.required, inventoryItemId, ingredient.required],
-      );
-      if (!stockResult.affectedRows) {
-        throw httpError(409, `${ingredient.inventoryName} stock changed while the order was being placed. Please try again.`);
-      }
-    }
+    // Every ingredient decrement in one statement (was one UPDATE per ingredient). The rows are
+    // already locked FOR UPDATE above, so the guard stays a safety net, as it was before.
+    await decrementGuarded(
+      connection,
+      "inventory_items",
+      "quantity",
+      [...inventoryNeeds].filter(([, need]) => need.required > 0).map(([inventoryItemId, need]) => [inventoryItemId, need.required]),
+      "Inventory stock changed while the order was being placed. Please try again.",
+    );
 
     let orderTotalCogs = 0;
     const consumptionRows = [];
     const movementRows = [];
     const addonRows = [];
-    for (const line of lineItems) {
-      // Only non-recipe products track stock via menu_products.stock_quantity (recipe items track ingredients).
-      if (!line.hasRecipe) {
-        const [stockResult] = await connection.execute(
-          "UPDATE menu_products SET stock_quantity = stock_quantity - ? WHERE id = ? AND stock_quantity >= ?",
-          [line.quantity, line.product.id, line.quantity],
-        );
-        if (!stockResult.affectedRows) throw httpError(409, `${line.product.name} stock changed while the order was being placed. Please try again.`);
-      }
+    // Only non-recipe products track stock via menu_products.stock_quantity (recipe items track
+    // ingredients). One guarded decrement per product for the whole order (was one UPDATE per line).
+    await decrementGuarded(
+      connection,
+      "menu_products",
+      "stock_quantity",
+      [...nonRecipeProductTotals].map(([productId, entry]) => [productId, entry.totalQty]),
+      "A menu item's stock changed while the order was being placed. Please try again.",
+    );
 
+    const preparedLines = lineItems.map((line) => {
       const lineConsumptions = line.inventoryConsumptions.map((ingredient) => {
         const quantityUsed = Math.round(ingredient.quantityPerServing * line.quantity * 1000000) / 1000000;
         const unitCostSnapshot = Number(inventoryNeeds.get(ingredient.inventoryItemId)?.unitCost || 0);
@@ -473,15 +514,31 @@ router.post("/", requireAuth, requireRole("admin", "staff"), async (request, res
         orderTotalCogs += productCostPrice * line.quantity;
       }
 
-      const [createdItem] = await connection.execute(
-        `INSERT INTO order_items (order_id, product_id, product_name_snapshot, category_name_snapshot, quantity, size_label, sugar_level, unit_price, unit_cost_snapshot, instructions)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [created.insertId, line.product.id, line.product.name, line.product.category || "Menu item", line.quantity, line.sizeLabel, line.sugarLevel, line.unitPrice, itemUnitCostSnapshot, line.instructions],
-      );
+      return { line, lineConsumptions, itemUnitCostSnapshot };
+    });
+
+    // Every order line in one INSERT, then their ids in one SELECT (was one INSERT per line).
+    // Rows from one INSERT get increasing AUTO_INCREMENT ids in VALUES order, so ORDER BY id
+    // lines the ids back up with preparedLines.
+    await connection.query(
+      `INSERT INTO order_items (order_id, product_id, product_name_snapshot, category_name_snapshot, quantity, size_label, sugar_level, unit_price, unit_cost_snapshot, instructions)
+       VALUES ?`,
+      [preparedLines.map(({ line, itemUnitCostSnapshot }) => [created.insertId, line.product.id, line.product.name, line.product.category || "Menu item", line.quantity, line.sizeLabel, line.sugarLevel, line.unitPrice, itemUnitCostSnapshot, line.instructions])],
+    );
+    const [itemIdRows] = await connection.execute(
+      "SELECT id FROM order_items WHERE order_id = ? ORDER BY id ASC",
+      [created.insertId],
+    );
+    if (itemIdRows.length !== preparedLines.length) {
+      throw httpError(500, "Some order lines were not saved. Please try again.");
+    }
+
+    preparedLines.forEach(({ line, lineConsumptions }, lineIndex) => {
+      const orderItemId = Number(itemIdRows[lineIndex].id);
       for (const ingredient of lineConsumptions) {
         consumptionRows.push([
           created.insertId,
-          createdItem.insertId,
+          orderItemId,
           orderNumber,
           line.product.name,
           ingredient.inventoryItemId,
@@ -511,9 +568,9 @@ router.post("/", requireAuth, requireRole("admin", "staff"), async (request, res
         ]);
       }
       for (const addon of line.addonPrices) {
-        addonRows.push([createdItem.insertId, addon.label, addon.price]);
+        addonRows.push([orderItemId, addon.label, addon.price]);
       }
-    }
+    });
 
     if (consumptionRows.length > 0) {
       await connection.query(

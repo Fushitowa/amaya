@@ -12,6 +12,7 @@ import {
   round2,
 } from "../utils/ledgerService.js";
 import { parsePositiveIntId } from "../utils/validation.js";
+import { groupRowsByKey } from "../utils/grouping.js";
 import { formatDbDateOnly } from "../../../shared/manilaDate.js";
 import { getExpenseNavCategory, getUtilityCategories } from "../../../shared/expenseNavigation.js";
 import {
@@ -131,7 +132,8 @@ async function loadBills(executor, { utility = null, id = null, limit = 50 } = {
     `SELECT * FROM utility_bill_parts WHERE bill_id IN (${ids.map(() => "?").join(",")}) ORDER BY part_month ASC`,
     ids,
   );
-  return rows.map((row) => toBill(row, parts.filter((part) => Number(part.bill_id) === Number(row.id))));
+  const partsByBill = groupRowsByKey(parts, "bill_id");
+  return rows.map((row) => toBill(row, partsByBill.get(Number(row.id)) || []));
 }
 
 async function reverseEntry(connection, entryId, reason, actor) {

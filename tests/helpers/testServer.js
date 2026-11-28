@@ -18,6 +18,8 @@ import notificationsRoutes from "../../api/src/routes/notifications.js";
 import decisionRoutes from "../../api/src/routes/decisions.js";
 import mediaRoutes from "../../api/src/routes/media.js";
 import payrollRoutes from "../../api/src/routes/payroll.js";
+import changesRoutes from "../../api/src/routes/changes.js";
+import { markChangedOnWrite } from "../../api/src/utils/changeFeed.js";
 
 export function makeUniqueTag(prefix = "Tala") {
   const rand = Math.floor(Math.random() * 1_000_000);
@@ -28,6 +30,9 @@ export function createTestApp() {
   const app = express();
   app.use(express.json({ limit: "9mb" }));
 
+  // Same change-feed wiring as api/src/server.js: before every router.
+  app.use("/api", markChangedOnWrite);
+  app.use("/api/changes", changesRoutes);
   app.use("/api/auth", authRoutes);
   app.use("/api/menu", menuRoutes);
   app.use("/api/orders", orderRoutes);
@@ -65,6 +70,13 @@ export function createTestApp() {
  *   as if the owner had entered the Net Income PIN. Suites without it see the PIN-locked view.
  */
 export async function startTestServer({ unlockNetIncome = false } = {}) {
+  // The live store requires an open shift before selling (migration 056). Suites here place
+  // orders without one, so the test schema starts with the Shift Gate off; the Shift Gate
+  // suite turns it on itself through the Settings API.
+  await pool.execute(
+    `INSERT INTO business_settings (id, business_name, enforce_shift_gate) VALUES (1, 'Amaya Test Store', FALSE)
+     ON DUPLICATE KEY UPDATE enforce_shift_gate = FALSE`,
+  );
   const app = createTestApp();
   const server = http.createServer(app);
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));

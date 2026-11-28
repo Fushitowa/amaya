@@ -1,6 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { apiRequest } from "../utils/api.js";
+import { DATA_CHANGED_EVENT, SAFETY_NET_REFRESH_MS } from "../utils/changeFeed.js";
 import { useAuth } from "./AuthContext.jsx";
 
 const InventoryContext = createContext(null);
@@ -162,8 +163,11 @@ function InventoryProvider({ children }) {
       if (document.visibilityState === "visible") load();
     };
     load();
-    const interval = window.setInterval(onInterval, 30000);
+    // Refetch when the server's change feed moves (was: every 30 s); the slow interval only covers
+    // edits made outside the API.
+    const interval = window.setInterval(onInterval, SAFETY_NET_REFRESH_MS);
     document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener(DATA_CHANGED_EVENT, load);
     window.addEventListener("amaya:stock-mutated", load);
     window.addEventListener("amaya:session-changed", load);
     return () => {
@@ -171,6 +175,7 @@ function InventoryProvider({ children }) {
       if (controller) controller.abort();
       window.clearInterval(interval);
       document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener(DATA_CHANGED_EVENT, load);
       window.removeEventListener("amaya:stock-mutated", load);
       window.removeEventListener("amaya:session-changed", load);
     };

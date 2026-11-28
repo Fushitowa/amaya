@@ -12,6 +12,7 @@ import "../../assets/css/admin/ExpenseCategoryPage.css";
 import "../../assets/css/admin/StaffRoster.css";
 import "../../assets/css/sidebar.css";
 import "../../assets/css/sidebar-collapse.css";
+import { dateTimeFormat, numberFormat } from "../../../shared/intlCache.js";
 
 const EMPLOYMENT_LABELS = { regular: "Regular", probationary: "Probationary", part_time: "Part-time", contractual: "Contractual" };
 const BASIS_LABELS = { monthly: "Monthly (Salary)", daily: "Daily (Wages)", hourly: "Hourly (Wages)" };
@@ -28,16 +29,16 @@ const ID_FIELDS = [
   { key: "tin", label: "TIN", hint: "9 or 12 digits" },
 ];
 
-const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
+const today = () => dateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
 
 function peso(value) {
-  return `₱${Number(value || 0).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return `₱${numberFormat("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value || 0))}`;
 }
 
 function niceDate(value) {
   if (!value) return "—";
   const [y, m, d] = value.split("-").map(Number);
-  return new Intl.DateTimeFormat("en-PH", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, d)));
+  return dateTimeFormat("en-PH", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, d)));
 }
 
 const emptyForm = () => ({

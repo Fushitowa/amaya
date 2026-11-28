@@ -16,6 +16,7 @@ import "../../assets/css/admin/ExpenseCategoryPage.css";
 import "../../assets/css/admin/ExpenseWorkspace.css";
 import "../../assets/css/sidebar.css";
 import "../../assets/css/sidebar-collapse.css";
+import { dateTimeFormat, numberFormat } from "../../../shared/intlCache.js";
 
 const PAGE_SIZE = 25;
 
@@ -60,7 +61,7 @@ function formatDateTime(value) {
   if (!value) return "—";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return String(value);
-  return new Intl.DateTimeFormat("en-PH", {
+  return dateTimeFormat("en-PH", {
     timeZone: "Asia/Manila",
     dateStyle: "medium",
     timeStyle: "short",
@@ -69,10 +70,10 @@ function formatDateTime(value) {
 
 function peso(value) {
   const amount = Number(value || 0);
-  return `₱${(Number.isFinite(amount) ? amount : 0).toLocaleString("en-PH", {
+  return `₱${numberFormat("en-PH", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  })}`;
+  }).format(Number.isFinite(amount) ? amount : 0)}`;
 }
 
 function AdminExpenseCategory() {

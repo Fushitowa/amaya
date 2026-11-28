@@ -3,6 +3,7 @@ import { CircleAlert, LockKeyhole, Sparkles } from "lucide-react";
 import { apiRequest } from "../utils/api.js";
 import { useNetIncomePin } from "../hooks/useNetIncomePin.js";
 import NetIncomePinModal from "./NetIncomePinModal.jsx";
+import { numberFormat } from "../../shared/intlCache.js";
 
 /**
  * Labor budget auto-fill (payroll plan P3.6) on the Labor and Payroll page. Salary, wages,
@@ -11,7 +12,7 @@ import NetIncomePinModal from "./NetIncomePinModal.jsx";
  */
 
 function peso(value) {
-  return `₱${Number(value || 0).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return `₱${numberFormat("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value || 0))}`;
 }
 
 export default function LaborBudgetPlan({ month, onApplied }) {

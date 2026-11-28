@@ -1,4 +1,5 @@
 import { apiRequest } from "./api.js";
+import { localeDateString } from "../../shared/intlCache.js";
 
 /*
  * Staff notification plumbing.
@@ -156,7 +157,7 @@ export function formatRelativeTime(timestamp) {
   const days = Math.round(hours / 24);
   if (days < 7) return `${days}d ago`;
 
-  return new Date(then).toLocaleDateString("en-US", {
+  return localeDateString(new Date(then), "en-US", {
     timeZone: "Asia/Manila",
     month: "short",
     day: "numeric",

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { CircleAlert, Pencil, Plus } from "lucide-react";
 import { apiRequest } from "../utils/api.js";
+import { dateTimeFormat, numberFormat } from "../../shared/intlCache.js";
 
 const STATUS = {
   green: { tone: "ok", label: "On track" },
@@ -11,12 +12,12 @@ const STATUS = {
 };
 
 function peso(value) {
-  return `₱${Number(value || 0).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return `₱${numberFormat("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value || 0))}`;
 }
 
 function monthLabel(month) {
   const [year, number] = month.split("-").map(Number);
-  return new Intl.DateTimeFormat("en-PH", { month: "long", year: "numeric", timeZone: "Asia/Manila" }).format(new Date(Date.UTC(year, number - 1, 1)));
+  return dateTimeFormat("en-PH", { month: "long", year: "numeric", timeZone: "Asia/Manila" }).format(new Date(Date.UTC(year, number - 1, 1)));
 }
 
 export default function ExpenseCategoryBudget({ month, onMonthChange, categorySlug }) {
@@ -83,7 +84,7 @@ export default function ExpenseCategoryBudget({ month, onMonthChange, categorySl
   if (!loading && item) {
     if (!hasBudget) sentence = "No limit set for this month. Add one to see how much is left.";
     else if (over) sentence = `${peso(Math.abs(item.remaining))} over the ${peso(item.budget)} budget.`;
-    else sentence = `${peso(item.remaining)} left of the ${peso(item.budget)} budget (${Number(percent).toLocaleString("en-PH", { maximumFractionDigits: 1 })}% used).`;
+    else sentence = `${peso(item.remaining)} left of the ${peso(item.budget)} budget (${numberFormat("en-PH", { maximumFractionDigits: 1 }).format(Number(percent))}% used).`;
   } else if (!loading) {
     sentence = "There is no budget information for this category yet.";
   }

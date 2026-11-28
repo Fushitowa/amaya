@@ -1,6 +1,7 @@
 import { httpError } from "../middleware/auth.js";
 import { round2 } from "../../../shared/units.js";
 import { getManilaDateString, isValidIsoDateOnly } from "../../../shared/manilaDate.js";
+import { dateTimeFormat } from "../../../shared/intlCache.js";
 import { parseStrictFiniteNumber } from "./wasteMeasurement.js";
 
 export { round2, getManilaDateString, isValidIsoDateOnly };
@@ -60,8 +61,9 @@ export async function resolveActiveSessionId(connection, userId, optionsOrFallba
     return Number(explicitRow.id);
   }
 
+  // open_user_id: unique while the shift is open (migration 040), so this is one point lookup.
   const [[activeSession]] = await connection.execute(
-    "SELECT id FROM cashier_sessions WHERE user_id = ? AND status = 'open' ORDER BY opened_at DESC, id DESC LIMIT 1",
+    "SELECT id FROM cashier_sessions WHERE open_user_id = ? LIMIT 1",
     [userId],
   );
   if (activeSession) {
@@ -103,7 +105,7 @@ export function assertValidDateRange(from, to) {
 /** YYYY-MM of a date, Date object or datetime string, in Manila time. */
 export function manilaMonthOf(value) {
   if (value instanceof Date) {
-    return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila", year: "numeric", month: "2-digit" }).format(value);
+    return dateTimeFormat("en-CA", { timeZone: "Asia/Manila", year: "numeric", month: "2-digit" }).format(value);
   }
   return String(value || getManilaDateString()).slice(0, 7);
 }

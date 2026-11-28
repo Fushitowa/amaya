@@ -21,6 +21,7 @@ import { usePortalNotifications } from "../../hooks/usePortalNotifications.js";
 import "../../assets/css/admin/AdminNotifications.css";
 import "../../assets/css/sidebar.css";
 import "../../assets/css/sidebar-collapse.css";
+import { localeDateString, localeString, localeTimeString } from "../../../shared/intlCache.js";
 
 const FILTERS = [
   { key: "all", label: "All" },
@@ -76,19 +77,19 @@ function dayLabel(key) {
   if (key === "unknown") return "Earlier";
   if (key === dayKey(Date.now())) return "Today";
   if (key === dayKey(Date.now() - 86_400_000)) return "Yesterday";
-  return new Date(`${key}T12:00:00+08:00`).toLocaleDateString("en-US", { ...MANILA, weekday: "long", month: "short", day: "numeric" });
+  return localeDateString(new Date(`${key}T12:00:00+08:00`), "en-US", { ...MANILA, weekday: "long", month: "short", day: "numeric" });
 }
 
 function formatClock(timestamp) {
   const date = new Date(timestamp);
   if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleTimeString("en-US", { ...MANILA, hour: "numeric", minute: "2-digit" });
+  return localeTimeString(date, "en-US", { ...MANILA, hour: "numeric", minute: "2-digit" });
 }
 
 function formatFullTimestamp(timestamp) {
   const date = new Date(timestamp);
   if (Number.isNaN(date.getTime())) return "Unknown date";
-  return date.toLocaleString("en-US", { ...MANILA, weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+  return localeString(date, "en-US", { ...MANILA, weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
 }
 
 export default function AdminNotifications() {

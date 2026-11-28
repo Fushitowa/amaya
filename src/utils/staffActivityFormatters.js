@@ -1,12 +1,13 @@
 import { apiFetchBlobWithMeta } from "./api.js";
+import { dateTimeFormat, localeString, numberFormat } from "../../shared/intlCache.js";
 
 export function peso(value) {
   const num = Number(value || 0);
   const safe = Number.isFinite(num) ? num : 0;
-  return `₱${safe.toLocaleString("en-PH", {
+  return `₱${numberFormat("en-PH", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  })}`;
+  }).format(safe)}`;
 }
 
 export function compactPeso(value) {
@@ -27,7 +28,7 @@ export function formatDateTime(iso) {
   if (!iso) return "—";
   const parsed = new Date(iso);
   if (Number.isNaN(parsed.getTime())) return "—";
-  return parsed.toLocaleString("en-US", {
+  return localeString(parsed, "en-US", {
     timeZone: "Asia/Manila",
     month: "short",
     day: "numeric",
@@ -49,7 +50,7 @@ export function initials(name) {
 
 export function getManilaDateInputValue(offsetDays = 0) {
   const base = new Date(Date.now() + Number(offsetDays || 0) * 86_400_000);
-  return new Intl.DateTimeFormat("en-CA", {
+  return dateTimeFormat("en-CA", {
     timeZone: "Asia/Manila",
     year: "numeric",
     month: "2-digit",

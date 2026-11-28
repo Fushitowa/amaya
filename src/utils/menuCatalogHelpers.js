@@ -7,9 +7,22 @@ export function parseMenuPrice(raw) {
   return Number.isFinite(value) ? value : 0;
 }
 
+// id -> product index per products array: built once on the first lookup (O(P)), then O(1) per
+// lookup until the array is replaced. React state arrays are replaced, never mutated in place, so
+// the WeakMap cannot go stale, and an index is garbage-collected together with its array.
+const productIndexByArray = new WeakMap();
+
 export function findProductById(products, id) {
-  if (id === null || id === undefined) return null;
-  return (products || []).find((product) => product.id === id) || null;
+  if (id === null || id === undefined || Number.isNaN(id) || !Array.isArray(products)) return null;
+  let index = productIndexByArray.get(products);
+  if (!index) {
+    index = new Map();
+    for (const product of products) {
+      if (product && !index.has(product.id)) index.set(product.id, product); // first match wins, like .find()
+    }
+    productIndexByArray.set(products, index);
+  }
+  return index.get(id) ?? null;
 }
 
 export function normaliseLabel(raw) {

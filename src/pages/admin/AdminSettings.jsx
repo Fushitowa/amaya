@@ -18,6 +18,7 @@ import "../../assets/css/admin/AdminSettings.css";
 import "../../assets/css/portal-user.css";
 import "../../assets/css/sidebar.css";
 import "../../assets/css/sidebar-collapse.css";
+import { dateTimeFormat } from "../../../shared/intlCache.js";
 
 const SETTINGS_SECTIONS = [
 	{ id: "store", label: "Store" },
@@ -37,7 +38,7 @@ function isStoreOpen(openingTime, closingTime, currentDate) {
 	const closing = parseTime(closingTime);
 	if (opening === null || closing === null) return false;
 	if (opening === closing) return true;
-	const [manilaHour, manilaMinute] = new Intl.DateTimeFormat("en-GB", {
+	const [manilaHour, manilaMinute] = dateTimeFormat("en-GB", {
 		timeZone: MANILA_TIMEZONE,
 		hour: "2-digit",
 		minute: "2-digit",

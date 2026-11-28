@@ -25,9 +25,20 @@ import {
   queryProductReportData,
   queryRestockSuggestions,
   resolveRange,
-  UNCOSTED_CASE_EXPR,
   VALID_EXPORT_TYPES,
 } from "../services/reportsQueryService.js";
+import { dateTimeFormat } from "../../../shared/intlCache.js";
+import {
+  LIVE_STAFF_ORDER_COLUMNS,
+  NOT_CANCELLED_ORDER_STATUSES,
+  STAFF_LINE_MEASURE_NAMES,
+  STAFF_ORDER_MEASURE_NAMES,
+  STAFF_ORDER_SHAPE,
+  staffLinesSql,
+  staffOrderMeasuresSql,
+} from "../services/salesSql.js";
+import { factRangeSql, liveRangeSql, readWithSalesFacts } from "../services/salesFactsService.js";
+import { countMovementsByUser } from "../utils/movementCounts.js";
 
 const router = Router();
 
@@ -253,7 +264,13 @@ router.get("/financial-summary", requireAuth, requireRole("admin"), async (reque
   });
 });
 
-async function queryStaffPerformanceData(range, query = {}) {
+/**
+ * The staff report's rows and totals. Order sums, voids and line measures come from the daily
+ * sales facts for closed days when possible (migration 058), stock movements from the folded daily
+ * counts; users, shifts and the list of unconfirmed orders are always read live. useFacts: false
+ * runs only the live queries (the twin the tests compare against).
+ */
+export async function queryStaffPerformanceData(range, query = {}, { useFacts = true } = {}) {
   const filters = parseOrderFilters(query);
   const roleFilter = String(query.role || "all").trim().toLowerCase();
   if (!["all", "staff", "admin"].includes(roleFilter)) {
@@ -276,90 +293,123 @@ async function queryStaffPerformanceData(range, query = {}) {
     alias: "o",
   });
 
-  const itemConditions = ["o.payment_status = 'Paid'", "o.order_status <> 'Cancelled'"];
+  // The order filters as [live condition, fact condition, value]; the date range is separate.
+  const shapeFilters = [];
+  if (filters.paymentMethod) shapeFilters.push(["o.payment_method = ?", "f.payment_method = ?", filters.paymentMethod]);
+  if (filters.orderType) shapeFilters.push(["o.order_type = ?", "f.order_type = ?", filters.orderType]);
+  if (filters.status) shapeFilters.push(["o.order_status = ?", "f.order_status = ?", filters.status]);
+
+  const itemConditions = [];
   const itemParams = [];
   if (range.start && range.end) {
     itemConditions.push("o.created_at BETWEEN ? AND ?");
     itemParams.push(range.start, range.end);
   }
-  if (filters.paymentMethod) {
-    itemConditions.push("o.payment_method = ?");
-    itemParams.push(filters.paymentMethod);
+  for (const [liveCondition, , value] of shapeFilters) {
+    itemConditions.push(liveCondition);
+    itemParams.push(value);
   }
-  if (filters.orderType) {
-    itemConditions.push("o.order_type = ?");
-    itemParams.push(filters.orderType);
-  }
-  if (filters.status) {
-    itemConditions.push("o.order_status = ?");
-    itemParams.push(filters.status);
-  }
+
+  const byStaff = [["user_id", "COALESCE(o.paid_by, o.created_by)"]];
+  const liveOrdersSql = (whereSql) => `SELECT COALESCE(o.paid_by, o.created_by) AS user_id,
+              ${staffOrderMeasuresSql(LIVE_STAFF_ORDER_COLUMNS)}
+         FROM orders o
+         ${whereSql}
+        GROUP BY COALESCE(o.paid_by, o.created_by)`;
+  const liveVoidsSql = (whereSql) => `SELECT o.voided_by AS user_id, COUNT(*) AS void_actions_count
+         FROM orders o
+         ${whereSql ? `${whereSql} AND` : "WHERE"} o.order_status = 'Cancelled' AND o.voided_by IS NOT NULL
+        GROUP BY o.voided_by`;
+
+  const loadSalesByStaffLive = async () => {
+    const [[orderRows], [voidRows], [itemRows]] = await Promise.all([
+      pool.execute(`${liveOrdersSql(orderWhere)} ORDER BY user_id`, orderParams),
+      pool.execute(liveVoidsSql(orderWhere), orderParams),
+      pool.execute(staffLinesSql(byStaff, itemConditions), itemParams),
+    ]);
+    return { orderRows, voidRows, itemRows };
+  };
+
+  // Facts for clean closed days (whole months from the monthly rollup) merged with the live queries
+  // for the other days, inside one snapshot (readWithSalesFacts); null when no day can come from facts.
+  const loadSalesByStaffViaFacts = () => readWithSalesFacts({ from: range.from, to: range.to }, async (connection, plan) => {
+    const useMonths = plan.monthRanges.length > 0;
+    const monthDays = factRangeSql(useMonths ? plan.monthRanges : [], "f.month_start");
+    const factDays = factRangeSql(useMonths ? plan.leftoverRanges : plan.factRanges, "f.business_date");
+    const liveDays = liveRangeSql(plan.liveRanges, "o.created_at");
+    const factFilters = shapeFilters.map(([, factCondition]) => factCondition);
+    const liveWhere = [liveDays.sql, ...shapeFilters.map(([liveCondition]) => liveCondition)];
+    const values = shapeFilters.map(([, , value]) => value);
+    const columns = [...STAFF_ORDER_SHAPE.map(([name]) => name), ...STAFF_ORDER_MEASURE_NAMES, ...STAFF_LINE_MEASURE_NAMES]
+      .map((name) => `f.${name}`)
+      .join(", ");
+    const sources = [`SELECT ${columns} FROM sales_day_staff_facts f WHERE ${[factDays.sql, ...factFilters].join(" AND ")}`];
+    const sourceParams = [...factDays.params, ...values];
+    if (useMonths) {
+      sources.unshift(`SELECT ${columns} FROM sales_month_staff_facts f WHERE ${[monthDays.sql, ...factFilters].join(" AND ")}`);
+      sourceParams.unshift(...monthDays.params, ...values);
+    }
+    const factRows = `(${sources.join("\n           UNION ALL ")})`;
+    const params = [...sourceParams, ...liveDays.params, ...values];
+    const aggregate = (alias) => STAFF_ORDER_MEASURE_NAMES
+      .map((name) => (name === "last_owner_confirmed_at" ? `MAX(${alias}.${name}) AS ${name}` : `SUM(${alias}.${name}) AS ${name}`))
+      .join(", ");
+
+    const [orderRows] = await connection.query(
+      `SELECT u.user_id, ${aggregate("u")}
+         FROM (
+           SELECT s.staff_id AS user_id, ${aggregate("s")}
+             FROM ${factRows} s
+            GROUP BY s.staff_id
+           UNION ALL
+           ${liveOrdersSql(`WHERE ${liveWhere.join(" AND ")}`)}
+         ) u
+        GROUP BY u.user_id
+        ORDER BY u.user_id`,
+      params,
+    );
+    const [voidRows] = await connection.query(
+      `SELECT u.user_id, SUM(u.void_actions_count) AS void_actions_count
+         FROM (
+           SELECT s.voided_by AS user_id, SUM(s.total_orders) AS void_actions_count
+             FROM ${factRows} s
+            WHERE s.order_status = 'Cancelled' AND s.voided_by IS NOT NULL
+            GROUP BY s.voided_by
+           UNION ALL
+           ${liveVoidsSql(`WHERE ${liveWhere.join(" AND ")}`)}
+         ) u
+        GROUP BY u.user_id`,
+      params,
+    );
+    const [itemRows] = await connection.query(
+      `SELECT u.user_id, SUM(u.units_sold) AS units_sold, SUM(u.cogs) AS cogs, SUM(u.uncosted_units) AS uncosted_units
+         FROM (
+           SELECT s.staff_id AS user_id, SUM(s.units_sold) AS units_sold, SUM(s.cogs) AS cogs,
+                  SUM(s.uncosted_units) AS uncosted_units
+             FROM ${factRows} s
+            GROUP BY s.staff_id
+           UNION ALL
+           ${staffLinesSql(byStaff, liveWhere)}
+         ) u
+        GROUP BY u.user_id`,
+      params,
+    );
+    return { orderRows, voidRows, itemRows };
+  });
 
   const sessionRangeSql = range.start && range.end ? "WHERE cs.opened_at BETWEEN ? AND ?" : "";
   const sessionParams = range.start && range.end ? [range.start, range.end] : [];
 
-  const movRangeSql = range.start && range.end ? "WHERE m.created_at BETWEEN ? AND ?" : "";
-  const movParams = range.start && range.end ? [range.start, range.end] : [];
-
   const [
     [userRows],
-    [orderByCreatorRows],
-    [voidByActorRows],
-    [itemByCreatorRows],
+    { orderRows: orderByCreatorRows, voidRows: voidByActorRows, itemRows: itemByCreatorRows },
     [sessionByUserRows],
-    [movByUserRows],
+    movByUserRows,
     [unconfirmedOrderRows],
     [[clockRow]],
   ] = await Promise.all([
     pool.execute("SELECT id, username, display_name, role, is_active FROM users ORDER BY id ASC"),
-    pool.execute(
-      `SELECT COALESCE(o.paid_by, o.created_by) AS user_id,
-              COUNT(*) AS total_orders,
-              COALESCE(SUM(CASE WHEN o.payment_status = 'Paid' AND o.order_status <> 'Cancelled' THEN 1 ELSE 0 END), 0) AS orders_count,
-              COALESCE(SUM(CASE WHEN o.order_status = 'Cancelled' THEN 1 ELSE 0 END), 0) AS voided_orders_count,
-              COALESCE(SUM(CASE WHEN o.payment_status = 'Paid' AND o.order_status <> 'Cancelled' THEN o.total ELSE 0 END), 0) AS gross_sales,
-              COALESCE(SUM(CASE WHEN o.payment_status = 'Paid' AND o.order_status <> 'Cancelled' AND COALESCE(o.payment_method, 'Cash') = 'Cash' THEN o.total ELSE 0 END), 0) AS cash_sales,
-              COALESCE(SUM(CASE WHEN o.payment_status = 'Paid' AND o.order_status <> 'Cancelled' AND o.payment_method = 'GCash' THEN o.total ELSE 0 END), 0) AS gcash_sales,
-              COALESCE(SUM(CASE WHEN o.payment_status = 'Paid' AND o.order_status <> 'Cancelled' AND o.payment_method = 'Card' THEN o.total ELSE 0 END), 0) AS card_sales,
-              COALESCE(SUM(CASE WHEN o.payment_status = 'Paid' AND o.order_status <> 'Cancelled' AND o.owner_confirmed_at IS NULL THEN 1 ELSE 0 END), 0) AS unconfirmed_orders_count,
-              COALESCE(SUM(CASE WHEN o.payment_status = 'Paid' AND o.order_status <> 'Cancelled' AND o.owner_confirmed_at IS NULL THEN o.total ELSE 0 END), 0) AS unconfirmed_sales,
-              COALESCE(SUM(CASE WHEN o.payment_status = 'Paid' AND o.order_status <> 'Cancelled' AND COALESCE(o.payment_method, 'Cash') = 'Cash' AND o.owner_confirmed_at IS NULL THEN o.total ELSE 0 END), 0) AS unconfirmed_cash_sales,
-              COALESCE(SUM(CASE WHEN o.payment_status = 'Paid' AND o.order_status <> 'Cancelled' AND o.owner_confirmed_at IS NOT NULL THEN 1 ELSE 0 END), 0) AS confirmed_orders_count,
-              COALESCE(SUM(CASE WHEN o.payment_status = 'Paid' AND o.order_status <> 'Cancelled' AND o.owner_confirmed_at IS NOT NULL THEN o.total ELSE 0 END), 0) AS confirmed_sales,
-              COALESCE(SUM(CASE WHEN o.payment_status = 'Paid' AND o.order_status <> 'Cancelled' AND COALESCE(o.payment_method, 'Cash') = 'Cash' AND o.owner_confirmed_at IS NOT NULL THEN o.total ELSE 0 END), 0) AS confirmed_cash_sales,
-              MAX(o.owner_confirmed_at) AS last_owner_confirmed_at
-         FROM orders o
-         ${orderWhere}
-        GROUP BY COALESCE(o.paid_by, o.created_by)`,
-      orderParams,
-    ),
-    pool.execute(
-      `SELECT o.voided_by AS user_id, COUNT(*) AS void_actions_count
-         FROM orders o
-         ${orderWhere ? `${orderWhere} AND` : "WHERE"} o.order_status = 'Cancelled' AND o.voided_by IS NOT NULL
-        GROUP BY o.voided_by`,
-      orderParams,
-    ),
-    pool.execute(
-      `SELECT COALESCE(o.paid_by, o.created_by) AS user_id,
-              COALESCE(SUM(oi.quantity), 0) AS units_sold,
-              COALESCE(SUM(${LINE_COGS_EXPR}), 0) AS cogs,
-              COALESCE(SUM(CASE WHEN ${UNCOSTED_CASE_EXPR} THEN oi.quantity ELSE 0 END), 0) AS uncosted_units
-         FROM order_items oi
-         JOIN orders o ON o.id = oi.order_id
-         LEFT JOIN menu_products mp ON mp.id = oi.product_id
-         LEFT JOIN (
-           SELECT order_item_id,
-                  SUM(line_cost) AS consumption_cost,
-                  SUM(CASE WHEN COALESCE(unit_cost_snapshot, 0) <= 0 THEN 1 ELSE 0 END) AS uncosted_ingredient_count
-             FROM order_inventory_consumptions
-            WHERE order_item_id IS NOT NULL AND reversed_at IS NULL
-            GROUP BY order_item_id
-         ) oic_sum ON oic_sum.order_item_id = oi.id
-        WHERE ${itemConditions.join(" AND ")}
-        GROUP BY COALESCE(o.paid_by, o.created_by)`,
-      itemParams,
-    ),
+    (useFacts ? loadSalesByStaffViaFacts() : Promise.resolve(null)).then((viaFacts) => viaFacts || loadSalesByStaffLive()),
     pool.execute(
       `SELECT cs.user_id, COUNT(*) AS sessions_count
          FROM cashier_sessions cs
@@ -367,18 +417,14 @@ async function queryStaffPerformanceData(range, query = {}) {
         GROUP BY cs.user_id`,
       sessionParams,
     ),
-    pool.execute(
-      `SELECT m.user_id, COUNT(*) AS inventory_actions_count
-         FROM inventory_movements m
-         ${movRangeSql}
-        GROUP BY m.user_id`,
-      movParams,
-    ),
+    countMovementsByUser({ start: range.start, end: range.end }, { useCounts: useFacts }),
+    // The status list (not "<> 'Cancelled'") lets MariaDB read only the unconfirmed orders from
+    // idx_orders_owner_confirmation instead of every paid order. A test pins it to the column's enum.
     pool.execute(
       `SELECT o.id, COALESCE(o.paid_by, o.created_by) AS user_id
          FROM orders o
          ${orderWhere ? `${orderWhere} AND` : "WHERE"} o.payment_status = 'Paid'
-           AND o.order_status <> 'Cancelled'
+           AND o.order_status IN (${NOT_CANCELLED_ORDER_STATUSES.map((status) => `'${status}'`).join(", ")})
            AND o.owner_confirmed_at IS NULL
         ORDER BY o.id ASC`,
       orderParams,
@@ -1071,7 +1117,7 @@ router.post("/staff/:id/confirm-sales", requireAuth, requireRole("admin"), async
       if (Number.isNaN(parsed.getTime())) {
         throw httpError(400, "Invalid inspectedBefore timestamp.");
       }
-      const parts = new Intl.DateTimeFormat("en-GB", {
+      const parts = dateTimeFormat("en-GB", {
         timeZone: "Asia/Manila",
         year: "numeric",
         month: "2-digit",

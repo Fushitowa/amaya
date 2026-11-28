@@ -29,7 +29,7 @@ export const defaultBusinessSettings = {
   vatEnabled: false,
   vatRatePercent: 12,
   discountPresets: DEFAULT_DISCOUNT_PRESETS,
-  enforceShiftGate: false,
+  enforceShiftGate: true,
   autoPrintReceipt: true,
   defaultVoidStockAction: "restore",
   requireKitchenNoteApproval: false,

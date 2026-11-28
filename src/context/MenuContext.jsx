@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 
 import { notifyMenuAdded, notifyMenuDeleted } from "../utils/notifications.js";
 import { apiRequest } from "../utils/api.js";
+import { DATA_CHANGED_EVENT, SAFETY_NET_REFRESH_MS } from "../utils/changeFeed.js";
 import { useAuth } from "./AuthContext.jsx";
 import {
   findProductById,
@@ -115,14 +116,18 @@ export function MenuProvider({ children }) {
     const onVisibilityChange = () => {
       if (document.visibilityState === "visible") load();
     };
-    const interval = window.setInterval(onInterval, 30000);
+    // Refetch when the server's change feed moves (was: every 30 s); the slow interval only covers
+    // edits made outside the API.
+    const interval = window.setInterval(onInterval, SAFETY_NET_REFRESH_MS);
     document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener(DATA_CHANGED_EVENT, load);
     window.addEventListener("amaya:stock-mutated", load);
     return () => {
       current = false;
       if (controller) controller.abort();
       window.clearInterval(interval);
       document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener(DATA_CHANGED_EVENT, load);
       window.removeEventListener("amaya:stock-mutated", load);
     };
   }, [isPortal, isSignedIn, refreshCategories, userRole, withLocalImage]);

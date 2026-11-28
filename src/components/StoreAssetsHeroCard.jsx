@@ -21,15 +21,16 @@ import { useNetIncomePin } from "../hooks/useNetIncomePin.js";
 import NetIncomePinModal from "./NetIncomePinModal.jsx";
 import { createClientRequestId } from "../utils/clientRequestId.js";
 import "../assets/css/admin/FinancialManagement.css";
+import { dateTimeFormat, numberFormat } from "../../shared/intlCache.js";
 
 function peso(val) {
   const num = Number(val || 0);
-  return `₱${num.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return `₱${numberFormat("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(num)}`;
 }
 
 function getManilaDateOffset(daysAgo = 0) {
   const d = new Date(Date.now() - daysAgo * 86400000);
-  return new Intl.DateTimeFormat("en-CA", {
+  return dateTimeFormat("en-CA", {
     timeZone: "Asia/Manila",
     year: "numeric",
     month: "2-digit",

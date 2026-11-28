@@ -3,6 +3,7 @@ import pool from "../database.js";
 import { httpError, optionalAuth, requireAuth, requireRole } from "../middleware/auth.js";
 import { calculateLineCost, DEFAULT_TARGET_FOOD_COST, normalizeTargetFoodCost, summarizeCosting } from "../utils/costing.js";
 import { toInventoryQuantity } from "../utils/inventoryUnits.js";
+import { groupRowsByKey } from "../utils/grouping.js";
 import { parsePositiveIntId, validateImageUrl } from "../utils/validation.js";
 import { recordArchiveAudit } from "./archive.js";
 import { resolveMediaUrl } from "./media.js";
@@ -234,12 +235,26 @@ export async function listProducts(
     );
     sizeIngredients = rows;
   }
-  const sizes = sizeRows;
-  const addons = addonRows;
-  const ingredients = ingredientRows;
-  return products.map((product) =>
-    toProduct(product, sizes, addons, ingredients, sizeIngredients, includeInventory, includeCost, targetFoodCost, mediaMode),
-  );
+  // Hand each product only its own rows. toProduct filters what it is given by product / size id,
+  // so passing every row made each product rescan the whole catalog: O(P^2) for P products.
+  const sizesByProduct = groupRowsByKey(sizeRows, "product_id");
+  const addonsByProduct = groupRowsByKey(addonRows, "product_id");
+  const ingredientsByProduct = groupRowsByKey(ingredientRows, "product_id");
+  const sizeIngredientsBySize = groupRowsByKey(sizeIngredients, "product_size_id");
+  return products.map((product) => {
+    const ownSizes = sizesByProduct.get(Number(product.id)) || [];
+    return toProduct(
+      product,
+      ownSizes,
+      addonsByProduct.get(Number(product.id)) || [],
+      ingredientsByProduct.get(Number(product.id)) || [],
+      ownSizes.flatMap((size) => sizeIngredientsBySize.get(Number(size.id)) || []),
+      includeInventory,
+      includeCost,
+      targetFoodCost,
+      mediaMode,
+    );
+  });
 }
 
 function normalizeRecipeEntries(entries, description) {

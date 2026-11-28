@@ -6,6 +6,7 @@ import { useNetIncomePin } from "../hooks/useNetIncomePin.js";
 import NetIncomePinModal from "./NetIncomePinModal.jsx";
 import { getManilaDateString } from "../../shared/manilaDate.js";
 import "../assets/css/admin/CostRatioTiles.css";
+import { numberFormat } from "../../shared/intlCache.js";
 
 /**
  * Month-to-date running-cost ratios on the dashboard (payroll plan P3.3 / O3.8): labor %, prime
@@ -15,11 +16,11 @@ import "../assets/css/admin/CostRatioTiles.css";
  */
 
 function pct(value) {
-  return value == null ? "—" : `${Number(value).toLocaleString("en-PH", { maximumFractionDigits: 1 })}%`;
+  return value == null ? "—" : `${numberFormat("en-PH", { maximumFractionDigits: 1 }).format(Number(value))}%`;
 }
 
 function peso(value) {
-  return `₱${Number(value || 0).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return `₱${numberFormat("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value || 0))}`;
 }
 
 // Lower is better for costs: on/under target = ok, up to 10% (relative) over = warn, else over.

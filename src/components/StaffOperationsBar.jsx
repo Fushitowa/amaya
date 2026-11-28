@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ArrowLeftRight, Clock, DollarSign, ShieldCheck, X } from "lucide-react";
 
 import { useAuth } from "../context/AuthContext.jsx";
@@ -17,6 +18,30 @@ const FOCUSABLE_SELECTOR = [
   "[tabindex]:not([tabindex='-1'])",
 ].join(", ");
 
+function greetingForNow(date = new Date()) {
+  const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Manila", hour: "2-digit", hourCycle: "h23" }).format(date));
+  if (hour < 12) return "Good morning";
+  if (hour < 18) return "Good afternoon";
+  return "Good evening";
+}
+
+// A little cup of coffee with a smile, drawn in ink.
+function CupDoodle() {
+  return (
+    <svg className="sop-note-doodle" viewBox="0 0 72 72" aria-hidden="true">
+      <path className="steam" d="M27 15c-3-4 3-6 0-10M37 17c-3-4 3-6 0-10M47 15c-3-4 3-6 0-10" />
+      <path className="cup" d="M15 25h44l-4 30a8 8 0 0 1-8 7H27a8 8 0 0 1-8-7z" />
+      <path className="handle" d="M58 31c8-1 10 10 1 13" />
+      <circle className="eye" cx="30" cy="39" r="2" />
+      <circle className="eye" cx="44" cy="39" r="2" />
+      <path className="smile" d="M31 46c3 4 9 4 12 0" />
+      <ellipse className="blush" cx="25" cy="45" rx="3.5" ry="2.2" />
+      <ellipse className="blush" cx="49" cy="45" rx="3.5" ry="2.2" />
+      <path className="saucer" d="M9 64h56" />
+    </svg>
+  );
+}
+
 function getDefaultTerminalLabel() {
   try {
     const prefs = JSON.parse(localStorage.getItem("amaya-staff-preferences") || "{}");
@@ -27,10 +52,11 @@ function getDefaultTerminalLabel() {
 }
 
 function StaffOperationsBar({ variant = "compact", darkMode = false }) {
-  const { user, switchCashier } = useAuth() || {};
+  const { user, switchCashier, logout } = useAuth() || {};
   const prefersReducedMotion = usePrefersReducedMotion();
 
   const [session, setSession] = useState(null);
+  const [sessionKnown, setSessionKnown] = useState(false);
   const [modalMode, setModalMode] = useState(null); // null | "open-shift" | "close-shift" | "switch-cashier"
   const [isClosing, setIsClosing] = useState(false);
 
@@ -49,8 +75,10 @@ function StaffOperationsBar({ variant = "compact", darkMode = false }) {
   const dialogRef = useRef(null);
   const triggerRef = useRef(null);
   const closeTimerRef = useRef(null);
+  const shiftRequiredRef = useRef(false);
 
   const userId = user?.id;
+  const isStaff = user?.role === "staff";
 
   const refreshCurrentSession = useCallback(async () => {
     if (!userId) return;
@@ -68,7 +96,11 @@ function StaffOperationsBar({ variant = "compact", darkMode = false }) {
     const sync = () => {
       apiRequest("/sessions/current")
         .then((res) => {
-          if (active) setSession(res?.session || null);
+          if (!active) return;
+          setSession(res?.session || null);
+          setSessionKnown(true);
+          // Staff can't use the register without a shift: no open shift puts the note up.
+          if (isStaff && !res?.session) setModalMode((current) => current ?? "open-shift");
         })
         .catch(() => {});
     };
@@ -80,7 +112,7 @@ function StaffOperationsBar({ variant = "compact", darkMode = false }) {
       window.removeEventListener("amaya:session-changed", sync);
       window.removeEventListener("amaya:stock-mutated", sync);
     };
-  }, [userId]);
+  }, [isStaff, userId]);
 
   useEffect(() => () => {
     if (closeTimerRef.current) window.clearTimeout(closeTimerRef.current);
@@ -91,7 +123,7 @@ function StaffOperationsBar({ variant = "compact", darkMode = false }) {
       window.clearTimeout(closeTimerRef.current);
       closeTimerRef.current = null;
     }
-    setModalMode(null);
+    setModalMode(shiftRequiredRef.current ? "open-shift" : null);
     setIsClosing(false);
     setClosedReceipt(null);
     setError("");
@@ -101,16 +133,18 @@ function StaffOperationsBar({ variant = "compact", darkMode = false }) {
     }
   }, []);
 
-  const requestClose = useCallback(() => {
-    if (!modalMode || isClosing || busy) return;
+  const requestClose = useCallback((options) => {
+    const force = options?.force === true;
+    if (!modalMode || isClosing || (busy && !force)) return;
+    if (!force && modalMode === "open-shift" && isStaff && !session) return;
     setIsClosing(true);
     closeTimerRef.current = window.setTimeout(
       finishClose,
       prefersReducedMotion ? 125 : 155,
     );
-  }, [busy, finishClose, isClosing, modalMode, prefersReducedMotion]);
+  }, [busy, finishClose, isClosing, isStaff, modalMode, prefersReducedMotion, session]);
 
-  const openModal = (mode, event) => {
+  const openModal = useCallback((mode, event) => {
     triggerRef.current = event?.currentTarget || null;
     setError("");
     setClosedReceipt(null);
@@ -119,13 +153,6 @@ function StaffOperationsBar({ variant = "compact", darkMode = false }) {
       setFloatNote("");
       setDrawerBook(null);
       setTerminalLabel(getDefaultTerminalLabel());
-      // Pre-fill with what the books say is in the drawer, so a mismatch is noticed at the start.
-      apiRequest("/sessions/drawer-book")
-        .then((res) => {
-          setDrawerBook(res || null);
-          if (res?.bookCash != null) setOpeningFloat(String(Number(res.bookCash).toFixed(2)));
-        })
-        .catch(() => {});
     } else if (mode === "close-shift") {
       setCountedCash(session?.expectedCash != null ? String(session.expectedCash) : "");
       setClosingNotes("");
@@ -137,7 +164,31 @@ function StaffOperationsBar({ variant = "compact", darkMode = false }) {
     window.requestAnimationFrame(() => {
       dialogRef.current?.focus({ preventScroll: true });
     });
-  };
+  }, [session]);
+
+  // Staff can't use the register without a shift: whenever a staff page loads and no shift
+  // is open, the open-shift note goes up and stays up until the shift is opened.
+  const shiftRequired = isStaff && sessionKnown && !session;
+  useEffect(() => {
+    shiftRequiredRef.current = shiftRequired;
+  }, [shiftRequired]);
+
+  // Pre-fill with what the books say is in the drawer, so a mismatch is noticed at the start.
+  useEffect(() => {
+    if (modalMode !== "open-shift") return undefined;
+    let active = true;
+    window.requestAnimationFrame(() => dialogRef.current?.focus({ preventScroll: true }));
+    apiRequest("/sessions/drawer-book")
+      .then((res) => {
+        if (!active) return;
+        setDrawerBook(res || null);
+        if (res?.bookCash != null) setOpeningFloat(String(Number(res.bookCash).toFixed(2)));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [modalMode]);
 
   useEffect(() => {
     if (!modalMode) return undefined;
@@ -195,7 +246,7 @@ function StaffOperationsBar({ variant = "compact", darkMode = false }) {
       setSession(res?.session || null);
       setNotice(`Shift opened (${res?.session?.terminalLabel || "Counter"}).${floatGap !== 0 ? ` Drawer ${floatGap > 0 ? "over" : "short"} by ${peso(Math.abs(floatGap))} at opening was recorded.` : ""}`);
       window.dispatchEvent(new CustomEvent("amaya:session-changed"));
-      requestClose();
+      requestClose({ force: true });
     } catch (err) {
       setError(err?.message || "Could not open register shift.");
     } finally {
@@ -370,7 +421,123 @@ function StaffOperationsBar({ variant = "compact", darkMode = false }) {
         </div>
       )}
 
-      {modalMode && (
+      {/* Rendered on <body> so the dialogs cover and blur the whole screen, sidebar included. */}
+      {createPortal(
+        <>
+      {modalMode === "open-shift" && (
+        <div
+          className={`sop-backdrop sop-backdrop--note ${darkMode ? "dark-mode" : ""} ${isClosing ? "is-closing" : ""}`}
+          onClick={requestClose}
+          role="presentation"
+        >
+          <div
+            ref={dialogRef}
+            className="sop-note"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="sop-note-title"
+            aria-describedby="sop-note-lead"
+            tabIndex={-1}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <span className="sop-note-tape" aria-hidden="true" />
+            <CupDoodle />
+
+            <h3 id="sop-note-title" className="sop-note-title">
+              {greetingForNow()}, {displayName}!
+            </h3>
+            <p id="sop-note-lead" className="sop-note-lead">
+              Count the cash in the drawer, then open your shift. Every sale you ring up will be added to it.
+            </p>
+
+            {error && (
+              <p className="sop-note-error" role="alert">{error}</p>
+            )}
+
+            <form onSubmit={handleOpenShift} className="sop-note-form">
+              <label className="sop-note-field">
+                <span>Which counter are you on?</span>
+                <input
+                  type="text"
+                  className="sop-note-input"
+                  value={terminalLabel}
+                  maxLength={80}
+                  onChange={(e) => setTerminalLabel(e.target.value)}
+                  required
+                />
+              </label>
+
+              <label className="sop-note-field">
+                <span>Cash in the drawer</span>
+                <span className="sop-note-cash">
+                  <span className="sop-note-peso" aria-hidden="true">₱</span>
+                  <input
+                    type="number"
+                    className="sop-note-input sop-note-input--cash"
+                    min="0"
+                    step="0.01"
+                    inputMode="decimal"
+                    value={openingFloat}
+                    onChange={(e) => setOpeningFloat(e.target.value)}
+                    aria-label="Cash in the drawer, in pesos"
+                    required
+                  />
+                </span>
+              </label>
+
+              {bookCash != null && !drawerBook?.otherShiftOpen && (
+                <p className="sop-note-pencil">
+                  The books say {peso(bookCash)} should be in there.
+                </p>
+              )}
+              {drawerBook?.otherShiftOpen && (
+                <p className="sop-note-pencil">
+                  Another shift is still open on this drawer, so this count isn&apos;t checked against the books.
+                </p>
+              )}
+
+              {floatGap !== 0 && (
+                <>
+                  <p className="sop-note-redpen" role="status">
+                    {floatGap > 0 ? "Over" : "Short"} by {peso(Math.abs(floatGap))}.{" "}
+                    {floatGapTooBig
+                      ? "That's past the review limit, so the owner will check it in Finance."
+                      : "It will be saved in Finance as drawer over/short."}
+                  </p>
+                  <label className="sop-note-field">
+                    <span>Why is it different? (optional)</span>
+                    <input
+                      type="text"
+                      className="sop-note-input"
+                      maxLength={255}
+                      value={floatNote}
+                      onChange={(e) => setFloatNote(e.target.value)}
+                      placeholder="Recounted twice, ₱20 in coins missing"
+                    />
+                  </label>
+                </>
+              )}
+
+              <div className="sop-note-actions">
+                {shiftRequired ? (
+                  <button type="button" className="sop-note-later" onClick={() => logout?.()} disabled={busy}>
+                    Log out
+                  </button>
+                ) : (
+                  <button type="button" className="sop-note-later" onClick={requestClose} disabled={busy}>
+                    Not yet
+                  </button>
+                )}
+                <button type="submit" className="sop-note-open" disabled={busy}>
+                  {busy ? "Opening…" : "Open shift"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {modalMode && modalMode !== "open-shift" && (
         <div
           className={`sop-backdrop ${darkMode ? "dark-mode" : ""} ${isClosing ? "is-closing" : ""}`}
           onClick={requestClose}
@@ -387,7 +554,6 @@ function StaffOperationsBar({ variant = "compact", darkMode = false }) {
           >
             <header className="sop-dialog-head">
               <h3 id="sop-dialog-title">
-                {modalMode === "open-shift" && "Open Register Shift"}
                 {modalMode === "close-shift" && (closedReceipt ? "Shift Closed Summary" : "Close Shift & Drawer Count")}
                 {modalMode === "switch-cashier" && "Switch Active Cashier"}
               </h3>
@@ -408,76 +574,6 @@ function StaffOperationsBar({ variant = "compact", darkMode = false }) {
                 <div style={{ padding: "10px 12px", borderRadius: "10px", background: "#fef2f2", border: "1px solid #fecaca", color: "#991b1b", fontSize: "0.82rem", fontWeight: 600 }} role="alert">
                   {error}
                 </div>
-              )}
-
-              {modalMode === "open-shift" && (
-                <form onSubmit={handleOpenShift} style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-                  <p style={{ margin: 0, fontSize: "0.82rem", color: "#7b6659" }}>
-                    Starting a new shift for <strong>{displayName}</strong> tracks cash drawer expected totals and links orders to this shift.
-                  </p>
-                  <label className="sop-field">
-                    <span>Terminal / Register Label</span>
-                    <input
-                      type="text"
-                      className="sop-input"
-                      value={terminalLabel}
-                      maxLength={80}
-                      onChange={(e) => setTerminalLabel(e.target.value)}
-                      required
-                    />
-                  </label>
-                  <label className="sop-field">
-                    <span>Opening Drawer Float (₱)</span>
-                    <input
-                      type="number"
-                      className="sop-input"
-                      min="0"
-                      step="0.01"
-                      value={openingFloat}
-                      onChange={(e) => setOpeningFloat(e.target.value)}
-                      required
-                    />
-                  </label>
-                  {bookCash != null && (
-                    <p style={{ margin: 0, fontSize: "0.8rem", color: "#7b6659" }}>
-                      The books say <strong>{peso(bookCash)}</strong> should be in the drawer. Count the cash and enter what is really there.
-                    </p>
-                  )}
-                  {drawerBook?.otherShiftOpen && (
-                    <p style={{ margin: 0, fontSize: "0.8rem", color: "#7b6659" }}>
-                      Another shift is still open on this drawer, so the float isn&apos;t checked against the books.
-                    </p>
-                  )}
-                  {floatGap !== 0 && (
-                    <>
-                      <p role="status" style={{ margin: 0, fontSize: "0.82rem", color: "#9a3b2a", fontWeight: 600 }}>
-                        {floatGap > 0 ? "Over" : "Short"} by {peso(Math.abs(floatGap))}.{" "}
-                        {floatGapTooBig
-                          ? "That is more than the review limit, so it won't be posted automatically. The owner will be told to check it in Finance."
-                          : "It will be saved in Finance as cash drawer over/short."}
-                      </p>
-                      <label className="sop-field">
-                        <span>Reason for the difference (optional)</span>
-                        <input
-                          type="text"
-                          className="sop-input"
-                          maxLength={255}
-                          value={floatNote}
-                          onChange={(e) => setFloatNote(e.target.value)}
-                          placeholder="e.g. Recounted twice, ₱20 in coins missing"
-                        />
-                      </label>
-                    </>
-                  )}
-                  <div className="sop-dialog-footer">
-                    <button type="button" className="sop-btn" onClick={requestClose} disabled={busy}>
-                      Cancel
-                    </button>
-                    <button type="submit" className="sop-btn primary" disabled={busy}>
-                      {busy ? "Opening..." : "Open Shift"}
-                    </button>
-                  </div>
-                </form>
               )}
 
               {modalMode === "close-shift" && !closedReceipt && session && (
@@ -600,6 +696,9 @@ function StaffOperationsBar({ variant = "compact", darkMode = false }) {
             </div>
           </div>
         </div>
+      )}
+        </>,
+        document.body,
       )}
     </>
   );

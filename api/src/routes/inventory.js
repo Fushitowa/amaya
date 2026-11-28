@@ -738,7 +738,7 @@ router.put("/:id", requireAuth, requireRole("admin"), async (request, response) 
     const [[current]] = await connection.execute("SELECT * FROM inventory_items WHERE id = ? AND is_archived = FALSE FOR UPDATE", [id]);
     if (!current) throw httpError(404, "Inventory item not found.");
     const [[activeSession]] = await connection.execute(
-      "SELECT id FROM cashier_sessions WHERE user_id = ? AND status = 'open' ORDER BY opened_at DESC, id DESC LIMIT 1",
+      "SELECT id FROM cashier_sessions WHERE open_user_id = ? LIMIT 1",
       [request.authUser.sub],
     );
     const sessionId = activeSession ? Number(activeSession.id) : null;

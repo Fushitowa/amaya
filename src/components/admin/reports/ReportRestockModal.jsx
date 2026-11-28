@@ -1,20 +1,21 @@
 import { formatManilaDate } from "../../../../shared/manilaDate.js";
+import { numberFormat } from "../../../../shared/intlCache.js";
 
 const LOOKBACK_OPTIONS = [7, 14, 30];
 const COVER_OPTIONS = [3, 7, 14];
 
 function formatPeso(value) {
   const num = Number(value || 0);
-  return `₱${num.toLocaleString("en-PH", {
+  return `₱${numberFormat("en-PH", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  })}`;
+  }).format(num)}`;
 }
 
 function formatQty(value) {
   const num = Number(value || 0);
   if (!Number.isFinite(num)) return "0";
-  return num.toLocaleString("en-US", { maximumFractionDigits: 3 });
+  return numberFormat("en-US", { maximumFractionDigits: 3 }).format(num);
 }
 
 function getAllocationBadgeLabel(status) {

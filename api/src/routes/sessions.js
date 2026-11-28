@@ -225,7 +225,7 @@ router.post("/open", requireAuth, requireRole("admin", "staff"), async (request,
     // Plain read avoids InnoDB gap-lock deadlocks when two concurrent requests race to insert;
     // uq_cashier_sessions_open_user enforces single-open-shift uniqueness atomically at INSERT time.
     const [[existingOpen]] = await connection.execute(
-      "SELECT id FROM cashier_sessions WHERE user_id = ? AND status = 'open' LIMIT 1",
+      "SELECT id FROM cashier_sessions WHERE open_user_id = ? LIMIT 1",
       [request.authUser.sub],
     );
     if (existingOpen) {

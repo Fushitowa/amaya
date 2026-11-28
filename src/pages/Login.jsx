@@ -1,24 +1,54 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
+import { apiRequest } from "../utils/api.js";
 import amayaLogo from "../assets/images/amayalogo.png";
 import "../assets/css/Login.css";
+
+function initials(name) {
+  const parts = String(name || "").trim().split(/\s+/).filter(Boolean);
+  if (parts.length > 1) return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+  return (parts[0] || "?").slice(0, 2).toUpperCase();
+}
 
 function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [cashiers, setCashiers] = useState([]);
+  const [selectedCashier, setSelectedCashier] = useState(null);
+  const [typedUsername, setTypedUsername] = useState("");
+  const passwordRef = useRef(null);
   const navigate = useNavigate();
   const location = useLocation();
   const { login } = useAuth();
+
+  // Cashier tiles. Picking one means the server checks a single cashier's password instead of
+  // every cashier's in turn, so signing in no longer slows down as the team grows.
+  useEffect(() => {
+    const controller = new AbortController();
+    apiRequest("/auth/cashier-tiles", { signal: controller.signal })
+      .then((list) => setCashiers(Array.isArray(list) ? list : []))
+      .catch(() => {}); // offline or an older API: the plain form still works
+    return () => controller.abort();
+  }, []);
+
+  const pickCashier = (cashier) => {
+    setSelectedCashier(cashier);
+    setError("");
+    window.requestAnimationFrame(() => passwordRef.current?.focus());
+  };
 
   const handleSubmit = async (event) => {
     event.preventDefault();
     setError("");
     setSubmitting(true);
     const form = new FormData(event.currentTarget);
+    const password = String(form.get("password") || "");
     try {
-      const user = await login(String(form.get("username") || ""), String(form.get("password") || ""));
+      const user = selectedCashier
+        ? await login("staff", password, { cashierId: selectedCashier.id })
+        : await login(String(form.get("username") || ""), password);
       const fallback = user.role === "admin" ? "/admin" : "/staff/menu";
       const requestedPath = location.state?.from?.pathname;
       navigate(requestedPath?.startsWith(user.role === "admin" ? "/admin" : "/staff") ? requestedPath : fallback, { replace: true });
@@ -91,18 +121,51 @@ function Login() {
             <p>Sign in with your team account to continue.</p>
           </div>
 
+          {cashiers.length > 0 && (
+            <section className="login-cashiers" aria-labelledby="login-cashiers-title">
+              <h3 id="login-cashiers-title">Cashiers</h3>
+              <p>Tap your name, then enter your password.</p>
+              <div className="login-cashier-grid">
+                {cashiers.map((cashier) => (
+                  <button
+                    key={cashier.id}
+                    type="button"
+                    className={`login-cashier-tile${selectedCashier?.id === cashier.id ? " is-selected" : ""}`}
+                    aria-pressed={selectedCashier?.id === cashier.id}
+                    onClick={() => pickCashier(cashier)}
+                  >
+                    <span className="login-cashier-avatar" aria-hidden="true">{initials(cashier.name)}</span>
+                    <span className="login-cashier-name">{cashier.name}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+
           <form className="login-form" onSubmit={handleSubmit}>
-            <div className="form-group">
-              <label htmlFor="username">Username</label>
-              <input
-                type="text"
-                id="username"
-                name="username"
-                placeholder="Enter your username"
-                autoComplete="username"
-                required
-              />
-            </div>
+            {selectedCashier ? (
+              <div className="login-signing-as">
+                <span>Signing in as <strong>{selectedCashier.name}</strong></span>
+                <button type="button" onClick={() => setSelectedCashier(null)}>Not you?</button>
+              </div>
+            ) : (
+              <div className="form-group">
+                <label htmlFor="username">Username</label>
+                <input
+                  type="text"
+                  id="username"
+                  name="username"
+                  placeholder="Enter your username"
+                  autoComplete="username"
+                  value={typedUsername}
+                  onChange={(event) => setTypedUsername(event.target.value)}
+                  required
+                />
+                {cashiers.length > 0 && typedUsername.trim().toLowerCase() === "staff" && (
+                  <p className="login-hint">Tip: tap your name above to sign in faster.</p>
+                )}
+              </div>
+            )}
 
             <div className="form-group">
               <label htmlFor="password">Password</label>
@@ -113,6 +176,7 @@ function Login() {
                   name="password"
                   placeholder="Enter your password"
                   autoComplete="current-password"
+                  ref={passwordRef}
                   required
                 />
                 <button

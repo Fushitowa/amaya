@@ -1,6 +1,10 @@
 import { randomInt } from "node:crypto";
 import pool from "../database.js";
 import { httpError } from "../middleware/auth.js";
+import { groupRowsByKey } from "../utils/grouping.js";
+import { dateTimeFormat } from "../../../shared/intlCache.js";
+import { summaryItemsSql, summaryOrdersSql } from "./salesSql.js";
+import { factRangeSql, liveRangeSql, readWithSalesFacts } from "./salesFactsService.js";
 
 export const selectRecipe = (sizeRecipe, baseRecipe) => (sizeRecipe.length ? sizeRecipe : baseRecipe);
 export const ORDER_FLOW = ["Pending", "Preparing", "Completed"];
@@ -9,7 +13,7 @@ export const PAYMENT_METHODS = ["Cash", "GCash", "Card"];
 export const ORDER_TYPES = ["Counter", "Takeout", "Dine-in"];
 
 export function formatManilaOrderStamp(date = new Date()) {
-  const parts = new Intl.DateTimeFormat("en-GB", {
+  const parts = dateTimeFormat("en-GB", {
     timeZone: "Asia/Manila",
     year: "2-digit",
     month: "2-digit",
@@ -24,7 +28,7 @@ export function formatManilaOrderStamp(date = new Date()) {
 }
 
 export function getManilaTodayBounds() {
-  const todayStr = new Intl.DateTimeFormat("en-CA", {
+  const todayStr = dateTimeFormat("en-CA", {
     timeZone: "Asia/Manila",
     year: "numeric",
     month: "2-digit",
@@ -44,19 +48,9 @@ export function normalizeBaseSizeLabel(label) {
   return cleaned || "regular";
 }
 
-export function groupRowsByKey(rows, keyField) {
-  const grouped = new Map();
-  for (const row of rows) {
-    const key = Number(row[keyField]);
-    let list = grouped.get(key);
-    if (!list) {
-      list = [];
-      grouped.set(key, list);
-    }
-    list.push(row);
-  }
-  return grouped;
-}
+// Moved to utils/grouping.js (also used by the menu, reports and utility bills); re-exported here so
+// existing imports keep working.
+export { groupRowsByKey };
 
 const ORDER_WITH_ACTORS_SELECT = `
   SELECT orders.*,
@@ -86,6 +80,7 @@ export function mapOrderRecord(
     id: order.order_number,
     customer: order.customer_name,
     cashier: cashierDisplay,
+    station: order.station_name || null,
     createdById: order.created_by == null ? null : Number(order.created_by),
     createdBy: cashierDisplay,
     confirmedBy: order.confirmed_by == null ? null : Number(order.confirmed_by),
@@ -279,54 +274,56 @@ export async function findUnusedOrderNumber(connection) {
   throw httpError(503, "Could not allocate an order number. Please try again.");
 }
 
-export async function loadOrderSummary() {
+/**
+ * The Admin Dashboard's sales tiles. All-time figures come from the daily sales facts for closed
+ * days plus a live read of today and of any day that changed since the facts were computed
+ * (migration 058); today's figures are always live. useFacts: false runs the plain live queries
+ * (the twin the tests compare against).
+ */
+export async function loadOrderSummary({ useFacts = true } = {}) {
   const { start: todayStart, end: todayEnd } = getManilaTodayBounds();
-  const [salesRows] = await pool.execute(
-    `SELECT
-       COALESCE(SUM(CASE WHEN payment_status = 'Paid' AND order_status <> 'Cancelled' THEN total ELSE 0 END), 0) AS all_time_sales,
-       COALESCE(SUM(CASE WHEN payment_status = 'Paid' AND order_status <> 'Cancelled' AND created_at BETWEEN ? AND ? THEN total ELSE 0 END), 0) AS today_sales,
-       COALESCE(SUM(CASE WHEN payment_status = 'Paid' AND order_status <> 'Cancelled' THEN 1 ELSE 0 END), 0) AS all_time_paid_orders,
-       COALESCE(SUM(CASE WHEN payment_status = 'Paid' AND order_status <> 'Cancelled' AND created_at BETWEEN ? AND ? THEN 1 ELSE 0 END), 0) AS today_paid_orders,
-       COALESCE(SUM(CASE WHEN order_status = 'Pending' THEN 1 ELSE 0 END), 0) AS pending_orders,
-       COALESCE(SUM(CASE WHEN order_status = 'Cancelled' THEN 1 ELSE 0 END), 0) AS all_time_voided_orders,
-       COALESCE(SUM(CASE WHEN order_status = 'Cancelled' AND created_at BETWEEN ? AND ? THEN 1 ELSE 0 END), 0) AS today_voided_orders,
-       COALESCE(SUM(CASE WHEN payment_status = 'Paid' AND order_status <> 'Cancelled' AND payment_method = 'Cash' AND created_at BETWEEN ? AND ? THEN total ELSE 0 END), 0) AS today_cash_collected,
-       COALESCE(SUM(CASE WHEN payment_status = 'Paid' AND order_status <> 'Cancelled' AND payment_method = 'Cash' THEN total ELSE 0 END), 0) AS all_time_cash_collected
-     FROM orders`,
-    [todayStart, todayEnd, todayStart, todayEnd, todayStart, todayEnd, todayStart, todayEnd],
-  );
-  const [itemRows] = await pool.execute(
-    `SELECT
-       COALESCE(SUM(oi.quantity), 0) AS all_time_units_sold,
-       COALESCE(SUM(CASE WHEN o.created_at BETWEEN ? AND ? THEN oi.quantity ELSE 0 END), 0) AS today_units_sold,
-       COALESCE(SUM(
-         COALESCE(
-           NULLIF(oic_sum.consumption_cost, 0),
-           oi.quantity * COALESCE(NULLIF(oi.unit_cost_snapshot, 0), NULLIF(mp.cost_price, 0), 0)
-         )
-       ), 0) AS all_time_cogs,
-       COALESCE(SUM(
-         CASE WHEN o.created_at BETWEEN ? AND ? THEN
-           COALESCE(
-             NULLIF(oic_sum.consumption_cost, 0),
-             oi.quantity * COALESCE(NULLIF(oi.unit_cost_snapshot, 0), NULLIF(mp.cost_price, 0), 0)
-           )
-         ELSE 0 END
-       ), 0) AS today_cogs
-     FROM order_items oi
-     JOIN orders o ON o.id = oi.order_id
-     LEFT JOIN menu_products mp ON mp.id = oi.product_id
-     LEFT JOIN (
-       SELECT order_item_id, SUM(line_cost) AS consumption_cost
-         FROM order_inventory_consumptions
-        WHERE order_item_id IS NOT NULL AND reversed_at IS NULL
-        GROUP BY order_item_id
-     ) oic_sum ON oic_sum.order_item_id = oi.id
-     WHERE o.payment_status = 'Paid' AND o.order_status <> 'Cancelled'`,
-    [todayStart, todayEnd, todayStart, todayEnd],
-  );
-  const s = salesRows[0] || {};
-  const it = itemRows[0] || {};
+  const todayPairs = (count) => Array.from({ length: count }, () => [todayStart, todayEnd]).flat();
+  if (useFacts) {
+    const viaFacts = await readWithSalesFacts({}, async (connection, plan) => {
+      const liveOrders = liveRangeSql(plan.liveRanges, "created_at");
+      const liveLines = liveRangeSql(plan.liveRanges, "o.created_at");
+      const facts = factRangeSql(plan.factRanges, "business_date");
+      // One statement, so the fact and live parts are added as exact DECIMALs, never as floats.
+      const [[row]] = await connection.query(
+        `SELECT s.today_sales, s.today_paid_orders, s.today_voided_orders, s.today_cash_collected,
+                s.all_time_sales + f.paid_sales AS all_time_sales,
+                s.all_time_paid_orders + f.paid_orders AS all_time_paid_orders,
+                s.all_time_voided_orders + f.voided_orders AS all_time_voided_orders,
+                s.all_time_cash_collected + f.paid_cash_sales AS all_time_cash_collected,
+                s.pending_orders + f.pending_orders AS pending_orders,
+                it.today_units_sold, it.today_cogs,
+                it.all_time_units_sold + f.units_sold AS all_time_units_sold,
+                it.all_time_cogs + f.cogs AS all_time_cogs
+           FROM (${summaryOrdersSql(liveOrders.sql)}) s
+           CROSS JOIN (${summaryItemsSql(liveLines.sql)}) it
+           CROSS JOIN (
+             SELECT COALESCE(SUM(paid_sales), 0) AS paid_sales,
+                    COALESCE(SUM(paid_orders), 0) AS paid_orders,
+                    COALESCE(SUM(voided_orders), 0) AS voided_orders,
+                    COALESCE(SUM(paid_cash_sales), 0) AS paid_cash_sales,
+                    COALESCE(SUM(pending_orders), 0) AS pending_orders,
+                    COALESCE(SUM(units_sold), 0) AS units_sold,
+                    COALESCE(SUM(cogs), 0) AS cogs
+               FROM sales_day_totals
+              WHERE ${facts.sql}
+           ) f`,
+        [...todayPairs(4), ...liveOrders.params, ...todayPairs(2), ...liveLines.params, ...facts.params],
+      );
+      return mapOrderSummary(row, row);
+    });
+    if (viaFacts) return viaFacts;
+  }
+  const [salesRows] = await pool.execute(summaryOrdersSql(), todayPairs(4));
+  const [itemRows] = await pool.execute(summaryItemsSql(), todayPairs(2));
+  return mapOrderSummary(salesRows[0] || {}, itemRows[0] || {});
+}
+
+function mapOrderSummary(s, it) {
   const allTimeSales = Number(Number(s.all_time_sales || 0).toFixed(2));
   const todaySales = Number(Number(s.today_sales || 0).toFixed(2));
   const allTimeCogs = Number(Number(it.all_time_cogs || 0).toFixed(2));

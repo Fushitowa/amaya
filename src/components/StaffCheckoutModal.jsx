@@ -29,6 +29,24 @@ const QUICK_CASH = [50, 100, 200, 500, 1000];
 
 const peso = (value) => `₱${Number(value || 0).toFixed(2)}`;
 
+// The POS terminal name staff set in Staff Settings; saved on the order so the receipt shows it.
+function readStationName() {
+  try {
+    const prefs = JSON.parse(localStorage.getItem("amaya-staff-preferences") || "{}");
+    return String(prefs.stationName || "").trim() || "POS Terminal #1";
+  } catch {
+    return "POS Terminal #1";
+  }
+}
+
+// The VAT rate the server actually charged, worked back from the saved amounts.
+function vatRateFromOrder(order) {
+  const taxAmount = Number(order?.taxAmount || 0);
+  const taxable = Number(order?.subtotal || 0) - Number(order?.discountAmount || 0);
+  if (!(taxAmount > 0) || !(taxable > 0)) return 0;
+  return Math.round((taxAmount / taxable) * 100);
+}
+
 /**
  * Checkout popup for the staff POS. Opens over the Menu page when the cashier
  * presses "Place Order & Checkout", takes payment, saves the order and then
@@ -225,6 +243,8 @@ export default function StaffCheckoutModal({
       orderRequestIdRef.current = createClientRequestId("ord");
     }
 
+    const stationName = readStationName();
+
     let savedOrder;
     if (addOrder) {
       try {
@@ -236,6 +256,7 @@ export default function StaffCheckoutModal({
           discountLabel: activeDiscountPreset ? activeDiscountPreset.label : undefined,
           cashTendered: isCash ? tenderedAmount : grandTotal,
           notes: combinedNotes || undefined,
+          stationName,
           clientRequestId: orderRequestIdRef.current,
         });
         orderRequestIdRef.current = null;
@@ -260,17 +281,18 @@ export default function StaffCheckoutModal({
         customerName: savedOrder?.customer || customerName.trim() || "Walk-in Customer",
         orderType: savedOrder?.type || orderType,
         paymentMethod: savedOrder?.paymentMethod || selectedPayment,
-        paymentStatus: PAYMENT_STATUS_PAID,
+        paymentStatus: savedOrder?.payment || PAYMENT_STATUS_PAID,
         cashTendered: isCash ? num(savedOrder?.cashTendered, tenderedAmount) : persistedTotal,
         changeDue: isCash ? num(savedOrder?.changeDue, changeDue) : 0,
         subtotal: num(savedOrder?.subtotal, subtotal),
         discountAmount: num(savedOrder?.discountAmount, discountAmount),
         discountLabel: savedOrder?.discountLabel || activeDiscountPreset?.label || "",
         taxAmount: num(savedOrder?.taxAmount, taxAmount),
-        vatRatePercent,
+        vatRatePercent: savedOrder ? vatRateFromOrder(savedOrder) : vatRatePercent,
         total: persistedTotal,
         orderId,
         cashierName: savedOrder?.cashier || user?.displayName || "Cashier 1",
+        stationName: savedOrder?.station || stationName,
         createdAt: savedOrder?.createdAt,
         notes: combinedNotes || undefined,
       },

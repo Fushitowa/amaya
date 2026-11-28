@@ -17,6 +17,11 @@ import reportRoutes from "./routes/reports.js";
 import financesRoutes from "./routes/finances.js";
 import payrollRoutes from "./routes/payroll.js";
 import mediaRoutes from "./routes/media.js";
+import changesRoutes from "./routes/changes.js";
+import { markChanged, markChangedOnWrite } from "./utils/changeFeed.js";
+import { refreshLedgerBalanceCache } from "./utils/ledgerBalanceCache.js";
+import { refreshSalesDayFacts } from "./services/salesFactsService.js";
+import { refreshMovementCounts } from "./utils/movementCounts.js";
 import { DB_UPDATE_REQUIRED_MESSAGE, findPendingMigrations, isSchemaBehindError } from "./utils/migrationStatus.js";
 
 const app = express();
@@ -29,6 +34,11 @@ const devOrigins = isProduction
   ? []
   : ["http://localhost:5173", "http://localhost:5174", "http://127.0.0.1:5173", "http://127.0.0.1:5174", lanOriginRegex];
 const allowedOrigins = [...new Set([...configuredOrigins, ...devOrigins])];
+// Behind a hosting proxy (Render, Railway) every request would otherwise look like it comes from the
+// proxy's IP, so the rate limiters would count all visitors together. Set TRUST_PROXY=1 when hosted.
+if (process.env.TRUST_PROXY) {
+  app.set("trust proxy", Number(process.env.TRUST_PROXY) || 1);
+}
 app.use(helmet());
 app.use(cors({
   origin: allowedOrigins,
@@ -92,12 +102,26 @@ const exportCsvLimiter = rateLimit({
   standardHeaders: "draft-8",
   legacyHeaders: false,
 });
+// The login screen loads the cashier tiles on every visit, so they get their own limiter rather
+// than spending login attempts.
+const cashierTilesLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: process.env.NODE_ENV === "test" ? 1000 : (process.env.NODE_ENV === "production" ? 120 : 240),
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+});
+app.get("/api/auth/cashier-tiles", cashierTilesLimiter);
 app.post("/api/auth/login", loginLimiter);
 app.post("/api/auth/switch-cashier", loginLimiter);
 app.post("/api/auth/change-password", changePasswordLimiter);
 app.post("/api/orders/:orderNumber/items/:itemId/revert", revertAuthLimiter);
 app.use("/api/decisions", decisionsLimiter);
 app.get("/api/reports/export.csv", exportCsvLimiter);
+// Change feed: every write through the API moves one in-memory counter, and portal tabs poll
+// GET /api/changes (O(1)) to learn when to refetch. Registered after the rate limiters (a refused
+// request changes nothing) and before every router. See utils/changeFeed.js.
+app.use("/api", markChangedOnWrite);
+app.use("/api/changes", changesRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/menu", menuRoutes);
 app.use("/api/orders", orderRoutes);
@@ -144,15 +168,36 @@ const server = app.listen(port, () => {
   const runBackgroundMonitors = () => {
     runInventoryAlertCheck()
       .then(({ inactiveAlerts }) => {
-        if (inactiveAlerts) console.log(`Inventory inactivity monitor found ${inactiveAlerts} newly inactive item(s).`);
+        if (!inactiveAlerts) return;
+        markChanged(); // new alert notifications were written outside any request
+        console.log(`Inventory inactivity monitor found ${inactiveAlerts} newly inactive item(s).`);
       })
       .catch((error) => console.warn("Inventory inactivity monitor check failed:", error.message));
     runArchivePurgeCheck()
       .then(({ purgedMenuCount = 0, purgedInventoryCount = 0 } = {}) => {
         const purgedCount = purgedMenuCount + purgedInventoryCount;
-        if (purgedCount) console.log(`Archive auto-purge removed ${purgedCount} expired item(s) older than 30 days.`);
+        if (!purgedCount) return;
+        markChanged(); // archived rows were deleted outside any request
+        console.log(`Archive auto-purge removed ${purgedCount} expired item(s) older than 30 days.`);
       })
       .catch((error) => console.warn("Archive auto-purge check failed:", error.message));
+    // Fold finished journal lines into the balance cache (migration 057), so account balances
+    // read ~52 rows plus a minute or two of new lines. Quietly skipped until 057 is applied.
+    refreshLedgerBalanceCache()
+      .then(({ folded = 0 } = {}) => {
+        if (folded >= 10_000) console.log(`Ledger balance cache caught up on ${folded} journal line(s).`);
+      })
+      .catch((error) => console.warn("Ledger balance cache refresh failed:", error.message));
+    // Keep the daily sales facts (migration 058) current: drop days whose orders changed, then
+    // compute missing closed days within a few seconds. Quietly skipped until 058 is applied.
+    refreshSalesDayFacts()
+      .then(({ backfilledDays = 0, remainingDays = 0 } = {}) => {
+        if (backfilledDays >= 30) console.log(`Sales facts computed ${backfilledDays} day(s); ${remainingDays} left.`);
+      })
+      .catch((error) => console.warn("Sales facts refresh failed:", error.message));
+    // Fold finished stock movements into per-day counts (migration 058) for the staff report.
+    refreshMovementCounts()
+      .catch((error) => console.warn("Stock movement counts refresh failed:", error.message));
   };
   runBackgroundMonitors();
   monitorInterval = setInterval(runBackgroundMonitors, 60_000);

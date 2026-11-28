@@ -31,6 +31,7 @@ import { getInventoryStatus, useInventory } from "../../context/InventoryContext
 import { parseMenuPrice, useMenu } from "../../context/MenuContext.jsx";
 import { useBusiness } from "../../context/BusinessContext.jsx";
 import { formatManilaDate, getManilaDateString } from "../../../shared/manilaDate.js";
+import { dateTimeFormat, localeDateString } from "../../../shared/intlCache.js";
 import { apiRequest } from "../../utils/api.js";
 import IngredientCostFlowCard from "../../components/IngredientCostFlowCard.jsx";
 import { getStockHealth } from "../../utils/stockHealth.js";
@@ -175,7 +176,7 @@ function AdminDashboard() {
     let active = true;
     const loadTrend = async () => {
       try {
-        const manilaTodayStr = new Intl.DateTimeFormat("en-CA", {
+        const manilaTodayStr = dateTimeFormat("en-CA", {
           timeZone: "Asia/Manila",
           year: "numeric",
           month: "2-digit",
@@ -592,7 +593,7 @@ function AdminDashboard() {
         const endStr = `${dEnd.getUTCFullYear()}-${String(dEnd.getUTCMonth() + 1).padStart(2, "0")}-01`;
         const start = new Date(`${startStr}T00:00:00+08:00`);
         const end = new Date(`${endStr}T00:00:00+08:00`);
-        const label = dStart.toLocaleDateString("en-US", { month: "short", timeZone: "UTC" });
+        const label = localeDateString(dStart, "en-US", { month: "short", timeZone: "UTC" });
         return { start, end, label, ymKey: startStr.slice(0, 7) };
       });
     } else {
@@ -610,8 +611,8 @@ function AdminDashboard() {
           startIso,
           endIso,
           label: salesRange === "week"
-            ? bStartUtc.toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" })
-            : bStartUtc.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }),
+            ? localeDateString(bStartUtc, "en-US", { weekday: "short", timeZone: "UTC" })
+            : localeDateString(bStartUtc, "en-US", { month: "short", day: "numeric", timeZone: "UTC" }),
         };
       });
     }
@@ -642,29 +643,36 @@ function AdminDashboard() {
       });
     }
 
-    return buckets.map((bucket) => {
-      let bucketTotal = 0;
-      let bucketCogs = 0;
-      orders.forEach((order) => {
-        if (!isOrderPaid(order)) return;
-        const createdAt = new Date(order.createdAt);
-        if (createdAt >= bucket.start && createdAt < bucket.end) {
-          bucketTotal += Number(order.total || 0);
-          bucketCogs += (order.items || []).reduce(
-            (itemSum, item) =>
-              itemSum +
-              (item.unitCost != null ? Number(item.unitCost) * Number(item.quantity || 0) : 0),
-            0,
-          );
-        }
-      });
-      return {
-        ...bucket,
-        total: bucketTotal,
-        cogs: bucketCogs,
-        profit: bucketTotal - bucketCogs,
-      };
-    });
+    // One pass over the orders. The buckets are sorted and contiguous, so each order finds its bucket
+    // by binary search over the starts (O(log B), B <= 12) instead of every bucket rescanning every
+    // order (O(B x N)). Each bucket still sums its orders in list order, so the totals are identical.
+    const starts = buckets.map((bucket) => bucket.start.getTime());
+    const sums = buckets.map(() => ({ total: 0, cogs: 0 }));
+    for (const order of orders) {
+      if (!isOrderPaid(order)) continue;
+      const createdAt = new Date(order.createdAt).getTime();
+      let lo = 0;
+      let hi = starts.length - 1;
+      while (lo < hi) {
+        const mid = (lo + hi + 1) >> 1;
+        if (starts[mid] <= createdAt) lo = mid;
+        else hi = mid - 1;
+      }
+      if (!(createdAt >= starts[lo] && createdAt < buckets[lo].end.getTime())) continue;
+      sums[lo].total += Number(order.total || 0);
+      sums[lo].cogs += (order.items || []).reduce(
+        (itemSum, item) =>
+          itemSum +
+          (item.unitCost != null ? Number(item.unitCost) * Number(item.quantity || 0) : 0),
+        0,
+      );
+    }
+    return buckets.map((bucket, index) => ({
+      ...bucket,
+      total: sums[index].total,
+      cogs: sums[index].cogs,
+      profit: sums[index].total - sums[index].cogs,
+    }));
   }, [orders, salesRange, serverTrendState]);
   const usingCachedTrendFallback = salesRange !== "today" && serverTrendState.range === salesRange && serverTrendState.error;
   const periodSales = salesBuckets.reduce((sum, bucket) => sum + bucket.total, 0);

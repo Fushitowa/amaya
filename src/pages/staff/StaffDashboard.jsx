@@ -618,6 +618,7 @@ function StaffDashboard() {
                 cashTendered: ord?.cashTendered,
                 changeDue: ord?.changeDue,
                 cashierName: ord?.cashier || ord?.cashierName,
+                stationName: ord?.station,
                 createdAt: ord?.createdAt,
               },
             })

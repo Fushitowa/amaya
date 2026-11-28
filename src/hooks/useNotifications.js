@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiRequest } from "../utils/api.js";
+import { DATA_CHANGED_EVENT, SAFETY_NET_REFRESH_MS } from "../utils/changeFeed.js";
 import {
   loadNotifications,
   readStaffNotifications,
@@ -102,17 +103,21 @@ export function useNotifications({
 
     window.addEventListener(STAFF_NOTIFY_EVENT, handleLocalUpdate);
     window.addEventListener("amaya:notifications-updated", syncRemote);
+    window.addEventListener(DATA_CHANGED_EVENT, syncRemote);
     if (preferencesEvent) window.addEventListener(preferencesEvent, handlePreferences);
     window.addEventListener("storage", handleStorage);
     document.addEventListener("visibilitychange", handleVisibility);
 
-    const poll = window.setInterval(syncRemote, 12000);
+    // New notifications arrive through the change feed (was: a fetch every 12 s); the slow
+    // interval only covers rows written outside the API.
+    const poll = window.setInterval(syncRemote, SAFETY_NET_REFRESH_MS);
     syncRemote();
 
     return () => {
       active = false;
       window.removeEventListener(STAFF_NOTIFY_EVENT, handleLocalUpdate);
       window.removeEventListener("amaya:notifications-updated", syncRemote);
+      window.removeEventListener(DATA_CHANGED_EVENT, syncRemote);
       if (preferencesEvent) window.removeEventListener(preferencesEvent, handlePreferences);
       window.removeEventListener("storage", handleStorage);
       document.removeEventListener("visibilitychange", handleVisibility);

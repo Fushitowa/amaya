@@ -1473,10 +1473,11 @@ describe("Tala Suite: Cashier Auth, RBAC, Shared Consumptions, Non-Destructive V
     assert.equal(peerAuthRes.status, 200);
 
     // Verify server.js mounts revertAuthLimiter and orders.js checks reversed_at IS NULL in /payment
-    const [serverSrc, ordersSrc, confirmSrc, dashSrc, receiptSrc, heroSrc] = await Promise.all([
+    const [serverSrc, ordersSrc, checkoutSrc, dashSrc, receiptSrc, heroSrc] = await Promise.all([
       fs.readFile(path.resolve("api/src/server.js"), "utf8"),
       fs.readFile(path.resolve("api/src/routes/orders.js"), "utf8"),
-      fs.readFile(path.resolve("src/pages/staff/StaffOrderConfirmation.jsx"), "utf8"),
+      // The checkout modal replaced StaffOrderConfirmation.jsx (commit 3efca9d).
+      fs.readFile(path.resolve("src/components/StaffCheckoutModal.jsx"), "utf8"),
       fs.readFile(path.resolve("src/pages/staff/StaffDashboard.jsx"), "utf8"),
       fs.readFile(path.resolve("src/pages/staff/StaffReceipt.jsx"), "utf8"),
       fs.readFile(path.resolve("src/components/StoreAssetsHeroCard.jsx"), "utf8"),
@@ -1485,9 +1486,13 @@ describe("Tala Suite: Cashier Auth, RBAC, Shared Consumptions, Non-Destructive V
     assert.ok(ordersSrc.includes("AND reversed_at IS NULL"), "PATCH /payment must filter inv_cogs with reversed_at IS NULL");
     assert.ok(ordersSrc.includes("AND oic.reversed_at IS NULL"), "PATCH /payment must filter direct_cogs with oic.reversed_at IS NULL");
 
-    // P1-1 UI check: Total due & short cash use grandTotal (no subtotal.toFixed in those lines)
-    assert.ok(confirmSrc.includes("Total due: <strong style={{ color: theme.text }}>₱{grandTotal.toFixed(2)}</strong>"));
-    assert.ok(confirmSrc.includes("₱{isShort ? (grandTotal - tenderedAmount).toFixed(2) : changeDue.toFixed(2)}"));
+    // P1-1 UI check: the total to pay, the cash still owed and the change all come from grandTotal
+    // (after discount and VAT), never from subtotal.
+    assert.ok(checkoutSrc.includes("<dt>Total to pay</dt><dd>{peso(grandTotal)}</dd>"));
+    assert.ok(checkoutSrc.includes("{peso(isShort ? shortBy : changeDue)}"));
+    assert.match(checkoutSrc, /const shortBy = isShort \? grandTotal - /);
+    assert.match(checkoutSrc, /const changeDue = Math\.max\(0, .*- grandTotal\);/);
+    assert.doesNotMatch(checkoutSrc, /subtotal\s*-\s*tendered|tendered\w*\s*-\s*subtotal/);
 
     // P1-2 UI check: StaffDashboard unpacks order metadata and StaffReceipt normalizes both array and orderRecord
     assert.ok(dashSrc.includes("orderRecord: ord && !Array.isArray(ord) ? ord : null"));

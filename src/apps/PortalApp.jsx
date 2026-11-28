@@ -24,8 +24,11 @@ import AdminSettings from "../pages/admin/AdminSettings.jsx";
 import AdminArchive from "../pages/admin/AdminArchive.jsx";
 import AdminNotifications from "../pages/admin/AdminNotifications.jsx";
 import { SidebarProvider } from "../context/SidebarContext.jsx";
+import { useChangeFeed } from "../hooks/useChangeFeed.js";
 
 export default function PortalApp() {
+  // Tells the data contexts when the server's data changed (see utils/changeFeed.js).
+  useChangeFeed();
   return (
     <BrowserRouter>
       <SidebarProvider>

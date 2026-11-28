@@ -15,6 +15,7 @@ import "../../assets/css/admin/StaffRoster.css";
 import "../../assets/css/admin/PayrollRuns.css";
 import "../../assets/css/sidebar.css";
 import "../../assets/css/sidebar-collapse.css";
+import { dateTimeFormat, numberFormat } from "../../../shared/intlCache.js";
 
 const BASE = "/admin/expenses-payroll/payroll";
 const STATUS = {
@@ -32,12 +33,12 @@ const CHANNEL_CODES = { cash_counter: "1010", gcash: "1020", store_bank: "1030" 
 const PAID_FROM = { 1010: "Cash drawer", 1020: "GCash", 1030: "Bank", 1040: "Owner reserve" };
 const PER = { monthly: "mo", daily: "day", hourly: "hr" };
 
-const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
-const peso = (value) => `₱${Number(value || 0).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const today = () => dateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
+const peso = (value) => `₱${numberFormat("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value || 0))}`;
 function niceDate(value, withYear = true) {
   if (!value) return "—";
   const [y, m, d] = value.split("-").map(Number);
-  return new Intl.DateTimeFormat("en-PH", { month: "short", day: "numeric", ...(withYear ? { year: "numeric" } : {}), timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, d)));
+  return dateTimeFormat("en-PH", { month: "short", day: "numeric", ...(withYear ? { year: "numeric" } : {}), timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, d)));
 }
 const periodLabel = (run) => `${niceDate(run.periodStart, false)} – ${niceDate(run.periodEnd)}`;
 

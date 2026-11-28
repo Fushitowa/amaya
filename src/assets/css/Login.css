@@ -376,6 +376,127 @@
   line-height: 1.5;
 }
 
+/* Cashier tiles: picking your name lets the server check one password, so sign-in stays fast. */
+.login-cashiers {
+  margin: 0 0 22px;
+}
+
+.login-cashiers h3 {
+  margin: 0 0 3px;
+  color: #45372f;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1px;
+}
+
+.login-cashiers p,
+.login-hint {
+  margin: 0;
+  color: var(--login-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.login-cashiers p {
+  margin-bottom: 11px;
+}
+
+.login-cashier-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 10px;
+}
+
+.login-cashier-tile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 52px;
+  padding: 9px 11px;
+  border: 1px solid var(--login-border);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--login-ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 180ms ease, box-shadow 180ms ease, background 180ms ease;
+}
+
+.login-cashier-tile:hover {
+  border-color: #cbb6a4;
+}
+
+.login-cashier-tile.is-selected {
+  border-color: var(--login-brand);
+  background: #fffdfa;
+  box-shadow: 0 0 0 4px rgba(139, 94, 60, 0.1);
+}
+
+.login-cashier-tile:focus-visible,
+.login-signing-as button:focus-visible {
+  outline: 2px solid var(--login-brand);
+  outline-offset: 3px;
+}
+
+.login-cashier-avatar {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--login-cream);
+  color: var(--login-brand-dark);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.login-cashier-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.login-signing-as {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 49px;
+  box-sizing: border-box;
+  padding: 8px 8px 8px 15px;
+  border: 1px solid var(--login-border);
+  border-radius: 10px;
+  background: var(--login-cream);
+  color: var(--login-ink);
+  font-size: 14px;
+}
+
+.login-signing-as button {
+  flex: 0 0 auto;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--login-brand);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.55px;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.login-signing-as button:hover {
+  color: var(--login-brand-dark);
+  background: #f7f0e9;
+}
+
 .login-notice {
   display: flex;
   align-items: flex-start;
@@ -532,6 +653,7 @@
   .form-group input,
   .password-toggle,
   .login-button,
+  .login-cashier-tile,
   .back-home {
     transition: none;
   }

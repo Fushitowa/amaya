@@ -1,18 +1,19 @@
 import { useEffect } from "react";
 import { Printer, X } from "lucide-react";
+import { dateTimeFormat, numberFormat } from "../../shared/intlCache.js";
 
 const BASIS = { monthly: "Monthly", daily: "Daily", hourly: "Hourly" };
 const PER = { monthly: "month", daily: "day", hourly: "hour" };
 const CHANNEL = { cash_counter: "Cash", gcash: "GCash", store_bank: "Bank transfer" };
 
 function peso(value) {
-  return `₱${Number(value || 0).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return `₱${numberFormat("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value || 0))}`;
 }
 
 function niceDate(value) {
   if (!value) return "—";
   const [y, m, d] = value.split("-").map(Number);
-  return new Intl.DateTimeFormat("en-PH", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, d)));
+  return dateTimeFormat("en-PH", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, d)));
 }
 
 /**

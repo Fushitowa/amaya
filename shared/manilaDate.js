@@ -1,4 +1,14 @@
+import { dateTimeFormat, localeDateString, localeString, localeTimeString } from "./intlCache.js";
+
 export const MANILA_TIMEZONE = "Asia/Manila";
+
+// One shared formatter: building an Intl.DateTimeFormat on every call cost ~90 µs (see intlCache.js).
+const MANILA_DAY = dateTimeFormat("en-CA", {
+  timeZone: MANILA_TIMEZONE,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
 
 /**
  * Format a Date or timestamp as `YYYY-MM-DD` in Asia/Manila time.
@@ -6,12 +16,19 @@ export const MANILA_TIMEZONE = "Asia/Manila";
 export function getManilaDateString(date = new Date()) {
   const target = date instanceof Date ? date : new Date(date);
   if (Number.isNaN(target.getTime())) return "";
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: MANILA_TIMEZONE,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(target);
+  return MANILA_DAY.format(target);
+}
+
+// Asia/Manila is UTC+8 with no daylight saving (the tz database agrees for every year from 1991 to
+// 2045), the same fixed offset the database session uses. So an instant's Manila calendar day is
+// floor((epoch ms + 8 h) / 24 h), and two instants share a Manila date exactly when these match.
+const MANILA_OFFSET_MS = 8 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Manila calendar-day number of a Date, epoch ms or date string; NaN when it is not a valid date. */
+export function manilaDayNumber(value = Date.now()) {
+  const time = value instanceof Date ? value.getTime() : typeof value === "number" ? value : new Date(value).getTime();
+  return Number.isFinite(time) ? Math.floor((time + MANILA_OFFSET_MS) / DAY_MS) : Number.NaN;
 }
 
 export function getManilaTodayDateStr(date = new Date()) {
@@ -51,7 +68,7 @@ export function formatManilaDate(
   if (!value && value !== 0) return fallback;
   const parsed = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(parsed.getTime())) return fallback;
-  return parsed.toLocaleDateString("en-US", {
+  return localeDateString(parsed, "en-US", {
     timeZone: MANILA_TIMEZONE,
     ...options,
   });
@@ -65,7 +82,7 @@ export function formatManilaTime(
   if (!value && value !== 0) return fallback;
   const parsed = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(parsed.getTime())) return fallback;
-  return parsed.toLocaleTimeString("en-US", {
+  return localeTimeString(parsed, "en-US", {
     timeZone: MANILA_TIMEZONE,
     ...options,
   });
@@ -79,7 +96,7 @@ export function formatManilaDateTime(
   if (!value && value !== 0) return fallback;
   const parsed = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(parsed.getTime())) return fallback;
-  return parsed.toLocaleString("en-US", {
+  return localeString(parsed, "en-US", {
     timeZone: MANILA_TIMEZONE,
     ...options,
   });

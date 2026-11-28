@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { CircleAlert, FileText, Pencil, Plus, RefreshCw, Search, Wallet, X } from "lucide-react";
 import { apiRequest } from "../utils/api.js";
 import { EXPENSE_NAV_TREE as GROUPS } from "../config/expenseNavigation.js";
+import { dateTimeFormat, numberFormat } from "../../shared/intlCache.js";
 
 const STATUS = {
   green: { tone: "ok", label: "Healthy" },
@@ -16,12 +17,12 @@ const STATUS = {
 const GROUP_COLORS = ["#7a4a2b", "#c08a2e", "#4f7a62", "#9a5b6b", "#3f6b73", "#6b5b8a", "#a9693a", "#7d8a52", "#8a6f5a"];
 
 function peso(value) {
-  return `₱${Number(value || 0).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return `₱${numberFormat("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value || 0))}`;
 }
 
 function monthLabel(month) {
   const [year, number] = month.split("-").map(Number);
-  return new Intl.DateTimeFormat("en-PH", { month: "long", year: "numeric", timeZone: "Asia/Manila" }).format(new Date(Date.UTC(year, number - 1, 1)));
+  return dateTimeFormat("en-PH", { month: "long", year: "numeric", timeZone: "Asia/Manila" }).format(new Date(Date.UTC(year, number - 1, 1)));
 }
 
 export default function ExpenseBudgetBoard({ month, onMonthChange }) {
@@ -153,7 +154,7 @@ export default function ExpenseBudgetBoard({ month, onMonthChange }) {
                 <span style={{ width: `${Math.min(100, percent)}%` }} />
               </div>
               <small className={over ? "is-over" : ""}>
-                {over ? `${peso(Math.abs(item.remaining))} over` : `${peso(item.remaining)} left`} · {Number(percent).toLocaleString("en-PH", { maximumFractionDigits: 1 })}%
+                {over ? `${peso(Math.abs(item.remaining))} over` : `${peso(item.remaining)} left`} · {numberFormat("en-PH", { maximumFractionDigits: 1 }).format(Number(percent))}%
               </small>
             </>
           ) : (

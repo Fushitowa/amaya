@@ -3,6 +3,16 @@ import { httpError } from "../middleware/auth.js";
 import { escapeLikePattern } from "../utils/validation.js";
 import { round2 } from "../../../shared/units.js";
 import { getManilaTodayDateStr, isValidIsoDateOnly } from "../../../shared/manilaDate.js";
+import { dateTimeFormat } from "../../../shared/intlCache.js";
+import { groupRowsByKey } from "../utils/grouping.js";
+import {
+  LINE_COGS_EXPR,
+  PRODUCT_GROUP_COLUMNS,
+  PRODUCT_SALE_CONDITIONS,
+  UNCOSTED_CASE_EXPR,
+  productGroupedSql,
+} from "./salesSql.js";
+import { factRangeSql, liveRangeSql, readWithSalesFacts } from "./salesFactsService.js";
 import {
   buildRestockSummary,
   computeRestockItemPlan,
@@ -18,19 +28,10 @@ export const VALID_ORDER_STATUSES = new Set(["Pending", "Preparing", "Completed"
 export const VALID_MOVEMENT_TYPES = new Set(["restock", "adjustment", "usage", "spoilage", "void_restore", "internal_use"]);
 export const VALID_EXPORT_TYPES = new Set(["orders", "staff", "products", "inventory"]);
 
-export function groupRowsByKey(rows, keyField) {
-  const grouped = new Map();
-  for (const row of rows) {
-    const key = Number(row[keyField]);
-    let list = grouped.get(key);
-    if (!list) {
-      list = [];
-      grouped.set(key, list);
-    }
-    list.push(row);
-  }
-  return grouped;
-}
+// Moved to utils/grouping.js (one copy instead of two); re-exported here so existing imports keep working.
+export { groupRowsByKey };
+// The shared COGS expressions moved to salesSql.js; re-exported so existing imports keep working.
+export { LINE_COGS_EXPR, UNCOSTED_CASE_EXPR };
 
 export function addDaysIsoDate(isoDate, deltaDays) {
   const [y, m, d] = isoDate.split("-").map(Number);
@@ -50,7 +51,7 @@ export function diffDaysInclusive(fromDate, toDate) {
 
 export function formatDayLabel(isoDate) {
   const [y, m, d] = isoDate.split("-").map(Number);
-  return new Intl.DateTimeFormat("en-US", {
+  return dateTimeFormat("en-US", {
     timeZone: "UTC",
     month: "short",
     day: "numeric",
@@ -225,22 +226,6 @@ export function buildOrderWhereClause({ start = null, end = null, filters = {}, 
     params,
   };
 }
-
-export const LINE_COGS_EXPR = `
-  COALESCE(
-    NULLIF(oic_sum.consumption_cost, 0),
-    oi.quantity * COALESCE(NULLIF(oi.unit_cost_snapshot, 0), NULLIF(mp.cost_price, 0), 0)
-  )
-`;
-
-export const UNCOSTED_CASE_EXPR = `
-  COALESCE(oic_sum.uncosted_ingredient_count, 0) > 0
-  OR (
-    COALESCE(oic_sum.consumption_cost, 0) <= 0
-    AND COALESCE(oi.unit_cost_snapshot, 0) <= 0
-    AND COALESCE(mp.cost_price, 0) <= 0
-  )
-`;
 
 export async function queryPeriodFinancialMetrics(bounds, filters) {
   const { whereSql, params } = buildOrderWhereClause({
@@ -547,34 +532,35 @@ export async function queryHourlySalesData(query = {}) {
   };
 }
 
-export async function queryProductReportData(range, query = {}, { paginate = false } = {}) {
+/**
+ * Product report rows and totals. Closed days come from the daily sales facts when possible
+ * (migration 058) and everything else from the live tables; useFacts: false runs only the live
+ * query (the twin the tests compare against). Text search always reads live: it matches the raw
+ * category snapshot, which the facts store already defaulted to "Menu item".
+ */
+export async function queryProductReportData(range, query = {}, { paginate = false, useFacts = true } = {}) {
   const filters = parseOrderFilters(query);
   const category = query.category !== undefined && String(query.category).trim() !== ""
     ? String(query.category).trim().slice(0, 100)
     : null;
 
-  const conditions = ["o.payment_status = 'Paid'", "o.order_status <> 'Cancelled'"];
-  const params = [];
+  // Filters other than the date range, as [live condition, fact condition, value, also on the
+  // monthly rollup]. The rollup has no staff, payment or order-type columns.
+  const sharedFilters = [];
+  if (filters.staffId) sharedFilters.push(["COALESCE(o.paid_by, o.created_by) = ?", "f.staff_id = ?", filters.staffId, false]);
+  if (filters.paymentMethod) sharedFilters.push(["o.payment_method = ?", "f.payment_method = ?", filters.paymentMethod, false]);
+  if (filters.orderType) sharedFilters.push(["o.order_type = ?", "f.order_type = ?", filters.orderType, false]);
+  if (category) sharedFilters.push(["COALESCE(oi.category_name_snapshot, 'Menu item') = ?", "f.category_name = ?", category, true]);
 
+  const conditions = [...PRODUCT_SALE_CONDITIONS];
+  const params = [];
   if (range.start && range.end) {
     conditions.push("o.created_at BETWEEN ? AND ?");
     params.push(range.start, range.end);
   }
-  if (filters.staffId) {
-    conditions.push("COALESCE(o.paid_by, o.created_by) = ?");
-    params.push(filters.staffId);
-  }
-  if (filters.paymentMethod) {
-    conditions.push("o.payment_method = ?");
-    params.push(filters.paymentMethod);
-  }
-  if (filters.orderType) {
-    conditions.push("o.order_type = ?");
-    params.push(filters.orderType);
-  }
-  if (category) {
-    conditions.push("COALESCE(oi.category_name_snapshot, 'Menu item') = ?");
-    params.push(category);
+  for (const [liveCondition, , value] of sharedFilters) {
+    conditions.push(liveCondition);
+    params.push(value);
   }
   if (filters.search) {
     const term = `%${escapeLikePattern(filters.search.toLowerCase())}%`;
@@ -582,40 +568,7 @@ export async function queryProductReportData(range, query = {}, { paginate = fal
     params.push(term, term);
   }
 
-  const groupedSql = `
-    SELECT oi.product_id,
-           oi.product_name_snapshot,
-           COALESCE(oi.size_label, 'Regular') AS size_label,
-           COALESCE(oi.category_name_snapshot, 'Menu item') AS category_name,
-           COUNT(DISTINCT oi.order_id) AS orders_count,
-           COALESCE(SUM(oi.quantity), 0) AS units_sold,
-           COALESCE(SUM(oi.quantity * oi.unit_price), 0) AS sales,
-           COALESCE(SUM(oi.quantity * COALESCE(oia_sum.addons_unit_total, 0)), 0) AS addon_sales,
-           COALESCE(SUM(${LINE_COGS_EXPR}), 0) AS cogs,
-           COALESCE(SUM(COALESCE(oic_sum.recipe_cost, 0)), 0) AS recipe_cogs,
-           COALESCE(SUM(COALESCE(oic_sum.addon_cost, 0)), 0) AS addon_cogs,
-           COALESCE(SUM(CASE WHEN ${UNCOSTED_CASE_EXPR} THEN oi.quantity ELSE 0 END), 0) AS uncosted_units
-      FROM order_items oi
-      JOIN orders o ON o.id = oi.order_id
-      LEFT JOIN menu_products mp ON mp.id = oi.product_id
-      LEFT JOIN (
-        SELECT order_item_id,
-               SUM(line_cost) AS consumption_cost,
-               SUM(CASE WHEN source = 'recipe' THEN line_cost ELSE 0 END) AS recipe_cost,
-               SUM(CASE WHEN source = 'addon' THEN line_cost ELSE 0 END) AS addon_cost,
-               SUM(CASE WHEN COALESCE(unit_cost_snapshot, 0) <= 0 THEN 1 ELSE 0 END) AS uncosted_ingredient_count
-          FROM order_inventory_consumptions
-         WHERE order_item_id IS NOT NULL AND reversed_at IS NULL
-         GROUP BY order_item_id
-      ) oic_sum ON oic_sum.order_item_id = oi.id
-      LEFT JOIN (
-        SELECT order_item_id, SUM(addon_price_snapshot) AS addons_unit_total
-          FROM order_item_addons
-         GROUP BY order_item_id
-      ) oia_sum ON oia_sum.order_item_id = oi.id
-     WHERE ${conditions.join(" AND ")}
-     GROUP BY oi.product_id, oi.product_name_snapshot, COALESCE(oi.size_label, 'Regular'), COALESCE(oi.category_name_snapshot, 'Menu item')
-  `;
+  const groupedSql = productGroupedSql(`WHERE ${conditions.join(" AND ")}`);
 
   const sortBy = String(query.sortBy || "sales").trim();
   const sortDirSql = String(query.sortDir || "desc").trim().toLowerCase() === "asc" ? "ASC" : "DESC";
@@ -628,29 +581,48 @@ export async function queryProductReportData(range, query = {}, { paginate = fal
     marginPercent: "CASE WHEN g.sales > 0 THEN ROUND(((g.sales - g.cogs) / g.sales) * 100, 2) ELSE 0 END",
   };
   const orderExpr = sortExprMap[sortBy] || "ROUND(g.sales, 2)";
+  // The trailing keys make the order total (they are the group key), so pages never overlap.
+  const orderSql = `ORDER BY ${orderExpr} ${sortDirSql}, g.units_sold DESC, g.product_name_snapshot ASC,
+                            g.size_label ASC, g.category_name ASC, g.product_id ASC`;
   const page = Math.max(1, Number.parseInt(query?.page, 10) || 1);
   const limit = Math.min(200, Math.max(1, Number.parseInt(query?.limit, 10) || 100));
   const offset = (page - 1) * limit;
 
-  const [[aggRow], [rows]] = await Promise.all([
-    pool.query(
-      `SELECT COUNT(*) AS total_rows,
-              COALESCE(SUM(g.units_sold), 0) AS total_units_sold,
-              COALESCE(SUM(ROUND(g.sales, 2)), 0) AS total_sales,
-              COALESCE(SUM(ROUND(g.addon_sales, 2)), 0) AS total_addon_sales,
-              COALESCE(SUM(ROUND(g.cogs, 2)), 0) AS total_cogs,
-              COALESCE(SUM(g.uncosted_units), 0) AS total_uncosted_units
-         FROM (${groupedSql}) g`,
-      params,
-    ),
-    pool.query(
-      `SELECT g.*
-         FROM (${groupedSql}) g
-        ORDER BY ${orderExpr} ${sortDirSql}, g.units_sold DESC, g.product_name_snapshot ASC
-        ${paginate ? "LIMIT ? OFFSET ?" : ""}`,
-      paginate ? [...params, limit, offset] : params,
-    ),
-  ]);
+  let aggRow;
+  let rows;
+  const viaFacts = useFacts && !filters.search
+    ? await readWithSalesFacts({ from: range.from, to: range.to }, (connection, plan) =>
+        queryProductGroupsViaFacts(connection, plan, { sharedFilters, orderSql }))
+    : null;
+  if (viaFacts) {
+    // Every row carries the window totals; with no rows the totals are all zero.
+    aggRow = viaFacts[0] || {};
+    rows = paginate ? viaFacts.slice(offset, offset + limit) : viaFacts;
+  } else {
+    const [[aggRows], [rowList]] = await Promise.all([
+      pool.query(
+        `SELECT COUNT(*) AS total_rows,
+                COALESCE(SUM(g.units_sold), 0) AS total_units_sold,
+                COALESCE(SUM(ROUND(g.sales, 2)), 0) AS total_sales,
+                COALESCE(SUM(ROUND(g.addon_sales, 2)), 0) AS total_addon_sales,
+                COALESCE(SUM(ROUND(g.cogs, 2)), 0) AS total_cogs,
+                COALESCE(SUM(g.uncosted_units), 0) AS total_uncosted_units
+           FROM (${groupedSql}) g`,
+        params,
+      ),
+      pool.query(
+        `SELECT g.*
+           FROM (${groupedSql}) g
+          ${orderSql}
+          ${paginate ? "LIMIT ? OFFSET ?" : ""}`,
+        paginate ? [...params, limit, offset] : params,
+      ),
+    ]);
+    // pool.query resolves to [rows, fields]: the totals are the first row of the first result.
+    // (This used to destructure the whole row list, so totals and total were always 0.)
+    aggRow = aggRows[0];
+    rows = rowList;
+  }
 
   const mapped = rows.map((row) => {
     const sales = round2(row.sales);
@@ -697,6 +669,64 @@ export async function queryProductReportData(range, query = {}, { paginate = fal
     page,
     limit,
   };
+}
+
+// The product report from facts: whole months from the monthly rollup (when no staff, payment or
+// order-type filter needs the daily grain), other closed days from the daily facts, both grouped by
+// product line, then merged with the live query for the remaining days. Returns every group,
+// ordered, each with the report-wide totals attached (window functions): one pass over the facts.
+async function queryProductGroupsViaFacts(connection, plan, { sharedFilters, orderSql }) {
+  const useMonths = plan.monthRanges.length > 0 && sharedFilters.every(([, , , monthGrain]) => monthGrain);
+  const monthDays = factRangeSql(useMonths ? plan.monthRanges : [], "f.month_start");
+  const factDays = factRangeSql(useMonths ? plan.leftoverRanges : plan.factRanges, "f.business_date");
+  const liveDays = liveRangeSql(plan.liveRanges, "o.created_at");
+  const factFilters = sharedFilters.map(([, factCondition]) => factCondition);
+  const liveWhere = [...PRODUCT_SALE_CONDITIONS, liveDays.sql, ...sharedFilters.map(([liveCondition]) => liveCondition)];
+  const filterValues = sharedFilters.map(([, , value]) => value);
+  const measures = PRODUCT_GROUP_COLUMNS.slice(4);
+  const lineColumns = (alias) => `${alias}.product_id, ${alias}.product_name_snapshot, ${alias}.size_label, ${alias}.category_name`;
+  const sumMeasures = (alias) => measures.map((column) => `SUM(${alias}.${column}) AS ${column}`).join(", ");
+  const factSource = (table, rangeSql) => `
+                 SELECT ${lineColumns("f")}, ${measures.map((column) => `f.${column}`).join(", ")}
+                   FROM ${table} f
+                  WHERE ${[rangeSql, ...factFilters].join(" AND ")}`;
+  const sources = [factSource("sales_day_product_facts", factDays.sql)];
+  const sourceParams = [...factDays.params, ...filterValues];
+  if (useMonths) {
+    sources.unshift(factSource("sales_month_product_facts", monthDays.sql));
+    sourceParams.unshift(...monthDays.params, ...filterValues);
+  }
+
+  // A purged menu product's lines read product_id NULL (the foreign key's SET NULL), so a fact
+  // whose product no longer exists reads NULL too: joined after grouping, a few hundred lookups.
+  const [rows] = await connection.query(
+    `SELECT g.*,
+            COUNT(*) OVER () AS total_rows,
+            SUM(g.units_sold) OVER () AS total_units_sold,
+            SUM(ROUND(g.sales, 2)) OVER () AS total_sales,
+            SUM(ROUND(g.addon_sales, 2)) OVER () AS total_addon_sales,
+            SUM(ROUND(g.cogs, 2)) OVER () AS total_cogs,
+            SUM(g.uncosted_units) OVER () AS total_uncosted_units
+       FROM (
+         SELECT u.product_id, u.product_name_snapshot, u.size_label, u.category_name, ${sumMeasures("u")}
+           FROM (
+             SELECT mp.id AS product_id, x.product_name_snapshot, x.size_label, x.category_name,
+                    ${measures.map((column) => `x.${column}`).join(", ")}
+               FROM (
+                 SELECT ${lineColumns("s")}, ${sumMeasures("s")}
+                   FROM (${sources.join("\n                 UNION ALL")}) s
+                  GROUP BY ${lineColumns("s")}
+               ) x
+               LEFT JOIN menu_products mp ON mp.id = x.product_id
+             UNION ALL
+             ${productGroupedSql(`WHERE ${liveWhere.join(" AND ")}`)}
+           ) u
+          GROUP BY u.product_id, u.product_name_snapshot, u.size_label, u.category_name
+       ) g
+      ${orderSql}`,
+    [...sourceParams, ...liveDays.params, ...filterValues],
+  );
+  return rows;
 }
 
 export async function queryOrdersReportData(range, query = {}, { paginate = true, maxRows = 5000, includeItems = true } = {}) {

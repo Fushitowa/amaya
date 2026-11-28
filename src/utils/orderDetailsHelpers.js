@@ -1,3 +1,5 @@
+import { localeString } from "../../shared/intlCache.js";
+
 export const VOID_REASON_PRESETS = [
   "Customer changed mind before preparation",
   "Duplicate / accidental entry",
@@ -22,7 +24,7 @@ export function formatAuditTimestamp(iso) {
   if (!iso) return "—";
   const parsed = new Date(iso);
   if (Number.isNaN(parsed.getTime())) return "—";
-  return parsed.toLocaleString("en-US", {
+  return localeString(parsed, "en-US", {
     timeZone: "Asia/Manila",
     month: "short",
     day: "numeric",

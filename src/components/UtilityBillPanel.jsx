@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { CircleAlert, Flame, Plus, ReceiptText, TrendingDown, TrendingUp, X } from "lucide-react";
 import { apiRequest } from "../utils/api.js";
+import { dateTimeFormat, numberFormat } from "../../shared/intlCache.js";
 
 /**
  * Utility page tools (payroll plan Phase 3B):
@@ -14,13 +15,13 @@ import { apiRequest } from "../utils/api.js";
 const UNIT_LABELS = { kWh: "kWh", m3: "m³", kg: "kg" };
 
 function peso(value) {
-  return `₱${Number(value || 0).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return `₱${numberFormat("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value || 0))}`;
 }
 
 function niceDate(value) {
   if (!value) return "—";
   const [y, m, d] = value.split("-").map(Number);
-  return new Intl.DateTimeFormat("en-PH", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, d)));
+  return dateTimeFormat("en-PH", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, d)));
 }
 
 function Change({ value, label }) {
@@ -29,7 +30,7 @@ function Change({ value, label }) {
   return (
     <span className={`ub-change ${up ? "is-up" : "is-down"}`}>
       {up ? <TrendingUp size={13} aria-hidden="true" /> : <TrendingDown size={13} aria-hidden="true" />}
-      {up ? "+" : ""}{value.toLocaleString("en-PH", { maximumFractionDigits: 1 })}% {label}
+      {up ? "+" : ""}{numberFormat("en-PH", { maximumFractionDigits: 1 }).format(value)}% {label}
     </span>
   );
 }

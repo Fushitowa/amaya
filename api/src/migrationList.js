@@ -59,4 +59,7 @@ export const MIGRATIONS = [
   "053_period_closures.sql",
   "054_drawer_variance_thresholds.sql",
   "055_vat_equipment_opening_float.sql",
+  "056_order_station_and_shift_gate_on.sql",
+  "057_ledger_balance_cache.sql",
+  "058_sales_day_facts.sql",
 ];

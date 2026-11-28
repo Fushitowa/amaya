@@ -64,6 +64,7 @@ import "../../assets/css/admin/InventoryNotebook.css";
 import "../../assets/css/admin/ReportNotebook.css";
 import "../../assets/css/sidebar.css";
 import "../../assets/css/sidebar-collapse.css";
+import { localeDateString, localeTimeString } from "../../../shared/intlCache.js";
 
 // Best sellers card: three per page, up to three pages (top 9).
 const BEST_PAGE_SIZE = 3;
@@ -202,11 +203,11 @@ function splitLedgerDate(iso) {
   const parsed = iso ? new Date(iso) : null;
   if (!parsed || Number.isNaN(parsed.getTime())) return { day: "—", time: "" };
   const zone = { timeZone: "Asia/Manila" };
-  const year = (value) => value.toLocaleDateString("en-US", { ...zone, year: "numeric" });
+  const year = (value) => localeDateString(value, "en-US", { ...zone, year: "numeric" });
   const showYear = year(parsed) !== year(new Date());
   return {
-    day: parsed.toLocaleDateString("en-US", { ...zone, month: "short", day: "numeric", ...(showYear ? { year: "numeric" } : {}) }),
-    time: parsed.toLocaleTimeString("en-US", { ...zone, hour: "numeric", minute: "2-digit" }),
+    day: localeDateString(parsed, "en-US", { ...zone, month: "short", day: "numeric", ...(showYear ? { year: "numeric" } : {}) }),
+    time: localeTimeString(parsed, "en-US", { ...zone, hour: "numeric", minute: "2-digit" }),
   };
 }
 

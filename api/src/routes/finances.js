@@ -512,7 +512,7 @@ router.post("/expense-records", requireAuth, requireRole("admin", "staff"), asyn
     let sessionId = null;
     if (creditAccountCode === "1010") {
       const [[openSession]] = await connection.execute(
-        "SELECT id FROM cashier_sessions WHERE user_id = ? AND status = 'open' ORDER BY opened_at DESC, id DESC LIMIT 1 FOR UPDATE",
+        "SELECT id FROM cashier_sessions WHERE open_user_id = ? LIMIT 1 FOR UPDATE",
         [request.authUser.sub],
       );
       sessionId = openSession ? Number(openSession.id) : null;

@@ -46,6 +46,18 @@ async function findActiveStaffTarget({ cashierId, displayName, identifier }) {
   return rows[0] || null;
 }
 
+// The login screen's "who's signing in?" tiles: display names and ids only, never usernames or
+// hashes. With a tile picked, /login checks that one cashier's password (one bcrypt compare,
+// ~0.24 s) instead of trying every active cashier in turn (~0.24 s each). Public by design: it is
+// shown before anyone signs in; server.js rate-limits it.
+router.get("/cashier-tiles", async (_request, response) => {
+  const [rows] = await pool.execute(
+    "SELECT id, display_name FROM users WHERE role = 'staff' AND is_active = 1 ORDER BY display_name, id",
+  );
+  response.set("Cache-Control", "no-store");
+  response.json(rows.map((row) => ({ id: Number(row.id), name: row.display_name || `Cashier ${row.id}` })));
+});
+
 router.post("/login", async (request, response) => {
   const username = String(request.body?.username || "").trim();
   const password = String(request.body?.password || "");

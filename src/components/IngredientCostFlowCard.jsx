@@ -2,19 +2,20 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { apiRequest } from "../utils/api.js";
 import "../assets/css/admin/IngredientCostFlow.css";
+import { dateTimeFormat, numberFormat } from "../../shared/intlCache.js";
 
 function peso(value) {
   const number = Number(value || 0);
   const sign = number < 0 ? "-" : "";
-  return `${sign}₱${Math.abs(number).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return `${sign}₱${numberFormat("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Math.abs(number))}`;
 }
 
 function percent(value) {
-  return value == null ? "n/a" : `${Number(value).toLocaleString("en-PH", { maximumFractionDigits: 1 })}%`;
+  return value == null ? "n/a" : `${numberFormat("en-PH", { maximumFractionDigits: 1 }).format(Number(value))}%`;
 }
 
 function currentMonth() {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila", year: "numeric", month: "2-digit" }).format(new Date());
+  return dateTimeFormat("en-CA", { timeZone: "Asia/Manila", year: "numeric", month: "2-digit" }).format(new Date());
 }
 
 function monthRange(month) {
@@ -25,7 +26,7 @@ function monthRange(month) {
 
 function monthLabel(month) {
   const [year, number] = month.split("-").map(Number);
-  return new Intl.DateTimeFormat("en-PH", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(year, number - 1, 1)));
+  return dateTimeFormat("en-PH", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(year, number - 1, 1)));
 }
 
 export default function IngredientCostFlowCard() {

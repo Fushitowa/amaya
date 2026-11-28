@@ -7,6 +7,7 @@ import { useTheme } from "../../context/ThemeContext.jsx";
 import { apiRequest } from "../../utils/api.js";
 import { createClientRequestId } from "../../utils/clientRequestId.js";
 import { EXPENSE_NAV_CATEGORIES, PAYROLL_EXPENSE_ACCOUNT_CODES } from "../../config/expenseNavigation.js";
+import { dateTimeFormat, numberFormat } from "../../../shared/intlCache.js";
 
 // Salary, wages, overtime, contributions and 13th month are recorded through Payroll Runs only.
 // Cash over/short is posted by shift close, never by hand.
@@ -18,7 +19,7 @@ import "../../assets/css/sidebar.css";
 import "../../assets/css/sidebar-collapse.css";
 
 // Computed on demand so a tab left open past midnight never records yesterday's date.
-const manilaToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+const manilaToday = () => dateTimeFormat("en-CA", { timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 // Staff may only pay from the counter drawer, for today, during their open shift.
 // GCash, bank, and owner reserve payments are recorded by the owner.
 const STAFF_CHANNEL = "cash_counter";
@@ -62,7 +63,7 @@ function StaffExpenseRecord() {
     }
     if (health?.budget != null && health.remaining != null && value > health.remaining) {
       const overBy = value - health.remaining;
-      if (!window.confirm(`This expense will exceed the ${health.label} budget by ₱${overBy.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}. Continue and record it? The owner will be notified by the budget health bar.`)) return;
+      if (!window.confirm(`This expense will exceed the ${health.label} budget by ₱${numberFormat("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(overBy)}. Continue and record it? The owner will be notified by the budget health bar.`)) return;
     }
     const recordDate = manilaToday();
     setDate(recordDate);
@@ -103,7 +104,7 @@ function StaffExpenseRecord() {
           <section className="staff-expense-form-panel">
             <Link className="expense-back-link" to="/staff/dashboard"><ArrowLeft size={15} /> Staff dashboard</Link>
             <div className="staff-expense-form-title"><span><ReceiptText size={20} /></span><div><h2>Business expense</h2><p>Enter the actual amount paid from the counter cash. It is deducted from your shift&apos;s expected cash.</p></div></div>
-            {health?.budget != null && <div className={`staff-expense-budget-hint status-${health.status === "over_budget" ? "over" : health.status}`}><strong>{health.label} · {month}</strong><span>Budget {`₱${Number(health.budget).toLocaleString("en-PH", { minimumFractionDigits: 2 })}`} · Spent {`₱${Number(health.spent).toLocaleString("en-PH", { minimumFractionDigits: 2 })}`} · Remaining {`₱${Number(health.remaining).toLocaleString("en-PH", { minimumFractionDigits: 2 })}`}</span></div>}
+            {health?.budget != null && <div className={`staff-expense-budget-hint status-${health.status === "over_budget" ? "over" : health.status}`}><strong>{health.label} · {month}</strong><span>Budget {`₱${numberFormat("en-PH", { minimumFractionDigits: 2 }).format(Number(health.budget))}`} · Spent {`₱${numberFormat("en-PH", { minimumFractionDigits: 2 }).format(Number(health.spent))}`} · Remaining {`₱${numberFormat("en-PH", { minimumFractionDigits: 2 }).format(Number(health.remaining))}`}</span></div>}
             {health?.budget == null && <div className="staff-expense-budget-hint status-none">No budget is set for this category and month.</div>}
             {error && <div className="expense-budget-error" role="alert">{error}</div>}
             {success && <div className="staff-expense-success" role="status">{success}</div>}

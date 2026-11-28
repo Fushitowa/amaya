@@ -48,10 +48,12 @@ export function AuthProvider({ children }) {
     return () => { active = false; };
   }, []);
 
-  const login = useCallback(async (username, password) => {
+  // cashierId (a tile picked on the login screen) lets the server check one cashier's password
+  // instead of trying every active cashier's in turn.
+  const login = useCallback(async (username, password, { cashierId } = {}) => {
     const result = await apiRequest("/auth/login", {
       method: "POST",
-      body: JSON.stringify({ username, password }),
+      body: JSON.stringify({ username, password, ...(cashierId != null ? { cashierId } : {}) }),
     });
     setAuthToken(result.token);
     setUser(result.user);
@@ -59,10 +61,10 @@ export function AuthProvider({ children }) {
     return result.user;
   }, []);
 
-  const switchCashier = useCallback(async (password) => {
+  const switchCashier = useCallback(async (password, { cashierId } = {}) => {
     const result = await apiRequest("/auth/switch-cashier", {
       method: "POST",
-      body: JSON.stringify({ password }),
+      body: JSON.stringify({ password, ...(cashierId != null ? { cashierId } : {}) }),
     });
     setAuthToken(result.token);
     setUser(result.user);

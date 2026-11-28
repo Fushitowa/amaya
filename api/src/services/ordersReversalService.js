@@ -40,7 +40,7 @@ export async function resolveVoidOrRevertSessionId(connection, order, actorId) {
     return Number(order.session_id);
   }
   const [[activeSession]] = await connection.execute(
-    "SELECT id FROM cashier_sessions WHERE user_id = ? AND status = 'open' ORDER BY opened_at DESC, id DESC LIMIT 1",
+    "SELECT id FROM cashier_sessions WHERE open_user_id = ? LIMIT 1",
     [actorId],
   );
   return activeSession ? Number(activeSession.id) : null;
