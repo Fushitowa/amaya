@@ -3,6 +3,20 @@
 -- 2) Enforce end-to-end client_request_id idempotency on orders, inventory_items,
 --    inventory_movements (actor-scoped), and order_item_reversals.
 
+-- MySQL 8 refuses a STORED generated column whose base column (user_id) carries a foreign key with
+-- ON UPDATE CASCADE (MariaDB allows it). User ids never change, so on MySQL only we use RESTRICT.
+SET @sql_040 = IF(
+  VERSION() NOT LIKE '%MariaDB%'
+  AND (SELECT COUNT(*) FROM information_schema.referential_constraints
+        WHERE constraint_schema = DATABASE()
+          AND table_name = 'cashier_sessions'
+          AND constraint_name = 'fk_cashier_sessions_user'
+          AND update_rule = 'CASCADE') > 0,
+  'ALTER TABLE cashier_sessions DROP FOREIGN KEY fk_cashier_sessions_user, ADD CONSTRAINT fk_cashier_sessions_user FOREIGN KEY (user_id) REFERENCES users (id) ON UPDATE RESTRICT ON DELETE RESTRICT',
+  'SELECT 1'
+);
+PREPARE stmt_040 FROM @sql_040; EXECUTE stmt_040; DEALLOCATE PREPARE stmt_040;
+
 SET @sql_040 = IF(
   (SELECT COUNT(*) FROM information_schema.columns
     WHERE table_schema = DATABASE()
