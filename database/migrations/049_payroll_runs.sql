@@ -28,7 +28,7 @@ CREATE TABLE IF NOT EXISTS payroll_runs (
   voided_at DATETIME NULL,
   void_reason VARCHAR(255) NULL,
   -- One live (non-voided) run per cut-off.
-  live_period_key VARCHAR(24) AS (IF(status = 'voided', NULL, CONCAT(period_start, '_', period_end))) PERSISTENT,
+  live_period_key VARCHAR(24) AS (IF(status = 'voided', NULL, CONCAT(period_start, '_', period_end))) STORED,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   UNIQUE KEY uq_payroll_runs_live_period (live_period_key),
