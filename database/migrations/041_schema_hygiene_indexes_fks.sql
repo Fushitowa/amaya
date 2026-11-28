@@ -95,7 +95,11 @@ SET @sql_041 = IF(
     WHERE table_schema = DATABASE()
       AND table_name = 'financial_payables'
       AND constraint_name = 'fk_fp_liability_account') = 0,
-  'ALTER TABLE financial_payables ADD CONSTRAINT fk_fp_liability_account FOREIGN KEY (liability_account_code) REFERENCES chart_of_accounts (account_code) ON UPDATE CASCADE ON DELETE RESTRICT',
+  -- MySQL 8 refuses ON UPDATE CASCADE on a column used in a CHECK (chk_fp_liability_code); account
+  -- codes never change, so MySQL gets RESTRICT. MariaDB keeps the original CASCADE.
+  IF(VERSION() LIKE '%MariaDB%',
+    'ALTER TABLE financial_payables ADD CONSTRAINT fk_fp_liability_account FOREIGN KEY (liability_account_code) REFERENCES chart_of_accounts (account_code) ON UPDATE CASCADE ON DELETE RESTRICT',
+    'ALTER TABLE financial_payables ADD CONSTRAINT fk_fp_liability_account FOREIGN KEY (liability_account_code) REFERENCES chart_of_accounts (account_code) ON UPDATE RESTRICT ON DELETE RESTRICT'),
   'SELECT 1'
 );
 PREPARE stmt_041 FROM @sql_041; EXECUTE stmt_041; DEALLOCATE PREPARE stmt_041;
