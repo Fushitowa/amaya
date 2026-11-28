@@ -55,21 +55,26 @@ PREPARE stmt_047 FROM @sql_047; EXECUTE stmt_047; DEALLOCATE PREPARE stmt_047;
 
 -- 4. financial_payables.liability_account_code: allow the payroll liabilities
 SET @sql_047 = IF(
-  (SELECT COUNT(*) FROM information_schema.check_constraints
-    WHERE constraint_schema = DATABASE()
-      AND table_name = 'financial_payables'
-      AND constraint_name = 'chk_fp_liability_code'
-      AND check_clause NOT LIKE '%2040%') > 0,
+  -- check_constraints has no table_name column on MySQL, so join table_constraints (works on both).
+  (SELECT COUNT(*) FROM information_schema.check_constraints cc
+    JOIN information_schema.table_constraints tc
+      ON tc.constraint_schema = cc.constraint_schema AND tc.constraint_name = cc.constraint_name
+    WHERE cc.constraint_schema = DATABASE()
+      AND tc.table_name = 'financial_payables'
+      AND cc.constraint_name = 'chk_fp_liability_code'
+      AND cc.check_clause NOT LIKE '%2040%') > 0,
   'ALTER TABLE financial_payables DROP CONSTRAINT chk_fp_liability_code',
   'SELECT 1'
 );
 PREPARE stmt_047 FROM @sql_047; EXECUTE stmt_047; DEALLOCATE PREPARE stmt_047;
 
 SET @sql_047 = IF(
-  (SELECT COUNT(*) FROM information_schema.check_constraints
-    WHERE constraint_schema = DATABASE()
-      AND table_name = 'financial_payables'
-      AND constraint_name = 'chk_fp_liability_code') = 0,
+  (SELECT COUNT(*) FROM information_schema.check_constraints cc
+    JOIN information_schema.table_constraints tc
+      ON tc.constraint_schema = cc.constraint_schema AND tc.constraint_name = cc.constraint_name
+    WHERE cc.constraint_schema = DATABASE()
+      AND tc.table_name = 'financial_payables'
+      AND cc.constraint_name = 'chk_fp_liability_code') = 0,
   "ALTER TABLE financial_payables ADD CONSTRAINT chk_fp_liability_code CHECK (liability_account_code IN ('2010', '2030', '2040', '2045', '2050', '2060'))",
   'SELECT 1'
 );
