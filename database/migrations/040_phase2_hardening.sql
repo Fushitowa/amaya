@@ -12,7 +12,18 @@ SET @sql_040 = IF(
           AND table_name = 'cashier_sessions'
           AND constraint_name = 'fk_cashier_sessions_user'
           AND update_rule = 'CASCADE') > 0,
-  'ALTER TABLE cashier_sessions DROP FOREIGN KEY fk_cashier_sessions_user, ADD CONSTRAINT fk_cashier_sessions_user FOREIGN KEY (user_id) REFERENCES users (id) ON UPDATE RESTRICT ON DELETE RESTRICT',
+  'ALTER TABLE cashier_sessions DROP FOREIGN KEY fk_cashier_sessions_user',
+  'SELECT 1'
+);
+PREPARE stmt_040 FROM @sql_040; EXECUTE stmt_040; DEALLOCATE PREPARE stmt_040;
+
+SET @sql_040 = IF(
+  VERSION() NOT LIKE '%MariaDB%'
+  AND (SELECT COUNT(*) FROM information_schema.referential_constraints
+        WHERE constraint_schema = DATABASE()
+          AND table_name = 'cashier_sessions'
+          AND constraint_name = 'fk_cashier_sessions_user') = 0,
+  'ALTER TABLE cashier_sessions ADD CONSTRAINT fk_cashier_sessions_user FOREIGN KEY (user_id) REFERENCES users (id) ON UPDATE RESTRICT ON DELETE RESTRICT',
   'SELECT 1'
 );
 PREPARE stmt_040 FROM @sql_040; EXECUTE stmt_040; DEALLOCATE PREPARE stmt_040;
