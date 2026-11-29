@@ -23,6 +23,10 @@ const migrations = MIGRATIONS;
 const DESTRUCTIVE_RESET_MIGRATIONS = new Set([
   "039_reset_orders_owner_confirmation_for_live_gate.sql",
 ]);
+const AUTO_BACKFILLED_OWNER_CONFIRMATION = `
+  owner_confirmed_at <=> COALESCE(paid_at, created_at)
+  AND owner_confirmed_by <=> COALESCE(paid_by, created_by)
+`;
 const allowDestructive =
   process.argv.includes("--allow-destructive") ||
   process.env.ALLOW_DESTRUCTIVE_MIGRATIONS === "1";
@@ -70,17 +74,18 @@ try {
     if (recorded) continue;
 
     if (DESTRUCTIVE_RESET_MIGRATIONS.has(version) && !allowDestructive) {
-      const [[liveConfirmed]] = await connection.query(
+      const [[unmatchedConfirmations]] = await connection.query(
         `SELECT COUNT(*) AS cnt
            FROM orders
           WHERE payment_status = 'Paid'
             AND order_status <> 'Cancelled'
             AND owner_confirmed_at IS NOT NULL
-            AND owner_confirmation_note IS NULL`,
+            AND owner_confirmation_note IS NULL
+            AND NOT (${AUTO_BACKFILLED_OWNER_CONFIRMATION})`,
       );
-      if (Number(liveConfirmed?.cnt || 0) > 0) {
+      if (Number(unmatchedConfirmations?.cnt || 0) > 0) {
         throw new Error(
-          `Refusing to run destructive reset migration '${version}' against ${liveConfirmed.cnt} confirmed order(s) without --allow-destructive or ALLOW_DESTRUCTIVE_MIGRATIONS=1.`,
+          `Refusing to run migration '${version}': ${unmatchedConfirmations.cnt} paid order(s) have unnoted Owner confirmations that do not match migration 038's automatic backfill. Review those records before using --allow-destructive or ALLOW_DESTRUCTIVE_MIGRATIONS=1.`,
         );
       }
     }
