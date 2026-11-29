@@ -11,6 +11,7 @@ import {
   Edit2,
   FolderTree,
   Layers,
+  Menu,
   Package,
   Plus,
   RefreshCw,
@@ -34,6 +35,7 @@ import "../../assets/css/admin/AdminCategories.css";
 import "../../assets/css/portal-user.css";
 import "../../assets/css/sidebar.css";
 import "../../assets/css/sidebar-collapse.css";
+import "../../assets/css/admin/admin-categories-paper.css";
 
 const OPERATIONAL_FAMILY_CONFIG = {
   drink: {
@@ -75,6 +77,22 @@ const OPERATIONAL_FAMILY_CONFIG = {
 
 export default function AdminCategories() {
   const { sidebarCollapsed, toggleSidebar } = useSidebar();
+
+  // Phones: the sidebar becomes an off-canvas drawer opened from the header's menu button.
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [isMobile, setIsMobile] = useState(
+    () => typeof window !== "undefined" && window.matchMedia("(max-width: 800px)").matches,
+  );
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 800px)");
+    const sync = () => {
+      setIsMobile(query.matches);
+      if (!query.matches) setMobileNavOpen(false);
+    };
+    query.addEventListener("change", sync);
+    return () => query.removeEventListener("change", sync);
+  }, []);
+
   const {
     categories: menuCategories = [],
     refreshCategories: refreshMenuCategories,
@@ -437,17 +455,37 @@ export default function AdminCategories() {
   };
 
   return (
-    <div className={`admin-categories-page ${sidebarCollapsed ? "sidebar-collapsed" : ""}`}>
+    <div
+      className={`admin-categories-page cat-paper ${sidebarCollapsed ? "sidebar-collapsed" : ""} ${
+        isMobile ? "is-mobile" : ""
+      } ${mobileNavOpen ? "mobile-nav-open" : ""}`}
+    >
+      {mobileNavOpen && (
+        <div
+          className="cat-mobile-backdrop"
+          onClick={() => setMobileNavOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
       <Sidebar
         role="admin"
         activeTab="categories"
         sidebarCollapsed={sidebarCollapsed}
-        onToggle={toggleSidebar}
+        onToggle={() => (isMobile ? setMobileNavOpen(false) : toggleSidebar())}
       />
 
       <main className="admin-categories-main">
         {/* Canonical Brass & Espresso Top Header */}
         <header className="admin-categories-topbar">
+          <button
+            type="button"
+            className="cat-mobile-nav-btn"
+            onClick={() => setMobileNavOpen(true)}
+            aria-label="Open navigation menu"
+          >
+            <Menu size={20} strokeWidth={2.2} aria-hidden="true" />
+          </button>
           <div className="admin-categories-topbar-brand">
             <span className="admin-categories-topbar-crest" aria-hidden="true">
               <Tags size={20} strokeWidth={2} />
@@ -553,9 +591,11 @@ export default function AdminCategories() {
                     <input
                       type="text"
                       placeholder={
-                        activeTab === "menu"
-                          ? "Search menu categories or workflow..."
-                          : "Search inventory categories..."
+                        isMobile
+                          ? "Search categories"
+                          : activeTab === "menu"
+                            ? "Search menu categories or workflow..."
+                            : "Search inventory categories..."
                       }
                       value={search}
                       onChange={(e) => setSearch(e.target.value)}
@@ -755,7 +795,10 @@ export default function AdminCategories() {
                                     title={familyConfig.desc}
                                   >
                                     <FamilyIcon size={12} strokeWidth={2.2} aria-hidden="true" />
-                                    <span>{familyConfig.label}</span>
+                                    <span className="family-badge-long">{familyConfig.label}</span>
+                                    <span className="family-badge-short" aria-hidden="true">
+                                      {familyConfig.shortLabel}
+                                    </span>
                                   </span>
                                 </div>
 

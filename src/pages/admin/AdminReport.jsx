@@ -62,6 +62,7 @@ import "../../assets/css/admin/AdminReport.css";
 import "../../assets/css/admin/MenuNotebook.css";
 import "../../assets/css/admin/InventoryNotebook.css";
 import "../../assets/css/admin/ReportNotebook.css";
+import "../../assets/css/admin/ReportMobile.css";
 import "../../assets/css/sidebar.css";
 import "../../assets/css/sidebar-collapse.css";
 import { localeDateString, localeTimeString } from "../../../shared/intlCache.js";
@@ -324,11 +325,33 @@ function AdminReport() {
     node.scrollIntoView({ behavior: prefersReducedMotion ? "auto" : "smooth", block: "start" });
   };
 
+  // Phones: keep the active tab in view when a row of tabs scrolls sideways.
+  useEffect(() => {
+    const bar = document.querySelector(".rp-dividers");
+    const tab = bar?.querySelector(".rp-divider.is-active");
+    if (!bar || !tab || bar.scrollWidth <= bar.clientWidth) return;
+    bar.scrollTo({
+      left: tab.offsetLeft - (bar.clientWidth - tab.offsetWidth) / 2,
+      behavior: prefersReducedMotion ? "auto" : "smooth",
+    });
+  }, [activeSection, prefersReducedMotion]);
+
   // Period + Staff Filter State
   const [rangeKey, setRangeKey] = useState("all");
   const [customStart, setCustomStart] = useState(() => getManilaDateInputValue(-6));
   const [customEnd, setCustomEnd] = useState(() => getManilaDateInputValue(0));
   const [staffFilterId, setStaffFilterId] = useState(null);
+
+  // Phones: the period tabs scroll sideways, so bring the chosen one into view.
+  useEffect(() => {
+    const bar = document.querySelector(".rp-toolbar .nb-tabs");
+    const tab = bar?.querySelector(".nb-tab.is-active");
+    if (!bar || !tab || bar.scrollWidth <= bar.clientWidth) return;
+    bar.scrollTo({
+      left: tab.offsetLeft - (bar.clientWidth - tab.offsetWidth) / 2,
+      behavior: prefersReducedMotion ? "auto" : "smooth",
+    });
+  }, [rangeKey, prefersReducedMotion]);
 
   // Refresh nonce triggered by socketless mutation events or Confirm/Void actions
   const [refreshNonce, setRefreshNonce] = useState(0);
@@ -1328,6 +1351,25 @@ function AdminReport() {
       />
 
       <main className="admin-report-main nb-main rp-main">
+        {/* Phones: a real app bar, so the menu is always one tap away (hidden on wider screens) */}
+        <header className="rp-appbar">
+          <button
+            type="button"
+            className="rp-appbar-menu"
+            onClick={() => setMobileNavOpen(true)}
+            aria-label="Open navigation menu"
+          >
+            <Menu size={22} aria-hidden="true" />
+          </button>
+          <div className="rp-appbar-title">
+            <strong>Reports</strong>
+            <span>
+              {periodTitle} · {Number(summary.paidOrdersCount || 0).toLocaleString()} paid{" "}
+              {summary.paidOrdersCount === 1 ? "order" : "orders"}
+            </span>
+          </div>
+        </header>
+
         <div className="nb-desk rp-desk">
           <section className="nb-notebook rp-notebook" aria-label="Sales and inventory report">
             <div className="nb-spiral" aria-hidden="true" />
@@ -1491,7 +1533,14 @@ function AdminReport() {
                       <span>Adding up the paid orders for this period.</span>
                     </div>
                   ) : summary.paidOrdersCount > 0 ? (
-                    <div className="rp-chart" key={`${rangeKey}-${staffFilterId ?? "all"}`}>
+                    <div
+                      className="rp-chart"
+                      key={`${rangeKey}-${staffFilterId ?? "all"}`}
+                      ref={(el) => {
+                        // Phones: the chart scrolls sideways; open it on the newest days.
+                        if (el) el.scrollLeft = el.scrollWidth;
+                      }}
+                    >
                       <svg
                         viewBox={`0 0 ${trend.width} ${trend.height}`}
                         role="img"

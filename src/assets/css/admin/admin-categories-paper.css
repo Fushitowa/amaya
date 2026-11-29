@@ -1,0 +1,1302 @@
+/* ==========================================================================
+   Admin Categories on phones: a paper-desk list.
+   Same language as the staff POS menu (staff-menu-paper.css): kraft desk with
+   a dot grid, flag-tab rows, receipt-type numbers, espresso buttons.
+
+   Phone layout, top to bottom:
+     app bar (menu, title, live count)  -> sticky
+     Menu | Inventory switch            -> sticky under the bar
+     full-width search + refresh
+     filter chips (one scrolling row)
+     one slim row per category          -> number, name, note, workflow, count, edit / delete
+     add button                         -> floating, thumb height
+
+   Everything inside @media (max-width: 800px) and scoped to
+   .admin-categories-page.cat-paper, so desktop and tablet layouts are untouched.
+   ========================================================================== */
+
+/* Hidden everywhere except phones */
+.cat-mobile-nav-btn,
+.cat-mobile-backdrop,
+.family-badge-short {
+  display: none;
+}
+
+@media (max-width: 800px) {
+  .admin-categories-page.cat-paper {
+    --cat-bar-h: 58px;
+    --gutter: 14px;
+
+    --desk: #eee0c8;
+    --desk-top: #f4e9d5;
+    --desk-dot: rgba(122, 82, 40, 0.17);
+
+    --ink: #2f1d11;
+    --ink-soft: #6b4a30;
+    --espresso: #3a2416;
+    --amber: #f0a43a;
+    --amber-deep: #b8691a;
+    --rust: #b0431d;
+    --leaf: #2f6a24;
+
+    --note-1: #ffe9a3;
+    --note-2: #ffd5a3;
+    --note-3: #f8d27e;
+    --note-4: #fbcdb4;
+    --note-5: #fff0bf;
+
+    --paper: #fffdf6;
+    --rule: rgba(84, 58, 36, 0.32);
+
+    --font-ui: "DM Sans", Inter, "Segoe UI", Arial, sans-serif;
+    --font-hand: Caveat, "Segoe Print", "Comic Sans MS", cursive;
+    --font-receipt: "Courier Prime", "Courier New", Courier, monospace;
+    --font-display: "Playfair Display", Georgia, serif;
+
+    display: block;
+    background-color: var(--desk);
+    background-image: radial-gradient(var(--desk-dot) 1px, transparent 1.6px);
+    background-size: 22px 22px;
+    color: var(--ink);
+    font-family: var(--font-ui);
+    overflow-x: clip;
+  }
+
+  .admin-categories-page.cat-paper .admin-categories-main {
+    min-height: 100dvh;
+    background: transparent;
+    overflow: visible;
+  }
+
+  /* ----------------------------------------------- navigation drawer */
+
+  .admin-categories-page.cat-paper > .amaya-sidebar {
+    position: fixed !important;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    z-index: 1100;
+    width: 268px !important;
+    min-width: 268px !important;
+    max-width: 84vw !important;
+    flex-basis: 268px !important;
+    height: 100dvh !important;
+    padding: 20px 14px !important;
+    transform: translateX(-105%);
+    visibility: hidden;
+    box-shadow: none;
+    transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 260ms !important;
+  }
+
+  .admin-categories-page.cat-paper.mobile-nav-open > .amaya-sidebar {
+    transform: translateX(0);
+    visibility: visible;
+    box-shadow: 12px 0 36px rgba(18, 12, 8, 0.32);
+    transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+  }
+
+  .admin-categories-page.cat-paper > .amaya-sidebar .amaya-sidebar-brand {
+    justify-content: flex-start !important;
+    padding: 6px 8px 18px !important;
+  }
+
+  .admin-categories-page.cat-paper > .amaya-sidebar .amaya-sidebar-brand-text,
+  .admin-categories-page.cat-paper > .amaya-sidebar .amaya-sidebar-section-label,
+  .admin-categories-page.cat-paper > .amaya-sidebar .amaya-nav-label,
+  .admin-categories-page.cat-paper > .amaya-sidebar .amaya-user-info,
+  .admin-categories-page.cat-paper > .amaya-sidebar .amaya-user-chevron {
+    display: revert !important;
+  }
+
+  .admin-categories-page.cat-paper > .amaya-sidebar .amaya-nav-link {
+    justify-content: flex-start !important;
+    padding: 11px 13px !important;
+  }
+
+  .admin-categories-page.cat-paper .cat-mobile-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 1080;
+    background: rgba(24, 18, 14, 0.52);
+  }
+
+  /* ------------------------------------------------------------ app bar */
+
+  .admin-categories-page.cat-paper .admin-categories-topbar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 10px;
+    box-sizing: border-box;
+    height: calc(var(--cat-bar-h) + env(safe-area-inset-top, 0px));
+    min-height: 0;
+    padding: env(safe-area-inset-top, 0px) var(--gutter) 0;
+    background: var(--desk-top);
+    border-bottom: 1.5px dashed rgba(122, 82, 40, 0.3);
+    box-shadow: none;
+    animation: none;
+  }
+
+  .admin-categories-page.cat-paper .admin-categories-topbar::before {
+    display: none;
+  }
+
+  .admin-categories-page.cat-paper .cat-mobile-nav-btn {
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1.5px solid rgba(122, 82, 40, 0.3);
+    border-radius: 3px;
+    background: #fffcf3;
+    color: var(--espresso);
+    box-shadow: 0 2px 0 rgba(122, 82, 40, 0.25);
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  .admin-categories-page.cat-paper .cat-mobile-nav-btn:active {
+    translate: 0 2px;
+    box-shadow: none;
+  }
+
+  .admin-categories-page.cat-paper .admin-categories-topbar-brand {
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 0;
+  }
+
+  .admin-categories-page.cat-paper .admin-categories-topbar-crest,
+  .admin-categories-page.cat-paper .admin-categories-eyebrow,
+  .admin-categories-page.cat-paper .admin-categories-topbar p,
+  .admin-categories-page.cat-paper .admin-categories-topbar-actions {
+    display: none;
+  }
+
+  .admin-categories-page.cat-paper .admin-categories-head-main {
+    min-width: 0;
+  }
+
+  .admin-categories-page.cat-paper .admin-categories-topbar h1 {
+    order: 1;
+    margin: 0;
+    overflow: hidden;
+    color: var(--ink);
+    font: 700 19px/1.15 var(--font-display);
+    letter-spacing: -0.01em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .admin-categories-page.cat-paper .admin-categories-topbar-eyebrow {
+    order: 2;
+    margin-top: 1px;
+  }
+
+  /* live count: one quiet line under the title */
+  .admin-categories-page.cat-paper .admin-categories-live-pill {
+    gap: 6px;
+    color: var(--ink-soft);
+    font: 700 11.5px var(--font-receipt);
+    white-space: nowrap;
+  }
+
+  /* --------------------------------------------------- page + layout */
+
+  .admin-categories-page.cat-paper .admin-categories-content {
+    max-width: none;
+    padding: 0 var(--gutter) calc(104px + env(safe-area-inset-bottom, 0px));
+    gap: 14px;
+  }
+
+  .admin-categories-page.cat-paper .admin-categories-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 30px;
+  }
+
+  .admin-categories-page.cat-paper .categories-notice {
+    margin-top: 12px;
+    border-radius: 3px;
+    font-family: var(--font-ui);
+  }
+
+  /* the cabinet dissolves into the desk */
+  .admin-categories-page.cat-paper .categories-cabinet {
+    height: auto;
+    max-height: none;
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    animation: none;
+  }
+
+  /* ---------------------------- Menu | Inventory switch (sticky under bar) */
+
+  .admin-categories-page.cat-paper .categories-cabinet-crown {
+    position: sticky;
+    top: calc(var(--cat-bar-h) + env(safe-area-inset-top, 0px));
+    z-index: 20;
+    display: block;
+    margin: 0 calc(var(--gutter) * -1);
+    padding: 10px var(--gutter);
+    border-bottom: 1.5px dashed rgba(122, 82, 40, 0.3);
+    background: var(--desk);
+  }
+
+  .admin-categories-page.cat-paper .categories-cabinet-seal {
+    display: none;
+  }
+
+  .admin-categories-page.cat-paper .categories-tab-group {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding: 0;
+  }
+
+  .admin-categories-page.cat-paper .categories-tab-btn {
+    justify-content: center;
+    min-width: 0;
+    min-height: 44px;
+    margin: 0;
+    padding: 6px 8px;
+    gap: 6px;
+    border: 1.5px dashed rgba(122, 82, 40, 0.38);
+    border-radius: 3px;
+    background: #fffcf3;
+    color: var(--ink);
+    font: 700 12.5px/1.15 var(--font-ui);
+    text-align: center;
+    white-space: normal;
+    box-shadow: none;
+    transition: background-color 160ms ease;
+  }
+
+  .admin-categories-page.cat-paper .categories-tab-btn svg {
+    display: none;
+  }
+
+  .admin-categories-page.cat-paper .categories-tab-btn.active {
+    margin: 0;
+    padding: 6px 8px;
+    border-style: solid;
+    border-color: var(--espresso);
+    background: var(--espresso);
+    color: #ffe2a6;
+    font-weight: 800;
+    box-shadow: 0 2px 0 #1d110a;
+  }
+
+  .admin-categories-page.cat-paper .tab-pill-badge,
+  .admin-categories-page.cat-paper .categories-tab-btn.active .tab-pill-badge {
+    min-width: 0;
+    padding: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--ink-soft);
+    font-family: var(--font-receipt);
+    font-size: 12.5px;
+    font-weight: 700;
+  }
+
+  .admin-categories-page.cat-paper .categories-tab-btn.active .tab-pill-badge {
+    color: var(--amber);
+  }
+
+  .admin-categories-page.cat-paper .categories-tab-btn:focus-visible,
+  .admin-categories-page.cat-paper .schema-filter-pill:focus-visible,
+  .admin-categories-page.cat-paper .categories-refresh-btn:focus-visible,
+  .admin-categories-page.cat-paper .categories-add-btn:focus-visible,
+  .admin-categories-page.cat-paper .action-btn:focus-visible,
+  .admin-categories-page.cat-paper .categories-template-card:focus-visible,
+  .admin-categories-page.cat-paper .side-rail-split-item:focus-visible,
+  .admin-categories-page.cat-paper .cat-mobile-nav-btn:focus-visible {
+    outline: 2px solid var(--amber-deep);
+    outline-offset: 2px;
+  }
+
+  /* ----------------------------------------- search + refresh + count */
+
+  .admin-categories-page.cat-paper .categories-control-panel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 46px;
+    grid-template-areas:
+      "search refresh"
+      "tally  tally";
+    align-items: center;
+    justify-content: stretch;
+    gap: 6px 8px;
+    padding: 12px 0 0;
+    border: 0;
+    background: transparent;
+  }
+
+  /* expose tally / refresh / add as direct grid items */
+  .admin-categories-page.cat-paper .categories-actions-group {
+    display: contents;
+  }
+
+  .admin-categories-page.cat-paper .categories-search-box {
+    grid-area: search;
+    flex: none;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    margin: 0;
+  }
+
+  .admin-categories-page.cat-paper .categories-search-input {
+    box-sizing: border-box;
+    width: 100%;
+    height: 46px;
+    min-height: 46px;
+    margin: 0;
+    padding: 0 42px 0 42px;
+    border: 1.5px solid rgba(122, 82, 40, 0.28);
+    border-radius: 3px;
+    background: #fffcf3;
+    color: var(--ink);
+    font: 500 16px var(--font-ui); /* 16px keeps iOS from zooming on focus */
+    text-align: left;
+    box-shadow: inset 0 -2px 0 rgba(240, 164, 58, 0.18);
+  }
+
+  .admin-categories-page.cat-paper .categories-search-input::placeholder {
+    color: #a08670;
+  }
+
+  .admin-categories-page.cat-paper .categories-search-input:focus {
+    border-color: var(--amber-deep);
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(240, 164, 58, 0.25);
+  }
+
+  .admin-categories-page.cat-paper .search-icon {
+    left: 14px;
+    color: var(--amber-deep);
+  }
+
+  .admin-categories-page.cat-paper .search-clear-btn {
+    right: 8px;
+    width: 30px;
+    height: 30px;
+    border-radius: 2px;
+    background: rgba(122, 82, 40, 0.12);
+    color: var(--ink-soft);
+  }
+
+  .admin-categories-page.cat-paper .categories-refresh-btn {
+    grid-area: refresh;
+    width: 46px;
+    height: 46px;
+    border: 1.5px solid rgba(122, 82, 40, 0.3);
+    border-radius: 3px;
+    background: #fffcf3;
+    color: var(--espresso);
+    box-shadow: 0 2px 0 rgba(122, 82, 40, 0.25);
+  }
+
+  .admin-categories-page.cat-paper .categories-refresh-btn:active:not(:disabled) {
+    translate: 0 2px;
+    box-shadow: none;
+  }
+
+  .admin-categories-page.cat-paper .categories-tally-chip {
+    grid-area: tally;
+    justify-self: start;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--ink-soft);
+    font: 400 12px var(--font-receipt);
+  }
+
+  .admin-categories-page.cat-paper .categories-tally-chip strong {
+    color: var(--ink);
+    font-weight: 700;
+  }
+
+  /* add: a floating button at thumb height */
+  .admin-categories-page.cat-paper .categories-add-btn {
+    position: fixed;
+    right: 16px;
+    bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+    z-index: 40;
+    justify-content: center;
+    width: 58px;
+    min-width: 0;
+    height: 58px;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: var(--espresso);
+    color: #ffe2a6;
+    font-size: 0; /* label stays for screen readers, icon carries the button */
+    box-shadow: 0 3px 0 #1d110a, 0 14px 22px -10px rgba(29, 17, 10, 0.75);
+    transition: translate 120ms ease, box-shadow 120ms ease;
+  }
+
+  .admin-categories-page.cat-paper .categories-add-btn svg {
+    width: 26px;
+    height: 26px;
+  }
+
+  .admin-categories-page.cat-paper .categories-add-btn:active {
+    transform: none;
+    translate: 0 3px;
+    box-shadow: 0 0 0 #1d110a;
+  }
+
+  /* workflow / role filter: chips in one scrolling row */
+  .admin-categories-page.cat-paper .categories-schema-strip {
+    display: block;
+    padding: 8px 0 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .admin-categories-page.cat-paper .categories-schema-label {
+    display: none;
+  }
+
+  .admin-categories-page.cat-paper .categories-filter-pills {
+    flex-wrap: nowrap;
+    gap: 8px;
+    margin: 0 calc(var(--gutter) * -1);
+    padding: 2px var(--gutter) 4px;
+    overflow-x: auto;
+    scroll-padding-inline: var(--gutter);
+    scrollbar-width: none;
+  }
+
+  .admin-categories-page.cat-paper .categories-filter-pills::-webkit-scrollbar {
+    display: none;
+  }
+
+  .admin-categories-page.cat-paper .schema-filter-pill {
+    flex: 0 0 auto;
+    min-height: 36px;
+    padding: 0 12px;
+    border: 1.5px dashed rgba(122, 82, 40, 0.38);
+    border-radius: 3px;
+    background: #fffcf3;
+    color: var(--ink);
+    font: 700 12.5px var(--font-ui);
+    box-shadow: none;
+  }
+
+  .admin-categories-page.cat-paper .schema-filter-pill em {
+    min-width: 0;
+    padding: 0 0 0 3px;
+    background: transparent;
+    color: var(--ink-soft);
+    font-family: var(--font-receipt);
+    font-style: normal;
+    font-weight: 700;
+  }
+
+  .admin-categories-page.cat-paper .schema-filter-pill.is-selected {
+    border-style: solid;
+    border-color: var(--espresso);
+    background: var(--espresso);
+    color: #ffe2a6;
+  }
+
+  .admin-categories-page.cat-paper .schema-filter-pill.is-selected em {
+    background: transparent;
+    color: var(--amber);
+  }
+
+  /* ---------------------------------------------------- the list */
+
+  .admin-categories-page.cat-paper .categories-index-canvas {
+    display: block;
+    padding: 0;
+    background: transparent;
+    overflow: visible;
+  }
+
+  .admin-categories-page.cat-paper .categories-index-cols-head,
+  .admin-categories-page.cat-paper .categories-scroll-more-pill {
+    display: none;
+  }
+
+  .admin-categories-page.cat-paper .categories-index-list-frame {
+    display: block;
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .admin-categories-page.cat-paper .categories-index-list-frame::before,
+  .admin-categories-page.cat-paper .categories-index-list-frame::after {
+    display: none;
+  }
+
+  .admin-categories-page.cat-paper .categories-index-list,
+  .admin-categories-page.cat-paper .categories-index-list.custom-categories-scrollbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    padding: 10px 0 6px;
+    overflow: visible;
+    scrollbar-gutter: auto;
+  }
+
+  .admin-categories-page.cat-paper .categories-index-list:focus-visible {
+    outline-offset: 6px;
+  }
+
+  /*
+    One row per category, a flag-tab strip like the cashier's category tabs:
+
+      ┃ #1  Foods / Snacks                    [edit][delete]
+      ┃     Crispy bites, street food…
+      ┃     [Pieces] [0 products]                   [INACTIVE]
+  */
+  .admin-categories-page.cat-paper .category-index-slip {
+    --flag: var(--note-3);
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 12px 12px 10px;
+    overflow: visible;
+    border: 0;
+    border-left: 6px solid var(--flag);
+    border-radius: 0 3px 3px 0;
+    background: rgba(255, 252, 243, 0.96);
+    box-shadow:
+      0 1px 0 rgba(122, 82, 40, 0.22),
+      0 6px 10px -8px rgba(92, 58, 22, 0.45);
+    animation: none;
+    transition: none;
+  }
+
+  .admin-categories-page.cat-paper .category-index-slip:nth-child(5n + 2) { --flag: var(--note-2); }
+  .admin-categories-page.cat-paper .category-index-slip:nth-child(5n + 3) { --flag: var(--note-4); }
+  .admin-categories-page.cat-paper .category-index-slip:nth-child(5n + 4) { --flag: var(--note-1); }
+  .admin-categories-page.cat-paper .category-index-slip:nth-child(5n + 5) { --flag: var(--amber); }
+
+  .admin-categories-page.cat-paper .category-index-slip::before {
+    display: none;
+  }
+
+  /* the break between the two lines of the row */
+  .admin-categories-page.cat-paper .category-index-slip::after {
+    content: "";
+    position: static;
+    order: 4;
+    flex: 0 0 100%;
+    width: 0;
+    height: 0;
+    margin: -8px 0 0;
+    border-radius: 0;
+    background: none;
+    opacity: 1;
+    transform: none;
+    pointer-events: none;
+  }
+
+  .admin-categories-page.cat-paper .category-index-slip.row-inactive {
+    --flag: #c9bba6;
+    background: rgba(240, 232, 218, 0.85);
+    opacity: 1;
+  }
+
+  .admin-categories-page.cat-paper .category-index-slip.row-inactive .category-title {
+    color: var(--ink-soft);
+    text-decoration: line-through 2px rgba(176, 67, 29, 0.55);
+  }
+
+  /* line 1: number | name + note | edit delete */
+  .admin-categories-page.cat-paper .category-slip-spine {
+    order: 1;
+    flex: 0 0 40px;
+    align-self: flex-start;
+    flex-direction: row;
+    justify-content: flex-start;
+    padding: 1px 0 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .admin-categories-page.cat-paper .category-slip-spine::before {
+    display: none;
+  }
+
+  .admin-categories-page.cat-paper .order-badge {
+    min-width: 0;
+    margin: 0;
+    padding: 1px 6px;
+    border: 1.5px dashed rgba(90, 46, 14, 0.4);
+    border-radius: 0;
+    background: rgba(255, 255, 255, 0.5);
+    color: #5a2e0e;
+    font-family: var(--font-receipt);
+    font-size: 12.5px;
+    font-weight: 700;
+  }
+
+  .admin-categories-page.cat-paper .category-slip-identity {
+    order: 2;
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0;
+  }
+
+  .admin-categories-page.cat-paper .category-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    color: var(--ink);
+    font: 800 16px/1.22 var(--font-ui);
+    letter-spacing: -0.015em;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .admin-categories-page.cat-paper .category-name-cell {
+    min-width: 0;
+    white-space: normal;
+  }
+
+  .admin-categories-page.cat-paper .category-desc {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 1;
+    overflow: hidden;
+    margin-top: 2px;
+    color: var(--ink-soft);
+    font-size: 12.5px;
+    line-height: 1.4;
+  }
+
+  /* no note written: do not spend a line on "no description" */
+  .admin-categories-page.cat-paper .category-desc.is-empty-desc {
+    display: none;
+  }
+
+  .admin-categories-page.cat-paper .category-slip-actions {
+    order: 3;
+    flex: 0 0 auto;
+    align-self: flex-start;
+    display: flex;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .admin-categories-page.cat-paper .action-btn {
+    width: 42px;
+    height: 42px;
+    border: 1.5px solid rgba(58, 36, 22, 0.4);
+    border-radius: 3px;
+    background: transparent;
+    color: var(--espresso);
+  }
+
+  .admin-categories-page.cat-paper .delete-btn {
+    border-color: rgba(176, 67, 29, 0.5);
+    background: transparent;
+    color: var(--rust);
+  }
+
+  .admin-categories-page.cat-paper .delete-btn.btn-disabled,
+  .admin-categories-page.cat-paper .delete-btn:disabled {
+    border-color: rgba(58, 36, 22, 0.2);
+    color: rgba(58, 36, 22, 0.4);
+    opacity: 1;
+  }
+
+  .admin-categories-page.cat-paper .action-btn:active:not(:disabled) {
+    transform: none;
+    background: rgba(255, 255, 255, 0.7);
+  }
+
+  /* line 2: workflow | count | status, lined up under the name */
+  .admin-categories-page.cat-paper .category-slip-workflow {
+    order: 5;
+    flex: 0 1 auto;
+    min-width: 0;
+    margin-left: 48px;
+    padding: 0;
+  }
+
+  .admin-categories-page.cat-paper .family-badge {
+    max-width: 100%;
+    padding: 3px 8px;
+    border-radius: 2px;
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  .admin-categories-page.cat-paper .family-badge-long {
+    display: none;
+  }
+
+  .admin-categories-page.cat-paper .family-badge-short {
+    display: inline;
+  }
+
+  .admin-categories-page.cat-paper .category-slip-count {
+    order: 6;
+    flex: 0 0 auto;
+    padding: 0;
+  }
+
+  .admin-categories-page.cat-paper .count-badge,
+  .admin-categories-page.cat-paper .count-badge.count-active,
+  .admin-categories-page.cat-paper .count-badge.count-zero {
+    padding: 1px 7px;
+    border: 1.5px dashed rgba(90, 46, 14, 0.4);
+    border-radius: 0;
+    background: rgba(255, 255, 255, 0.5);
+    color: #5a2e0e;
+    font-family: var(--font-receipt);
+    font-size: 12.5px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .admin-categories-page.cat-paper .count-badge.count-zero {
+    border-color: rgba(90, 46, 14, 0.25);
+    color: var(--ink-soft);
+    font-weight: 400;
+  }
+
+  /* status: only the exception is shown, as a stamp */
+  .admin-categories-page.cat-paper .category-slip-status {
+    order: 7;
+    flex: 0 0 auto;
+    margin-left: auto;
+    padding: 0;
+  }
+
+  .admin-categories-page.cat-paper .status-pill {
+    gap: 0;
+    padding: 0 7px;
+    border: 2px solid var(--leaf);
+    border-radius: 2px;
+    background: rgba(255, 250, 240, 0.9);
+    color: var(--leaf);
+    font-family: var(--font-receipt);
+    font-size: 11.5px;
+    font-weight: 700;
+    box-shadow: none;
+  }
+
+  .admin-categories-page.cat-paper .status-pill .status-dot {
+    display: none;
+  }
+
+  .admin-categories-page.cat-paper .status-pill.status-active {
+    display: none;
+  }
+
+  .admin-categories-page.cat-paper .status-pill.status-disabled {
+    border-color: var(--rust);
+    color: var(--rust);
+    rotate: -4deg;
+  }
+
+  /* nothing matches: a lone blank note */
+  .admin-categories-page.cat-paper .categories-empty-state {
+    grid-column: 1 / -1;
+    justify-self: center;
+    width: 100%;
+    max-width: 340px;
+    margin-top: 14px;
+    padding: 22px 18px;
+    border: 0;
+    border-radius: 0;
+    background: var(--note-5);
+    rotate: -1deg;
+    box-shadow: 0 16px 16px -14px rgba(92, 58, 22, 0.55);
+  }
+
+  .admin-categories-page.cat-paper .categories-empty-medallion {
+    border: 1.5px dashed var(--rule);
+    border-radius: 0;
+    background: transparent;
+    color: var(--amber-deep);
+  }
+
+  .admin-categories-page.cat-paper .categories-empty-state h4 {
+    color: var(--ink);
+    font: 800 15px var(--font-ui);
+  }
+
+  .admin-categories-page.cat-paper .categories-empty-state p {
+    color: var(--ink-soft);
+    font: 600 20px/1.15 var(--font-hand);
+  }
+
+  .admin-categories-page.cat-paper .categories-empty-reset {
+    min-height: 44px;
+    border: 0;
+    border-radius: 3px;
+    background: var(--espresso);
+    color: #ffe2a6;
+    font: 800 13px var(--font-ui);
+    box-shadow: 0 2px 0 #1d110a;
+  }
+
+  /* footer line under the list */
+  .admin-categories-page.cat-paper .categories-cabinet-footer {
+    display: grid;
+    gap: 2px;
+    padding: 12px 0 0;
+    border-top: 1.5px dashed rgba(122, 82, 40, 0.3);
+    background: transparent;
+    color: var(--ink-soft);
+  }
+
+  .admin-categories-page.cat-paper .cabinet-footer-note {
+    color: var(--ink-soft);
+    font: 600 17px/1.2 var(--font-hand);
+  }
+
+  .admin-categories-page.cat-paper .cabinet-footer-note svg {
+    flex: 0 0 auto;
+    color: var(--amber-deep);
+  }
+
+  .admin-categories-page.cat-paper .cabinet-footer-summary {
+    font: 400 12px var(--font-receipt);
+  }
+
+  /* --------------------------------------- summary cards under the list */
+
+  .admin-categories-page.cat-paper .admin-categories-side-rail {
+    display: flex;
+    flex-direction: column;
+    gap: 30px;
+    padding: 10px 2px 0;
+  }
+
+  .admin-categories-page.cat-paper .side-rail-card {
+    position: relative;
+    padding: 20px 16px 16px;
+    border: 0;
+    border-radius: 0;
+    background: var(--paper);
+    box-shadow:
+      0 1px 1px rgba(92, 58, 22, 0.16),
+      0 14px 14px -12px rgba(92, 58, 22, 0.5);
+  }
+
+  .admin-categories-page.cat-paper .side-rail-eyebrow {
+    color: var(--amber-deep);
+    font: 600 19px/1 var(--font-hand);
+    letter-spacing: 0;
+    text-transform: lowercase;
+  }
+
+  .admin-categories-page.cat-paper .side-rail-dossier-head h4,
+  .admin-categories-page.cat-paper .categories-templates-head h4 {
+    color: var(--ink);
+    font: 700 19px/1.2 var(--font-display);
+  }
+
+  .admin-categories-page.cat-paper .side-rail-split-list {
+    gap: 8px;
+  }
+
+  .admin-categories-page.cat-paper .side-rail-split-item {
+    min-height: 56px;
+    border: 1.5px dashed rgba(122, 82, 40, 0.34);
+    border-radius: 3px;
+    background: #fffcf3;
+    box-shadow: none;
+  }
+
+  .admin-categories-page.cat-paper .side-rail-split-item.is-current {
+    border-style: solid;
+    border-color: var(--espresso);
+    background: var(--note-5);
+  }
+
+  .admin-categories-page.cat-paper .side-rail-icon {
+    border-radius: 2px;
+    background: transparent;
+    color: var(--amber-deep);
+  }
+
+  .admin-categories-page.cat-paper .side-rail-split-copy strong {
+    color: var(--ink);
+    font: 800 14px var(--font-ui);
+  }
+
+  .admin-categories-page.cat-paper .side-rail-split-copy span {
+    color: var(--ink-soft);
+  }
+
+  .admin-categories-page.cat-paper .side-rail-split-num {
+    color: var(--ink);
+    font-family: var(--font-receipt);
+    font-weight: 700;
+  }
+
+  .admin-categories-page.cat-paper .side-rail-ratio-wrap {
+    border-top: 1.5px dashed var(--rule);
+  }
+
+  .admin-categories-page.cat-paper .side-rail-ratio-track {
+    height: 9px;
+    border-radius: 0;
+    background: rgba(58, 36, 22, 0.14);
+  }
+
+  .admin-categories-page.cat-paper .side-rail-ratio-fill {
+    background: linear-gradient(90deg, var(--espresso) 0%, var(--amber) 100%);
+  }
+
+  .admin-categories-page.cat-paper .side-rail-ratio-legend {
+    color: var(--ink-soft);
+    font-family: var(--font-receipt);
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  .admin-categories-page.cat-paper .side-rail-desc {
+    color: var(--ink-soft);
+    font-size: 12.5px;
+  }
+
+  /* presets: a butter note taped to the desk */
+  .admin-categories-page.cat-paper .categories-templates-deck {
+    padding: 22px 14px 14px;
+    border: 0;
+    border-radius: 0;
+    background:
+      linear-gradient(172deg, rgba(255, 255, 255, 0.45) 0%, rgba(255, 255, 255, 0) 38%),
+      var(--note-1);
+    rotate: 0.4deg;
+    box-shadow:
+      0 1px 1px rgba(92, 58, 22, 0.16),
+      0 16px 16px -14px rgba(92, 58, 22, 0.55);
+    animation: none;
+  }
+
+  .admin-categories-page.cat-paper .categories-templates-deck::before {
+    content: "";
+    position: absolute;
+    top: -11px;
+    left: 50%;
+    z-index: 4;
+    width: 72px;
+    height: 20px;
+    translate: -50% 0;
+    rotate: -3deg;
+    background:
+      repeating-linear-gradient(-45deg,
+        rgba(232, 155, 45, 0.28) 0 5px,
+        rgba(255, 251, 238, 0.6) 5px 10px);
+    clip-path: polygon(0 6%, 5% 0, 10% 8%, 100% 0, 95% 50%, 100% 100%, 6% 94%, 0 100%, 4% 50%);
+    pointer-events: none;
+  }
+
+  .admin-categories-page.cat-paper .categories-templates-hint {
+    color: var(--ink-soft);
+  }
+
+  .admin-categories-page.cat-paper .categories-templates-grid {
+    gap: 8px;
+  }
+
+  .admin-categories-page.cat-paper .categories-template-card {
+    min-height: 56px;
+    padding: 9px 10px;
+    border: 1.5px dashed rgba(90, 46, 14, 0.34);
+    border-radius: 3px;
+    background: rgba(255, 252, 243, 0.82);
+    box-shadow: none;
+  }
+
+  .admin-categories-page.cat-paper .categories-template-card:active {
+    transform: none;
+    background: #fffaf0;
+  }
+
+  .admin-categories-page.cat-paper .categories-template-title-row {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
+
+  .admin-categories-page.cat-paper .categories-template-title-row strong {
+    color: var(--ink);
+    font: 800 13.5px var(--font-ui);
+  }
+
+  .admin-categories-page.cat-paper .categories-template-copy p {
+    color: var(--ink-soft);
+  }
+
+  .admin-categories-page.cat-paper .categories-template-tag {
+    padding: 0 6px;
+    border: 1.5px solid rgba(58, 36, 22, 0.3);
+    border-radius: 2px;
+    background: transparent;
+    color: var(--ink-soft);
+    font-family: var(--font-receipt);
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  .admin-categories-page.cat-paper .categories-template-tag.in-use {
+    border-color: var(--leaf);
+    background: transparent;
+    color: var(--leaf);
+  }
+
+  .admin-categories-page.cat-paper .categories-template-plus {
+    width: 30px;
+    height: 30px;
+    border: 0;
+    border-radius: 2px;
+    background: var(--espresso);
+    color: #ffe2a6;
+  }
+
+  /* the floating add button already does this job on phones */
+  .admin-categories-page.cat-paper .side-rail-cta-card {
+    display: none;
+  }
+
+  /* -------------------------------------------- add / edit / delete sheets */
+
+  .admin-categories-page.cat-paper .categories-modal-overlay {
+    align-items: flex-end;
+    padding: 0;
+    background: rgba(24, 18, 14, 0.55);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .admin-categories-page.cat-paper .categories-modal-card {
+    max-width: none;
+    max-height: 92dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 0;
+    border-radius: 10px 10px 0 0;
+    background: var(--paper);
+    box-shadow: 0 -12px 36px rgba(18, 12, 8, 0.35);
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .admin-categories-page.cat-paper .categories-modal-header {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    padding: 14px 14px 14px 18px;
+    border-bottom: 0;
+    background: var(--espresso);
+  }
+
+  .admin-categories-page.cat-paper .modal-header-eyebrow {
+    color: var(--amber);
+    font: 600 18px/1 var(--font-hand);
+    letter-spacing: 0;
+    text-transform: lowercase;
+  }
+
+  .admin-categories-page.cat-paper .modal-header-title h3 {
+    color: #fff3d6;
+    font: 700 20px/1.2 var(--font-display);
+  }
+
+  .admin-categories-page.cat-paper .modal-close-btn {
+    width: 44px;
+    height: 44px;
+    border: 1.5px solid rgba(255, 226, 166, 0.3);
+    border-radius: 3px;
+    background: transparent;
+    color: #ffe2a6;
+  }
+
+  .admin-categories-page.cat-paper .categories-modal-form {
+    gap: 16px;
+    padding: 18px 18px 0;
+  }
+
+  .admin-categories-page.cat-paper .form-label {
+    color: var(--ink-soft);
+    font: 700 13px var(--font-ui);
+  }
+
+  .admin-categories-page.cat-paper .form-input,
+  .admin-categories-page.cat-paper .form-select,
+  .admin-categories-page.cat-paper .form-textarea,
+  .admin-categories-page.cat-paper .delete-reassign-select {
+    min-height: 46px;
+    border: 1.5px solid rgba(122, 82, 40, 0.28);
+    border-radius: 3px;
+    background: #fffcf3;
+    color: var(--ink);
+    font: 500 16px var(--font-ui); /* 16px keeps iOS from zooming on focus */
+    box-shadow: inset 0 -2px 0 rgba(240, 164, 58, 0.18);
+  }
+
+  .admin-categories-page.cat-paper .form-textarea {
+    min-height: 92px;
+  }
+
+  .admin-categories-page.cat-paper .form-input:focus,
+  .admin-categories-page.cat-paper .form-select:focus,
+  .admin-categories-page.cat-paper .form-textarea:focus,
+  .admin-categories-page.cat-paper .delete-reassign-select:focus {
+    border-color: var(--amber-deep);
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(240, 164, 58, 0.25);
+  }
+
+  .admin-categories-page.cat-paper .form-hint {
+    color: var(--ink-soft);
+  }
+
+  .admin-categories-page.cat-paper .checkbox-container {
+    min-height: 44px;
+  }
+
+  /* actions stay reachable while the form scrolls */
+  .admin-categories-page.cat-paper .categories-modal-footer,
+  .admin-categories-page.cat-paper .delete-confirm-footer {
+    position: sticky;
+    bottom: 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin: 8px -18px 0;
+    padding: 12px 18px calc(14px + env(safe-area-inset-bottom, 0px));
+    border-top: 1.5px dashed var(--rule);
+    background: var(--paper);
+  }
+
+  .admin-categories-page.cat-paper .btn-cancel,
+  .admin-categories-page.cat-paper .btn-save,
+  .admin-categories-page.cat-paper .btn-delete-confirm {
+    min-height: 50px;
+    padding: 0 12px;
+    border-radius: 4px;
+    font: 800 14.5px var(--font-ui);
+  }
+
+  .admin-categories-page.cat-paper .btn-cancel {
+    border: 1.5px solid rgba(58, 36, 22, 0.4);
+    background: transparent;
+    color: var(--espresso);
+  }
+
+  .admin-categories-page.cat-paper .btn-save {
+    border: 0;
+    background: var(--espresso);
+    color: #ffe2a6;
+    box-shadow: 0 3px 0 #1d110a;
+  }
+
+  .admin-categories-page.cat-paper .btn-delete-confirm {
+    border: 0;
+    background: var(--rust);
+    box-shadow: 0 3px 0 #6f2410;
+  }
+
+  .admin-categories-page.cat-paper .btn-save:active:not(:disabled),
+  .admin-categories-page.cat-paper .btn-delete-confirm:active:not(:disabled) {
+    transform: none;
+    translate: 0 3px;
+    box-shadow: none;
+  }
+
+  .admin-categories-page.cat-paper .delete-confirm-card {
+    padding: 18px 18px 0;
+  }
+
+  .admin-categories-page.cat-paper .delete-confirm-header h3 {
+    color: var(--ink);
+    font: 700 19px/1.2 var(--font-display);
+  }
+
+  .admin-categories-page.cat-paper .delete-icon-box {
+    border-radius: 2px;
+  }
+
+  .admin-categories-page.cat-paper .delete-confirm-body {
+    color: var(--ink-soft);
+  }
+
+  .admin-categories-page.cat-paper .delete-reassign-box {
+    border-radius: 3px;
+    border: 1.5px dashed rgba(184, 105, 26, 0.5);
+    background: var(--note-5);
+  }
+}
+
+/* wider phones / small tablets: rows sit two across once there is room */
+@media (min-width: 561px) and (max-width: 800px) {
+  .admin-categories-page.cat-paper .categories-index-list,
+  .admin-categories-page.cat-paper .categories-index-list.custom-categories-scrollbar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 14px;
+  }
+
+  .admin-categories-page.cat-paper .admin-categories-side-rail {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 30px 18px;
+  }
+
+  .admin-categories-page.cat-paper .categories-modal-overlay {
+    align-items: center;
+    padding: 20px;
+  }
+
+  .admin-categories-page.cat-paper .categories-modal-card {
+    max-width: 520px;
+    border-radius: 6px;
+  }
+}
+
+@media (max-width: 360px) {
+  .admin-categories-page.cat-paper {
+    --gutter: 12px;
+  }
+
+  .admin-categories-page.cat-paper .admin-categories-topbar h1 {
+    font-size: 17.5px;
+  }
+
+  .admin-categories-page.cat-paper .categories-tab-btn {
+    font-size: 12px;
+  }
+
+  .admin-categories-page.cat-paper .category-title {
+    font-size: 15px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-categories-page.cat-paper .cat-mobile-nav-btn,
+  .admin-categories-page.cat-paper .categories-tab-btn,
+  .admin-categories-page.cat-paper .categories-add-btn,
+  .admin-categories-page.cat-paper > .amaya-sidebar {
+    transition: none !important;
+  }
+}
