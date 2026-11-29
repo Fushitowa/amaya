@@ -70,6 +70,14 @@ SET @sql_041 = IF(
 );
 PREPARE stmt_041 FROM @sql_041; EXECUTE stmt_041; DEALLOCATE PREPARE stmt_041;
 
+-- Catalog Vault "Clear menu and stock" deletes inventory_items (with FK checks off) but keeps
+-- inventory_movements history, so a database can hold movements whose item is archived in the vault.
+-- Any ALTER that rebuilds inventory_movements would re-validate fk_inventory_movements_item and fail
+-- with ER_NO_REFERENCED_ROW_2, blocking every later migration. Skip that re-check for the
+-- inventory_movements statements in this file; the history is kept and "Bring back saved copy" restores the items.
+SET @fk_041 = @@FOREIGN_KEY_CHECKS;
+SET FOREIGN_KEY_CHECKS = 0;
+
 SET @sql_041 = IF(
   (SELECT COUNT(*) FROM information_schema.table_constraints
     WHERE table_schema = DATABASE()
@@ -79,6 +87,8 @@ SET @sql_041 = IF(
   'SELECT 1'
 );
 PREPARE stmt_041 FROM @sql_041; EXECUTE stmt_041; DEALLOCATE PREPARE stmt_041;
+
+SET FOREIGN_KEY_CHECKS = @fk_041;
 
 SET @sql_041 = IF(
   (SELECT COUNT(*) FROM information_schema.table_constraints
@@ -115,6 +125,8 @@ SET @sql_041 = IF(
 );
 PREPARE stmt_041 FROM @sql_041; EXECUTE stmt_041; DEALLOCATE PREPARE stmt_041;
 
+SET @fk_041 = @@FOREIGN_KEY_CHECKS;
+SET FOREIGN_KEY_CHECKS = 0;
 SET @sql_041 = IF(
   (SELECT COUNT(*) FROM information_schema.statistics
     WHERE table_schema = DATABASE()
@@ -124,6 +136,7 @@ SET @sql_041 = IF(
   'SELECT 1'
 );
 PREPARE stmt_041 FROM @sql_041; EXECUTE stmt_041; DEALLOCATE PREPARE stmt_041;
+SET FOREIGN_KEY_CHECKS = @fk_041;
 
 SET @sql_041 = IF(
   (SELECT COUNT(*) FROM information_schema.statistics
@@ -158,7 +171,10 @@ SET @sql_041 = IF(
   'ALTER TABLE inventory_movements DROP INDEX idx_inventory_movements_type_created',
   'SELECT 1'
 );
+SET @fk_041 = @@FOREIGN_KEY_CHECKS;
+SET FOREIGN_KEY_CHECKS = 0;
 PREPARE stmt_041 FROM @sql_041; EXECUTE stmt_041; DEALLOCATE PREPARE stmt_041;
+SET FOREIGN_KEY_CHECKS = @fk_041;
 
 -- 5. Standardize DECIMAL(12,2) on orders.discount_amount & orders.tax_amount
 SET @sql_041 = IF(
