@@ -1854,6 +1854,15 @@ class AmayaControlPanel:
         meta_lbl = tk.Label(body, text="Not running", font=("Segoe UI", 10), fg=COLOR_TEXT_WALNUT, bg=COLOR_CARD_DARK)
         meta_lbl.pack(anchor="w", pady=(2, 0))
 
+        # Shown only while the database is behind the code. It lives in the left text block (not the
+        # button column) so it stays visible on small screens where the right-hand buttons are clipped.
+        update_btn = None
+        if sid == "api":
+            update_btn = self._make_button(
+                body, text="Update the database now", bg=COLOR_SUCCESS_BTN, fg="#FFFFFF",
+                command=self._confirm_update_database, padx=14, pady=6,
+            )
+
         right = tk.Frame(row, bg=COLOR_CARD_DARK, padx=12)
         right.pack(side=tk.RIGHT, fill=tk.Y)
         right.columnconfigure(4, minsize=170)
@@ -1912,7 +1921,19 @@ class AmayaControlPanel:
             "start_btn": start_btn,
             "stop_btn": stop_btn,
             "restart_btn": restart_btn,
+            "update_btn": update_btn,
         }
+
+    def _confirm_update_database(self) -> None:
+        if self._migration_running:
+            self.enqueue_log("api", "warn", "A database update is already running.")
+            return
+        if messagebox.askyesno(
+            "Update the database",
+            "This saves a backup first, then brings the database up to date with the new shop system.\n\n"
+            "It takes about a minute. Continue?",
+        ):
+            self.run_setup_and_migrate()
 
     def _make_button(
         self,
@@ -2161,6 +2182,16 @@ class AmayaControlPanel:
                 return
             if not self._install_dependencies_if_missing(API_DIR, "api"):
                 return
+
+            # A fresh clone has no database yet; create an empty one so the backup and migrations can run.
+            try:
+                node_exe = shutil.which("node.exe") or shutil.which("node") or "node"
+                subprocess.run(
+                    [node_exe, "src/ensure-database.js"], cwd=str(API_DIR), capture_output=True,
+                    timeout=60, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                )
+            except Exception as exc:
+                self.enqueue_log("mysql", "warn", f"Could not check the database exists: {exc}")
 
             if not self._run_db_backup("pre-migrate"):
                 self.enqueue_log("api", "error", "Migration cancelled: could not take a verified backup first.")
@@ -3650,6 +3681,18 @@ class AmayaControlPanel:
             widgets = self.card_widgets.get(sid)
             if not widgets:
                 continue
+
+            update_btn = widgets.get("update_btn")
+            if update_btn is not None:
+                if "Update needed" in badge_text:
+                    update_btn.configure(
+                        state=tk.DISABLED if self._migration_running else tk.NORMAL,
+                        text="Updating…" if self._migration_running else "Update the database now",
+                    )
+                    if not update_btn.winfo_ismapped():
+                        update_btn.pack(anchor="w", pady=(6, 0))
+                elif update_btn.winfo_ismapped():
+                    update_btn.pack_forget()
 
             if badge_style == "RUNNING":
                 widgets["badge"].configure(

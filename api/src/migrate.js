@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import mysql from "mysql2/promise";
 import { MIGRATIONS } from "./migrationList.js";
+import { ensureDatabase } from "./ensure-database.js";
 
 /**
  * Sequential SQL migration runner for Amaya POS.
@@ -35,12 +36,17 @@ if (process.env.NODE_ENV === "production" && (dbUser === "root" || !dbPassword))
   );
 }
 
+const dbName = process.env.DB_NAME || "amaya";
+
+// A fresh clone has no database yet; create an empty one so the migrations build everything.
+await ensureDatabase();
+
 const connection = await mysql.createConnection({
   host: process.env.DB_HOST || "127.0.0.1",
   port: Number(process.env.DB_PORT || 3306),
   user: dbUser,
   password: dbPassword,
-  database: process.env.DB_NAME || "amaya",
+  database: dbName,
   timezone: "+08:00",
   multipleStatements: true,
 });
