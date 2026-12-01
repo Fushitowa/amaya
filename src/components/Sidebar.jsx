@@ -20,6 +20,7 @@ import {
   ShoppingBag,
   Tags,
   Trash2,
+  UserCog,
   Users,
   Utensils,
   Wallet,
@@ -131,6 +132,7 @@ const NAV_BY_ROLE = {
     {
       label: "MANAGEMENT",
       items: [
+        { key: "employees", to: "/admin/employees", label: "Employee Management", Icon: UserCog },
         { key: "categories", to: "/admin/categories", label: "Categories", Icon: Tags },
         { key: "reports", to: "/admin/reports", label: "Reports", Icon: BarChart2 },
         { key: "finances", to: "/admin/finances", label: "Finances", Icon: Landmark },

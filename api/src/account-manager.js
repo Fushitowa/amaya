@@ -252,6 +252,78 @@ export async function toggleCashier(cashierId) {
   }
 }
 
+// Tables whose rows only matter to the account itself. Deleting the account drops these rows too.
+const OWN_ROWS_TABLES = new Set(["notifications"]);
+
+// Every column in this database that points at users.id (found from the foreign keys), plus the
+// sales fact tables, which record the cashier without a foreign key.
+async function userReferenceColumns(connection) {
+  const [fkRows] = await connection.execute(
+    `SELECT TABLE_NAME AS tableName, COLUMN_NAME AS columnName
+       FROM information_schema.KEY_COLUMN_USAGE
+      WHERE TABLE_SCHEMA = DATABASE() AND REFERENCED_TABLE_NAME = 'users' AND REFERENCED_COLUMN_NAME = 'id'`
+  );
+  const [factRows] = await connection.execute(
+    `SELECT TABLE_NAME AS tableName, COLUMN_NAME AS columnName
+       FROM information_schema.COLUMNS
+      WHERE TABLE_SCHEMA = DATABASE() AND COLUMN_NAME = 'staff_id' AND TABLE_NAME LIKE 'sales%'`
+  );
+  const seen = new Set();
+  return [...fkRows, ...factRows].filter(({ tableName, columnName }) => {
+    const key = `${tableName}.${columnName}`;
+    if (OWN_ROWS_TABLES.has(tableName) || seen.has(key)) return false;
+    seen.add(key);
+    return /^[A-Za-z0-9_]+$/.test(tableName) && /^[A-Za-z0-9_]+$/.test(columnName);
+  });
+}
+
+// Permanently removes a cashier account, but only one that never did anything: no orders, shifts,
+// stock moves, payroll link or journal entries. Anyone with history must be disabled instead,
+// because deleting them would erase (or null out) who made those sales and records.
+export async function deleteCashier(cashierId) {
+  const id = Number(cashierId);
+  if (!Number.isSafeInteger(id) || id <= 0) {
+    throw statusError(400, "Invalid cashier ID.");
+  }
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [rows] = await connection.execute(
+      "SELECT id, display_name FROM users WHERE id = ? AND role = 'staff' LIMIT 1 FOR UPDATE",
+      [id]
+    );
+    const cashier = rows[0];
+    if (!cashier) throw statusError(404, "Cashier not found.");
+    const name = cashier.display_name || `Cashier ${cashier.id}`;
+
+    const columns = await userReferenceColumns(connection);
+    for (const { tableName, columnName } of columns) {
+      const [[hit]] = await connection.query(
+        `SELECT 1 AS found FROM \`${tableName}\` WHERE \`${columnName}\` = ? LIMIT 1`,
+        [id]
+      );
+      if (hit) {
+        throw statusError(
+          409,
+          `${name} already has records (sales, shifts or other history), so the account can't be deleted. Disable it instead — that blocks sign-in and keeps the history.`
+        );
+      }
+    }
+
+    await connection.execute("DELETE FROM users WHERE id = ? AND role = 'staff'", [id]);
+    await connection.commit();
+    return { success: true, id, message: `Cashier '${name}' was deleted.` };
+  } catch (error) {
+    await connection.rollback();
+    if (error?.errno === 1451) {
+      throw statusError(409, "This account is still linked to other records, so it can't be deleted. Disable it instead.");
+    }
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
+
 function readStdinPassword() {
   return new Promise((resolve, reject) => {
     let chunks = "";

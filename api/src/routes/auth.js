@@ -2,7 +2,7 @@ import { Router } from "express";
 import bcrypt from "bcryptjs";
 import pool from "../database.js";
 import { createAccessToken, requireAuth, requireRole } from "../middleware/auth.js";
-import { addCashier, renameCashier, setCashierPassword, toggleCashier } from "../account-manager.js";
+import { addCashier, deleteCashier, renameCashier, setCashierPassword, toggleCashier } from "../account-manager.js";
 
 const router = Router();
 const DUMMY_HASH = "$2a$12$e8Y5t1hKq9w2N7vU4jF.peGzL5fXb9qW0K8r3Z7Y2x8U1c4m6V8qS";
@@ -343,6 +343,15 @@ router.post("/cashiers/:id/toggle", requireAuth, requireRole("admin"), async (re
     response.json(res);
   } catch (err) {
     response.status(err.status || 400).json({ message: err.message });
+  }
+});
+
+router.delete("/cashiers/:id", requireAuth, requireRole("admin"), async (request, response) => {
+  try {
+    const res = await deleteCashier(request.params.id);
+    response.json(res);
+  } catch (err) {
+    response.status(err.status || 500).json({ message: err.status ? err.message : "Could not delete this cashier." });
   }
 });
 
