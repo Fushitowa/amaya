@@ -5,6 +5,7 @@ import Sidebar from "../../components/Sidebar.jsx";
 import { useSidebar } from "../../context/useSidebar.jsx";
 import { defaultBusinessSettings, formatBusinessTime, useBusiness } from "../../context/BusinessContext.jsx";
 import { apiRequest } from "../../utils/api.js";
+import SecurityShieldPanel from "../../components/SecurityShieldPanel.jsx";
 import { COST_TARGETS, PRIME_COST_GOAL, normalizeContributionSplit } from "../../../shared/costTargets.js";
 import { formatManilaTime, MANILA_TIMEZONE } from "../../../shared/manilaDate.js";
 import {
@@ -995,7 +996,7 @@ function AdminSettings() {
 										<header className="st-section-head">
 											<div>
 												<h2 id="st-security-title">Security</h2>
-												<p>Protect your administrator account and idle terminals.</p>
+												<p>Protect your administrator account and idle terminals, and see who tried to break in.</p>
 											</div>
 										</header>
 										<div className="st-group">
@@ -1013,6 +1014,7 @@ function AdminSettings() {
 													<option value={120}>After 2 hours</option>
 												</select>
 											</SettingRow>
+											<SecurityShieldPanel />
 										</div>
 									</section>
 

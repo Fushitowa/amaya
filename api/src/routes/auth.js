@@ -3,9 +3,57 @@ import bcrypt from "bcryptjs";
 import pool from "../database.js";
 import { createAccessToken, requireAuth, requireRole } from "../middleware/auth.js";
 import { addCashier, deleteCashier, renameCashier, setCashierPassword, toggleCashier } from "../account-manager.js";
+import {
+  accountLockRemainingMs,
+  addStrike,
+  noteAccountFailure,
+  noteAccountSuccess,
+  recordSecurityEvent,
+} from "../services/securityGuard.js";
 
 const router = Router();
 const DUMMY_HASH = "$2a$12$e8Y5t1hKq9w2N7vU4jF.peGzL5fXb9qW0K8r3Z7Y2x8U1c4m6V8qS";
+
+function minutesText(ms) {
+  const minutes = Math.max(1, Math.ceil(ms / 60_000));
+  return `${minutes} minute${minutes === 1 ? "" : "s"}`;
+}
+
+// An account locked by too many wrong passwords is refused before any password check, from every
+// address, so guesses spread across many IP addresses are slowed down too.
+function refuseIfLocked(response, accountKey) {
+  const remaining = accountLockRemainingMs(accountKey);
+  if (!remaining) return false;
+  response.set("Retry-After", String(Math.ceil(remaining / 1000)));
+  response.status(429).json({
+    message: `Too many wrong passwords for this account. Try again in ${minutesText(remaining)}.`,
+    code: "ACCOUNT_LOCKED",
+  });
+  return true;
+}
+
+async function refuseLogin(request, response, accountKey) {
+  const lockedMinutes = noteAccountFailure(accountKey);
+  await addStrike(request, "login_failed", `wrong password for ${accountKey}`);
+  if (lockedMinutes) {
+    await recordSecurityEvent(request, "account_locked", { detail: `${accountKey} locked for ${lockedMinutes} min` });
+    response.set("Retry-After", String(lockedMinutes * 60));
+    return response.status(429).json({
+      message: `Too many wrong passwords for this account. Try again in ${minutesText(lockedMinutes * 60_000)}.`,
+      code: "ACCOUNT_LOCKED",
+    });
+  }
+  return response.status(401).json({ message: "Invalid username or password." });
+}
+
+async function acceptLogin(request, response, accountKey, profile) {
+  noteAccountSuccess(accountKey);
+  await recordSecurityEvent(request, "login_success", {
+    detail: `${profile.role} ${profile.displayName}`,
+    userId: profile.id,
+  });
+  return response.json({ token: createAccessToken(profile), user: profile });
+}
 
 function isWithinBcryptLimit(password) {
   return Buffer.byteLength(String(password || ""), "utf8") <= 72;
@@ -73,14 +121,18 @@ router.post("/login", async (request, response) => {
   // 1. Staff Login: Username is 'staff' (case-insensitive: staff, STAFF, Staff)
   if (cleanUser === "staff") {
     let authenticatedStaff = null;
+    let accountKey = "staff-pool";
     if (hasTargetedCashierLookup(request.body)) {
       const target = await findActiveStaffTarget(request.body || {});
+      accountKey = target ? `cashier:${target.id}` : "cashier:unknown";
+      if (refuseIfLocked(response, accountKey)) return undefined;
       const targetHash = target ? target.password_hash : DUMMY_HASH;
       const match = await bcrypt.compare(password, targetHash);
       if (target && match) {
         authenticatedStaff = target;
       }
     } else {
+      if (refuseIfLocked(response, accountKey)) return undefined;
       const [staffRows] = await pool.execute(
         "SELECT id, username, display_name, password_hash, role, token_version, is_active FROM users WHERE role = 'staff' AND is_active = 1 ORDER BY id ASC"
       );
@@ -99,7 +151,7 @@ router.post("/login", async (request, response) => {
     }
 
     if (!authenticatedStaff) {
-      return response.status(401).json({ message: "Invalid username or password." });
+      return refuseLogin(request, response, accountKey);
     }
 
     const profile = {
@@ -109,11 +161,12 @@ router.post("/login", async (request, response) => {
       role: "staff",
       token_version: authenticatedStaff.token_version,
     };
-    return response.json({ token: createAccessToken(profile), user: profile });
+    return acceptLogin(request, response, accountKey, profile);
   }
 
   // 2. Admin Login: Username is 'admin' (case-insensitive)
   if (cleanUser === "admin") {
+    if (refuseIfLocked(response, "admin")) return undefined;
     const [adminRows] = await pool.execute(
       "SELECT id, username, display_name, password_hash, role, token_version, is_active FROM users WHERE role = 'admin' AND is_active = 1 LIMIT 1"
     );
@@ -121,7 +174,7 @@ router.post("/login", async (request, response) => {
     const targetHash = admin ? admin.password_hash : DUMMY_HASH;
     const passwordValid = await bcrypt.compare(password, targetHash);
     if (!admin || !passwordValid) {
-      return response.status(401).json({ message: "Invalid username or password." });
+      return refuseLogin(request, response, "admin");
     }
 
     const profile = {
@@ -131,10 +184,12 @@ router.post("/login", async (request, response) => {
       role: "admin",
       token_version: admin.token_version,
     };
-    return response.json({ token: createAccessToken(profile), user: profile });
+    return acceptLogin(request, response, "admin", profile);
   }
 
   // 3. Fallback: Lookup by specific username or display_name
+  const fallbackKey = `user:${cleanUser.slice(0, 60)}`;
+  if (refuseIfLocked(response, fallbackKey)) return undefined;
   const [rows] = await pool.execute(
     "SELECT id, username, display_name, password_hash, role, token_version, is_active FROM users WHERE (LOWER(username) = ? OR LOWER(display_name) = ?) LIMIT 1",
     [cleanUser, cleanUser],
@@ -143,7 +198,7 @@ router.post("/login", async (request, response) => {
   const targetHash = user ? user.password_hash : DUMMY_HASH;
   const passwordValid = await bcrypt.compare(password, targetHash);
   if (!user || !user.is_active || !passwordValid) {
-    return response.status(401).json({ message: "Invalid username or password." });
+    return refuseLogin(request, response, fallbackKey);
   }
 
   const profile = {
@@ -153,7 +208,7 @@ router.post("/login", async (request, response) => {
     role: user.role,
     token_version: user.token_version,
   };
-  return response.json({ token: createAccessToken(profile), user: profile });
+  return acceptLogin(request, response, fallbackKey, profile);
 });
 
 router.post("/switch-cashier", requireAuth, async (request, response) => {
@@ -191,6 +246,7 @@ router.post("/switch-cashier", requireAuth, async (request, response) => {
   }
 
   if (!authenticatedStaff) {
+    await addStrike(request, "cashier_switch_failed", `wrong cashier password from ${request.authUser.displayName}`);
     return response.status(403).json({ message: "Invalid cashier password." });
   }
 

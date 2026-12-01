@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { Router } from "express";
 import pool from "../database.js";
-import { parsePositiveIntId } from "../utils/validation.js";
+import { detectImageType, parsePositiveIntId } from "../utils/validation.js";
 
 const router = Router();
 const DATA_URI_RE = /^data:image\/(png|jpe?g|webp|gif);base64,([A-Za-z0-9+/=\s]+)$/i;
@@ -32,6 +32,11 @@ function sendMediaResponse(request, response, rawImage) {
     const subtype = match[1].toLowerCase() === "jpg" ? "jpeg" : match[1].toLowerCase();
     const base64Body = match[2].replace(/\s+/g, "");
     const buffer = Buffer.from(base64Body, "base64");
+    // Only serve bytes that really are the image type they are labelled as, so nothing stored
+    // before upload checks existed can be handed out as a disguised file.
+    if (detectImageType(buffer) !== subtype) {
+      return response.status(404).end();
+    }
     const etag = `"${createHash("sha256").update(buffer).digest("hex").slice(0, 16)}"`;
 
     response.set({

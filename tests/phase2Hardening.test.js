@@ -75,8 +75,18 @@ describe("Phase 2 Hardening Suite (P2-16 .. P2-19)", () => {
       () => validateImageUrl(`data:image/jpeg;base64,${"A".repeat(900_000)}`),
       (err) => err.status === 413,
     );
-    const resizedPhoto = `data:image/webp;base64,${"A".repeat(500_000)}`;
+    // "UklGRgAAAABXRUJQ" is a WEBP file signature (RIFF....WEBP); the rest is filler bytes.
+    const resizedPhoto = `data:image/webp;base64,UklGRgAAAABXRUJQ${"A".repeat(499_984)}`;
     assert.equal(validateImageUrl(resizedPhoto), resizedPhoto);
+    // The declared type is only a label: HTML or a JPEG labelled as PNG is refused.
+    assert.throws(
+      () => validateImageUrl(`data:image/png;base64,${Buffer.from("<html><script>alert(1)</script></html>").toString("base64")}`),
+      (err) => err.status === 400 && /not a real PNG/i.test(err.message),
+    );
+    assert.throws(
+      () => validateImageUrl(`data:image/png;base64,${Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70]).toString("base64")}`),
+      (err) => err.status === 400,
+    );
     const tinyPng = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB";
     assert.equal(validateImageUrl(tinyPng), tinyPng);
     assert.equal(validateImageUrl("https://cdn.example.com/latte.webp"), "https://cdn.example.com/latte.webp");

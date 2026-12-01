@@ -63,4 +63,5 @@ export const MIGRATIONS = [
   "057_ledger_balance_cache.sql",
   "058_sales_day_facts.sql",
   "059_payment_transactions.sql",
+  "060_security_guard.sql",
 ];

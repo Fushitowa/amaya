@@ -20,6 +20,15 @@ import mediaRoutes from "./routes/media.js";
 import changesRoutes from "./routes/changes.js";
 import paymentRoutes from "./routes/payments.js";
 import webhookRoutes from "./routes/webhooks.js";
+import securityRoutes from "./routes/security.js";
+import {
+  addStrike,
+  attackProbeGuard,
+  ipGuard,
+  loadBlocks,
+  purgeSecurityData,
+  rateLimitHandler,
+} from "./services/securityGuard.js";
 import { sweepExpiredGatewayPayments } from "./services/paymentSettlementService.js";
 import { markChanged, markChangedOnWrite } from "./utils/changeFeed.js";
 import { refreshLedgerBalanceCache } from "./utils/ledgerBalanceCache.js";
@@ -47,6 +56,10 @@ app.use(cors({
   origin: allowedOrigins,
   exposedHeaders: ["X-Export-Truncated", "X-Export-Total", "X-Export-Count"],
 }));
+// Blocked addresses are refused before any route runs (after CORS, so the portal can show the
+// reason); attack probes are answered with a plain 404 and their sender is blocked.
+app.use(ipGuard);
+app.use(attackProbeGuard);
 
 // PayMongo signs the raw request body, so its webhook is mounted before any JSON parser.
 app.use("/api/webhooks", webhookRoutes);
@@ -79,44 +92,27 @@ app.get("/api/health", async (_request, response) => {
   }
 });
 
-const loginLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: process.env.NODE_ENV === "test" ? 1000 : (process.env.NODE_ENV === "production" ? 10 : 15),
+// Every limiter answers a refused request through rateLimitHandler, which also counts it as a strike
+// against the sender's address (enough of them blocks the address).
+const limiter = (windowMs, limits) => rateLimit({
+  windowMs,
+  limit: process.env.NODE_ENV === "test" ? limits.test : (process.env.NODE_ENV === "production" ? limits.production : limits.development),
   standardHeaders: "draft-8",
   legacyHeaders: false,
+  handler: rateLimitHandler,
 });
-const revertAuthLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: process.env.NODE_ENV === "test" ? 1000 : (process.env.NODE_ENV === "production" ? 15 : 30),
-  standardHeaders: "draft-8",
-  legacyHeaders: false,
-});
-const changePasswordLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: process.env.NODE_ENV === "test" ? 1000 : (process.env.NODE_ENV === "production" ? 10 : 15),
-  standardHeaders: "draft-8",
-  legacyHeaders: false,
-});
-const decisionsLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: process.env.NODE_ENV === "test" ? 1000 : (process.env.NODE_ENV === "production" ? 30 : 60),
-  standardHeaders: "draft-8",
-  legacyHeaders: false,
-});
-const exportCsvLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: process.env.NODE_ENV === "test" ? 1000 : (process.env.NODE_ENV === "production" ? 20 : 40),
-  standardHeaders: "draft-8",
-  legacyHeaders: false,
-});
+const loginLimiter = limiter(15 * 60 * 1000, { test: 1000, production: 10, development: 15 });
+const revertAuthLimiter = limiter(15 * 60 * 1000, { test: 1000, production: 15, development: 30 });
+const changePasswordLimiter = limiter(15 * 60 * 1000, { test: 1000, production: 10, development: 15 });
+const decisionsLimiter = limiter(15 * 60 * 1000, { test: 1000, production: 30, development: 60 });
+const exportCsvLimiter = limiter(15 * 60 * 1000, { test: 1000, production: 20, development: 40 });
 // The login screen loads the cashier tiles on every visit, so they get their own limiter rather
 // than spending login attempts.
-const cashierTilesLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: process.env.NODE_ENV === "test" ? 1000 : (process.env.NODE_ENV === "production" ? 120 : 240),
-  standardHeaders: "draft-8",
-  legacyHeaders: false,
-});
+const cashierTilesLimiter = limiter(15 * 60 * 1000, { test: 1000, production: 120, development: 240 });
+// Overall ceiling per address. Each open portal tab polls /api/changes every 4 s (75 requests per
+// 5 minutes), so 1500 leaves room for a whole store of devices sharing one internet address.
+const apiLimiter = limiter(5 * 60 * 1000, { test: 100000, production: 1500, development: 5000 });
+app.use("/api", apiLimiter);
 app.get("/api/auth/cashier-tiles", cashierTilesLimiter);
 app.post("/api/auth/login", loginLimiter);
 app.post("/api/auth/switch-cashier", loginLimiter);
@@ -143,9 +139,22 @@ app.use("/api/finances", financesRoutes);
 app.use("/api/payroll", payrollRoutes);
 app.use("/api/media", mediaRoutes);
 app.use("/api/payments", paymentRoutes);
+app.use("/api/security", securityRoutes);
 
+// A miss under a real API section is usually a portal newer than this server (deploy skew), so only
+// misses outside the API's sections count as someone scanning for hidden pages.
+const API_SECTIONS = new Set([
+  "health", "webhooks", "changes", "auth", "menu", "orders", "inventory", "settings", "notifications",
+  "archive", "decisions", "sessions", "reports", "finances", "payroll", "media", "payments", "security",
+]);
+const HARMLESS_MISSES = /^\/(?:favicon\.ico|robots\.txt|apple-touch-icon[\w.-]*\.png|\.well-known\/[\w./-]*)$/i;
 app.use((request, response) => {
-  response.status(404).json({ message: `Route not found: ${request.method} ${request.path}` });
+  const [, first, section] = request.path.split("/");
+  const knownSection = first === "api" && API_SECTIONS.has(section);
+  if (!knownSection && !HARMLESS_MISSES.test(request.path)) {
+    addStrike(request, "unknown_route", `${request.method} ${request.path.slice(0, 120)}`).catch(() => {});
+  }
+  response.status(404).json({ message: knownSection ? `Route not found: ${request.method} ${request.path}` : "Not found." });
 });
 
 app.use((error, _request, response, _next) => {
@@ -174,6 +183,9 @@ const server = app.listen(port, () => {
     })
     .catch((error) => console.warn("Could not check database migrations:", error.message));
   const runBackgroundMonitors = () => {
+    // Pick up blocks from the database (survives restarts) and drop old security records.
+    loadBlocks().catch(() => {});
+    purgeSecurityData().catch(() => {});
     runInventoryAlertCheck()
       .then(({ inactiveAlerts }) => {
         if (!inactiveAlerts) return;

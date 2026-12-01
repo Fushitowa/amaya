@@ -1,5 +1,6 @@
 import jwt from "jsonwebtoken";
 import pool from "../database.js";
+import { noteInvalidToken, recordSecurityEvent } from "../services/securityGuard.js";
 
 const tokenSecret = () => {
   const secret = (process.env.JWT_SECRET || "").trim();
@@ -37,7 +38,8 @@ export async function requireAuth(request, response, next) {
       audience: "amaya-web",
       algorithms: ["HS256"],
     });
-  } catch {
+  } catch (error) {
+    noteInvalidToken(request, token, error);
     return response.status(401).json({ message: "Your session has expired. Please sign in again." });
   }
   const [rows] = await pool.execute(
@@ -62,6 +64,11 @@ export async function requireAuth(request, response, next) {
 export function requireRole(...roles) {
   return (request, response, next) => {
     if (!request.authUser || !roles.includes(request.authUser.role)) {
+      if (request.authUser) {
+        recordSecurityEvent(request, "forbidden", {
+          detail: `${request.authUser.displayName || request.authUser.role} tried an ${roles.join("/")}-only action`,
+        });
+      }
       return response.status(403).json({ message: "You do not have permission to perform this action." });
     }
     return next();
@@ -92,7 +99,8 @@ export async function optionalAuth(request, _response, next) {
             role: user.role,
           }
         : null;
-    } catch {
+    } catch (error) {
+      noteInvalidToken(request, token, error);
       request.authUser = null;
     }
   }

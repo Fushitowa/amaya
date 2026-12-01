@@ -50,6 +50,30 @@ export function parsePositiveIntId(rawValue, label = "ID") {
  * The admin UI shrinks photos before upload (src/utils/imageResize.js).
  */
 export const MAX_IMAGE_BYTES = 600 * 1024;
+
+/**
+ * The real format of image bytes from their file signature ("magic bytes"), or null. The declared
+ * type of an upload is just a label the sender chose (OWASP File Upload Cheat Sheet), so a stored
+ * image must also start with the signature of the format it claims to be.
+ */
+export function detectImageType(bytes) {
+  if (!bytes || bytes.length < 3) return null;
+  if (bytes.length >= 8 && bytes[0] === 0x89 && bytes.subarray(1, 4).toString("latin1") === "PNG"
+    && bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a) return "png";
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "jpeg";
+  const head6 = bytes.subarray(0, 6).toString("latin1");
+  if (head6 === "GIF87a" || head6 === "GIF89a") return "gif";
+  if (bytes.length >= 12 && bytes.subarray(0, 4).toString("latin1") === "RIFF"
+    && bytes.subarray(8, 12).toString("latin1") === "WEBP") return "webp";
+  return null;
+}
+
+/** Whether base64 image data really is the declared png/jpg/jpeg/gif/webp format. */
+export function base64ImageMatchesType(declaredType, base64) {
+  const declared = String(declaredType).toLowerCase() === "jpg" ? "jpeg" : String(declaredType).toLowerCase();
+  const head = Buffer.from(String(base64).replace(/\s+/g, "").slice(0, 32), "base64");
+  return detectImageType(head) === declared;
+}
 const MAX_IMAGE_DATA_URI_LENGTH = 850_000;
 const TOO_LARGE_MESSAGE = "is too large to save (limit about 600 KB). Use a smaller or more compressed photo.";
 
@@ -83,6 +107,9 @@ export function validateImageUrl(
     const decodedBytes = Math.max(0, Math.floor((base64Clean.length * 3) / 4) - padding);
     if (decodedBytes > maxBytes) {
       throw httpError(413, `${label} ${TOO_LARGE_MESSAGE}`);
+    }
+    if (!base64ImageMatchesType(dataUriMatch[1], base64Clean)) {
+      throw httpError(400, `${label} is not a real ${dataUriMatch[1].toUpperCase()} picture. Upload an actual PNG, JPG, WEBP, or GIF photo.`);
     }
     return image;
   }

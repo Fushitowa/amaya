@@ -39,6 +39,7 @@ import {
 } from "../services/salesSql.js";
 import { factRangeSql, liveRangeSql, readWithSalesFacts } from "../services/salesFactsService.js";
 import { countMovementsByUser } from "../utils/movementCounts.js";
+import { recordSecurityEvent } from "../services/securityGuard.js";
 
 const router = Router();
 
@@ -1490,6 +1491,8 @@ router.get("/export.csv", requireAuth, requireRole("admin"), async (request, res
   response.setHeader("X-Export-Truncated", totalCount > exportedCount ? "true" : "false");
   response.setHeader("X-Export-Total", String(totalCount));
   response.setHeader("X-Export-Count", String(exportedCount));
+  response.setHeader("Cache-Control", "no-store");
+  await recordSecurityEvent(request, "data_export", { detail: `${exportType} report, ${exportedCount} rows` });
   response.send(csvContent);
 });
 
