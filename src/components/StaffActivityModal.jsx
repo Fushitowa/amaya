@@ -720,7 +720,6 @@ function StaffActivityModal({
                           <option value="All">All Payments</option>
                           <option value="Cash">Cash</option>
                           <option value="GCash">GCash</option>
-                          <option value="Card">Card</option>
                         </select>
                       </div>
 

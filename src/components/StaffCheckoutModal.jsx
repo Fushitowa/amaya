@@ -16,7 +16,6 @@ import "../assets/css/staff/staff-checkout.css";
 const PAYMENT_METHODS = [
   { id: "Cash", label: "Cash", hint: "Bills and coins", icon: cashIcon },
   { id: "GCash", label: "GCash", hint: "They scan your QR", icon: gcashIcon },
-  { id: "Card", label: "Card", hint: "Tap or swipe", icon: null },
 ];
 
 const SERVICE_TYPES = [

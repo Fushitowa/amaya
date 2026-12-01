@@ -43,6 +43,9 @@ import "../../assets/css/sidebar.css";
 import "../../assets/css/sidebar-collapse.css";
 import "../../assets/css/staff/staff-menu-paper.css";
 
+// A product card turns red when this many servings or fewer are left.
+const LOW_STOCK_LEFT = 5;
+
 const categoryTitles = {
   all: "All Items",
   "foods / snacks": "Foods & Snacks",
@@ -219,6 +222,26 @@ function StaffMenu() {
   }, [allFormattedProducts, products]);
 
   const isItemOutOfStock = (item) => outOfStockSet.has(item.id);
+
+  // How many more of each product's default size can still be sold, after what is already in the
+  // current order. Uses the same ingredient math as Quick Add, so the number matches what the
+  // cashier is allowed to add. Infinity means the product has no stock limit to show.
+  const stockLeftById = useMemo(() => {
+    const left = new Map();
+    allFormattedProducts.forEach((item) => {
+      const defaultSizeLabel = getDefaultProductSize(item)?.label || "Regular";
+      const check = canFulfillCartAddition({
+        cartItems: order,
+        catalogProducts: products,
+        targetProduct: item,
+        sizeLabel: defaultSizeLabel,
+        addons: [],
+        addQuantity: 1,
+      });
+      left.set(item.id, Math.max(0, Number(check.maxAdditionalQty)));
+    });
+    return left;
+  }, [allFormattedProducts, order, products]);
 
   const pendingOrderCount = useMemo(
     () => orders.filter((o) => o.status === "Pending").length,
@@ -590,6 +613,9 @@ function StaffMenu() {
             visibleItems.map((item, index) => {
               const isOutOfStock = isItemOutOfStock(item);
               const inCartQty = cartQtyByProduct.get(item.id) || 0;
+              const stockLeft = stockLeftById.get(item.id);
+              const showStockLeft = !isOutOfStock && Number.isFinite(stockLeft);
+              const isLowStock = showStockLeft && stockLeft <= LOW_STOCK_LEFT;
 
               return (
                 <article
@@ -653,6 +679,15 @@ function StaffMenu() {
                     >
                       {item.description || "Freshly prepared café signature item."}
                     </p>
+
+                    {showStockLeft ? (
+                      <p
+                        className={`staff-menu-card-stock${isLowStock ? " is-low" : ""}`}
+                        title={inCartQty > 0 ? "Left after the items already in this order" : "Servings left in stock"}
+                      >
+                        <strong>{stockLeft}</strong> left{isLowStock ? " · low stock" : ""}
+                      </p>
+                    ) : null}
 
                     <div
                       className="staff-menu-card-actions"

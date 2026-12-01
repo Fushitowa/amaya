@@ -9,7 +9,8 @@ import { factRangeSql, liveRangeSql, readWithSalesFacts } from "./salesFactsServ
 export const selectRecipe = (sizeRecipe, baseRecipe) => (sizeRecipe.length ? sizeRecipe : baseRecipe);
 export const ORDER_FLOW = ["Pending", "Preparing", "Completed"];
 export const VALID_ORDER_STATUSES = new Set(["Pending", "Preparing", "Completed", "Cancelled"]);
-export const PAYMENT_METHODS = ["Cash", "GCash", "Card"];
+// The store accepts Cash and GCash only. "Card" stays in the database ENUM so old orders remain readable.
+export const PAYMENT_METHODS = ["Cash", "GCash"];
 export const ORDER_TYPES = ["Counter", "Takeout", "Dine-in"];
 
 export function formatManilaOrderStamp(date = new Date()) {

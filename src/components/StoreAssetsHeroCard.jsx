@@ -472,9 +472,9 @@ export default function StoreAssetsHeroCard() {
               <span className="store-assets-total-amount">
                 {loading ? "Calculating..." : peso(summary.totalConfirmedMoney ?? summary.totalLiquidAssets ?? 0)}
               </span>
-              <span className="store-assets-tag">
+              <span className="store-assets-tag" title="The money shown here adds up exactly with your recorded transactions.">
                 <CheckCircle2 size={13} />
-                Audited Ledger Parity
+                Matches your records
               </span>
               {!loading && unconfirmedCounterCash > 0 && (
                 <div className="store-assets-unconfirmed-callout" role="status">

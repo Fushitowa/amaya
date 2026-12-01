@@ -1719,3 +1719,37 @@
     background: var(--rust);
   }
 }
+
+/* --------------------------------------------------------------- stock left */
+
+.staff-menu-page.pos-paper .staff-menu-card-stock {
+  margin: 0;
+  color: var(--ink-soft);
+  font-family: var(--font-receipt);
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.staff-menu-page.pos-paper .staff-menu-card-stock strong {
+  color: var(--ink);
+  font-size: 14px;
+}
+
+.staff-menu-page.pos-paper .staff-menu-card-stock.is-low,
+.staff-menu-page.pos-paper .staff-menu-card-stock.is-low strong {
+  color: #b42318;
+}
+
+.staff-menu-page.pos-paper.dark-mode .staff-menu-card-stock {
+  color: #d8c4a6;
+}
+
+.staff-menu-page.pos-paper.dark-mode .staff-menu-card-stock strong {
+  color: #f6e7cf;
+}
+
+.staff-menu-page.pos-paper.dark-mode .staff-menu-card-stock.is-low,
+.staff-menu-page.pos-paper.dark-mode .staff-menu-card-stock.is-low strong {
+  color: #ff8a7a;
+}

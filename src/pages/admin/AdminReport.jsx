@@ -122,7 +122,8 @@ function PaymentSplit({ cash, gcash, card }) {
   const parts = [
     { key: "cash", label: "Cash", value: Number(cash || 0) },
     { key: "gcash", label: "GCash", value: Number(gcash || 0) },
-    { key: "card", label: "Card", value: Number(card || 0) },
+    // Card is no longer accepted; it only shows up if old orders used it.
+    ...(Number(card || 0) > 0 ? [{ key: "card", label: "Card", value: Number(card) }] : []),
   ];
   const total = parts.reduce((sum, part) => sum + part.value, 0);
   return (
@@ -179,7 +180,7 @@ const MOVEMENT_FILTERS = [
 ];
 
 const ORDER_STATUS_FILTERS = ["All", "Pending", "Preparing", "Completed", "Cancelled"];
-const PAYMENT_METHOD_FILTERS = ["All", "Cash", "GCash", "Card"];
+const PAYMENT_METHOD_FILTERS = ["All", "Cash", "GCash"];
 
 // Rows per page in the two history panels. Used for both the request and the page count.
 const LEDGER_PAGE_SIZE = 10;
