@@ -18,6 +18,9 @@ import financesRoutes from "./routes/finances.js";
 import payrollRoutes from "./routes/payroll.js";
 import mediaRoutes from "./routes/media.js";
 import changesRoutes from "./routes/changes.js";
+import paymentRoutes from "./routes/payments.js";
+import webhookRoutes from "./routes/webhooks.js";
+import { sweepExpiredGatewayPayments } from "./services/paymentSettlementService.js";
 import { markChanged, markChangedOnWrite } from "./utils/changeFeed.js";
 import { refreshLedgerBalanceCache } from "./utils/ledgerBalanceCache.js";
 import { refreshSalesDayFacts } from "./services/salesFactsService.js";
@@ -44,6 +47,9 @@ app.use(cors({
   origin: allowedOrigins,
   exposedHeaders: ["X-Export-Truncated", "X-Export-Total", "X-Export-Count"],
 }));
+
+// PayMongo signs the raw request body, so its webhook is mounted before any JSON parser.
+app.use("/api/webhooks", webhookRoutes);
 
 const largeJsonParser = express.json({ limit: "9mb" });
 const defaultJsonParser = express.json({ limit: "1mb" });
@@ -135,6 +141,7 @@ app.use("/api/reports", reportRoutes);
 app.use("/api/finances", financesRoutes);
 app.use("/api/payroll", payrollRoutes);
 app.use("/api/media", mediaRoutes);
+app.use("/api/payments", paymentRoutes);
 
 app.use((request, response) => {
   response.status(404).json({ message: `Route not found: ${request.method} ${request.path}` });
@@ -198,6 +205,13 @@ const server = app.listen(port, () => {
     // Fold finished stock movements into per-day counts (migration 058) for the staff report.
     refreshMovementCounts()
       .catch((error) => console.warn("Stock movement counts refresh failed:", error.message));
+    // GCash QR payments (migration 059): settle or close QRs whose time ran out, in case a
+    // webhook was missed. Quietly skipped until 059 is applied.
+    sweepExpiredGatewayPayments()
+      .then(({ closed = 0, settled = 0 } = {}) => {
+        if (closed || settled) console.log(`GCash payment sweep: ${settled} settled, ${closed} closed.`);
+      })
+      .catch((error) => console.warn("GCash payment sweep failed:", error.message));
   };
   runBackgroundMonitors();
   monitorInterval = setInterval(runBackgroundMonitors, 60_000);

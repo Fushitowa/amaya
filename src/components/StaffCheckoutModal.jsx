@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { CreditCard, Printer, X } from "lucide-react";
+import { CheckCircle2, CreditCard, Printer, QrCode, X } from "lucide-react";
 
 import cashIcon from "../assets/images/icon/cash.svg";
 import gcashIcon from "../assets/images/icon/gcash.svg";
@@ -28,6 +28,14 @@ const SERVICE_TYPES = [
 const QUICK_CASH = [50, 100, 200, 500, 1000];
 
 const peso = (value) => `₱${Number(value || 0).toFixed(2)}`;
+
+const GCASH_POLL_MS = 3000;
+const PAID_PAUSE_MS = 1200;
+
+function formatCountdown(totalSeconds) {
+  const safe = Math.max(0, Math.floor(totalSeconds));
+  return `${Math.floor(safe / 60)}:${String(safe % 60).padStart(2, "0")}`;
+}
 
 // The POS terminal name staff set in Staff Settings; saved on the order so the receipt shows it.
 function readStationName() {
@@ -60,7 +68,7 @@ export default function StaffCheckoutModal({
   onClose,
 }) {
   const navigate = useNavigate();
-  const { addOrder } = useOrders() || {};
+  const { addOrder, fetchOrderDetails, refreshOrders } = useOrders() || {};
   const { user } = useAuth() || {};
   const { businessSettings } = useBusiness() || {};
 
@@ -86,6 +94,15 @@ export default function StaffCheckoutModal({
   const [sessionError, setSessionError] = useState("");
   const [noteGuardWarning, setNoteGuardWarning] = useState("");
   const [noteGuardAcknowledged, setNoteGuardAcknowledged] = useState(false);
+  // GCash through PayMongo QR Ph: when the server has it on, GCash shows a QR and waits for
+  // PayMongo to confirm the payment instead of trusting the cashier's "Paid" press.
+  const [gcashGatewayEnabled, setGcashGatewayEnabled] = useState(false);
+  const [gcashPayment, setGcashPayment] = useState(null);
+  const [gcashSecondsLeft, setGcashSecondsLeft] = useState(0);
+  const [gcashCancelArmed, setGcashCancelArmed] = useState(false);
+  const [gcashBusy, setGcashBusy] = useState(false);
+  const [gcashError, setGcashError] = useState("");
+  const gcashReceiptContextRef = useRef(null);
   const orderRequestIdRef = useRef(null);
   const dialogRef = useRef(null);
   const cashInputRef = useRef(null);
@@ -122,6 +139,57 @@ export default function StaffCheckoutModal({
     };
   }, [syncSession]);
 
+  // ------------------------------------------------------- GCash gateway
+  useEffect(() => {
+    let active = true;
+    apiRequest("/payments/config")
+      .then((res) => {
+        if (active) setGcashGatewayEnabled(Boolean(res?.gcashGatewayEnabled));
+      })
+      .catch(() => {
+        if (active) setGcashGatewayEnabled(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const gcashPaymentId = gcashPayment?.paymentId ?? null;
+  const gcashStatus = gcashPayment?.status ?? null;
+  const gcashWaiting = gcashStatus === "pending";
+
+  // Ask the server every few seconds; it re-checks PayMongo while the QR is open.
+  useEffect(() => {
+    if (!gcashPaymentId || gcashStatus !== "pending") return undefined;
+    let stopped = false;
+    let timer;
+    const tick = async () => {
+      try {
+        const res = await apiRequest(`/payments/${encodeURIComponent(gcashPaymentId)}`);
+        if (stopped) return;
+        setGcashPayment((prev) => (prev && prev.paymentId === res?.paymentId ? { ...prev, ...res } : prev));
+      } catch {
+        // A missed poll is fine: the next one (or the server's sweep) catches up.
+      }
+      if (!stopped) timer = window.setTimeout(tick, GCASH_POLL_MS);
+    };
+    timer = window.setTimeout(tick, GCASH_POLL_MS);
+    return () => {
+      stopped = true;
+      window.clearTimeout(timer);
+    };
+  }, [gcashPaymentId, gcashStatus]);
+
+  // Countdown to the QR's expiry.
+  const gcashExpiresAt = gcashPayment?.expiresAt ?? null;
+  useEffect(() => {
+    if (!gcashExpiresAt || gcashStatus !== "pending") return undefined;
+    const update = () => setGcashSecondsLeft((new Date(gcashExpiresAt).getTime() - Date.now()) / 1000);
+    update();
+    const timer = window.setInterval(update, 1000);
+    return () => window.clearInterval(timer);
+  }, [gcashExpiresAt, gcashStatus]);
+
   // ------------------------------------------------- focus, Escape, restore
   useEffect(() => {
     const previouslyFocused = document.activeElement;
@@ -132,9 +200,11 @@ export default function StaffCheckoutModal({
     };
   }, []);
 
+  // While a GCash QR is open the order is saved and its stock held: cancel the QR to leave.
+  const gcashLocked = gcashWaiting || gcashStatus === "paid" || gcashBusy;
   const requestClose = useCallback(() => {
-    if (!isSubmitting) onClose?.();
-  }, [isSubmitting, onClose]);
+    if (!isSubmitting && !gcashLocked) onClose?.();
+  }, [gcashLocked, isSubmitting, onClose]);
 
   const handleDialogKeyDown = (event) => {
     if (event.key === "Escape") {
@@ -199,6 +269,7 @@ export default function StaffCheckoutModal({
   );
 
   const canConfirm = order.length > 0 && !isShort && !isSubmitting && !shiftGateBlocked;
+  const useGcashGateway = selectedPayment === "GCash" && gcashGatewayEnabled;
 
   // ---------------------------------------------------------------- save
   const handleConfirmOrder = async () => {
@@ -244,21 +315,43 @@ export default function StaffCheckoutModal({
     }
 
     const stationName = readStationName();
+    const orderPayload = {
+      items: order,
+      customerName: customerName.trim() || "Walk-in Customer",
+      type: orderType,
+      paymentMethod: selectedPayment,
+      discountLabel: activeDiscountPreset ? activeDiscountPreset.label : undefined,
+      cashTendered: isCash ? tenderedAmount : grandTotal,
+      notes: combinedNotes || undefined,
+      stationName,
+      clientRequestId: orderRequestIdRef.current,
+    };
+
+    if (useGcashGateway) {
+      try {
+        const res = await apiRequest("/payments/gcash", {
+          method: "POST",
+          body: JSON.stringify(orderPayload),
+        });
+        gcashReceiptContextRef.current = { combinedNotes, stationName };
+        setGcashCancelArmed(false);
+        setGcashError("");
+        setGcashPayment(res);
+        window.dispatchEvent(new CustomEvent("amaya:stock-mutated"));
+      } catch (error) {
+        setSubmitError(error?.message || "The GCash QR couldn't be made. Check the internet connection, then try again.");
+      } finally {
+        // A failed QR releases its order on the server, so the next try is a new order.
+        orderRequestIdRef.current = null;
+        setIsSubmitting(false);
+      }
+      return;
+    }
 
     let savedOrder;
     if (addOrder) {
       try {
-        savedOrder = await addOrder({
-          items: order,
-          customerName: customerName.trim() || "Walk-in Customer",
-          type: orderType,
-          paymentMethod: selectedPayment,
-          discountLabel: activeDiscountPreset ? activeDiscountPreset.label : undefined,
-          cashTendered: isCash ? tenderedAmount : grandTotal,
-          notes: combinedNotes || undefined,
-          stationName,
-          clientRequestId: orderRequestIdRef.current,
-        });
+        savedOrder = await addOrder(orderPayload);
         orderRequestIdRef.current = null;
       } catch (error) {
         setIsSubmitting(false);
@@ -271,6 +364,10 @@ export default function StaffCheckoutModal({
       orderRequestIdRef.current = null;
     }
 
+    goToReceipt(savedOrder, { combinedNotes, stationName });
+  };
+
+  function goToReceipt(savedOrder, { combinedNotes, stationName }) {
     const orderId = savedOrder?.id || `AM-${String(Date.now()).slice(-6)}`;
     const num = (value, fallback) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
     const persistedTotal = num(savedOrder?.total, grandTotal);
@@ -297,6 +394,58 @@ export default function StaffCheckoutModal({
         notes: combinedNotes || undefined,
       },
     });
+  }
+
+  // PayMongo confirmed the payment: show the tick, then go to the receipt with the saved order.
+  useEffect(() => {
+    if (gcashStatus !== "paid" || !gcashPayment?.orderNumber) return undefined;
+    let active = true;
+    const orderNumber = gcashPayment.orderNumber;
+    const timer = window.setTimeout(async () => {
+      const saved = fetchOrderDetails
+        ? await fetchOrderDetails(orderNumber).catch(() => null)
+        : null;
+      if (!active) return;
+      refreshOrders?.();
+      window.dispatchEvent(new CustomEvent("amaya:stock-mutated"));
+      goToReceipt(saved, gcashReceiptContextRef.current || { combinedNotes: "", stationName: readStationName() });
+    }, PAID_PAUSE_MS);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+    // goToReceipt reads current render values; this runs once per settled payment.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gcashStatus, gcashPayment?.orderNumber]);
+
+  const handleCancelGcash = async () => {
+    if (!gcashPaymentId) return;
+    if (!gcashCancelArmed) {
+      setGcashCancelArmed(true);
+      return;
+    }
+    setGcashBusy(true);
+    setGcashError("");
+    try {
+      const res = await apiRequest(`/payments/${encodeURIComponent(gcashPaymentId)}/cancel`, {
+        method: "POST",
+        body: "{}",
+      });
+      setGcashPayment((prev) => (prev ? { ...prev, ...res } : prev));
+      window.dispatchEvent(new CustomEvent("amaya:stock-mutated"));
+    } catch (error) {
+      setGcashError(error?.message || "The QR couldn't be cancelled. Try again.");
+    } finally {
+      setGcashCancelArmed(false);
+      setGcashBusy(false);
+    }
+  };
+
+  // Leave the closed QR screen and go back to the payment choices (a new QR is a new order).
+  const resetGcashPayment = () => {
+    setGcashPayment(null);
+    setGcashCancelArmed(false);
+    setGcashError("");
   };
 
   // -------------------------------------------------------------- render
@@ -309,6 +458,7 @@ export default function StaffCheckoutModal({
   let confirmHint = "";
   if (isShort) confirmHint = `They still need to pay ${peso(shortBy)}.`;
   else if (shiftGateBlocked) confirmHint = "Open your shift to take payment.";
+  else if (useGcashGateway) confirmHint = "The order is saved when the QR appears. It's paid only once GCash confirms.";
   else if (!isCash) confirmHint = `Check the ${selectedPayment} payment went through first.`;
 
   return (
@@ -328,11 +478,24 @@ export default function StaffCheckoutModal({
               {totalItems} item{totalItems === 1 ? "" : "s"} for {customerName.trim() || "a walk-in customer"}
             </p>
           </div>
-          <button type="button" className="pos-checkout-close" onClick={requestClose} aria-label="Close and go back to the order" disabled={isSubmitting}>
+          <button type="button" className="pos-checkout-close" onClick={requestClose} aria-label="Close and go back to the order" disabled={isSubmitting || gcashLocked}>
             <X size={20} strokeWidth={2.2} aria-hidden="true" />
           </button>
         </header>
 
+        {gcashPayment ? (
+          <GcashQrPanel
+            payment={gcashPayment}
+            secondsLeft={gcashSecondsLeft}
+            cancelArmed={gcashCancelArmed}
+            busy={gcashBusy}
+            error={gcashError}
+            onCancel={handleCancelGcash}
+            onKeepWaiting={() => setGcashCancelArmed(false)}
+            onBack={resetGcashPayment}
+          />
+        ) : (
+        <>
         <div className="pos-checkout-body">
           <div className="pos-checkout-steps">
             {(blockingMessage || submitError || noteGuardWarning) && (
@@ -459,6 +622,12 @@ export default function StaffCheckoutModal({
                   </div>
                 </div>
               </section>
+            ) : useGcashGateway ? (
+              <section className="pos-step pos-step-nocash" aria-live="polite">
+                <p>
+                  Press <strong>Show GCash QR</strong>. The customer scans it with GCash and pays <strong>{peso(grandTotal)}</strong>. The receipt opens by itself once the payment arrives.
+                </p>
+              </section>
             ) : (
               <section className="pos-step pos-step-nocash" aria-live="polite">
                 <p>
@@ -525,12 +694,91 @@ export default function StaffCheckoutModal({
           <div className="pos-foot-right">
             {confirmHint && <span className="pos-foot-hint">{confirmHint}</span>}
             <button type="button" className="pos-btn-primary" onClick={handleConfirmOrder} disabled={!canConfirm}>
-              <Printer size={18} strokeWidth={2.2} aria-hidden="true" />
-              {isSubmitting ? "Saving order…" : `Paid ${peso(grandTotal)}, print receipt`}
+              {useGcashGateway
+                ? <QrCode size={18} strokeWidth={2.2} aria-hidden="true" />
+                : <Printer size={18} strokeWidth={2.2} aria-hidden="true" />}
+              {isSubmitting
+                ? useGcashGateway ? "Making QR…" : "Saving order…"
+                : useGcashGateway ? `Show GCash QR · ${peso(grandTotal)}` : `Paid ${peso(grandTotal)}, print receipt`}
             </button>
           </div>
         </footer>
+        </>
+        )}
       </div>
+    </div>
+  );
+}
+
+function GcashQrPanel({ payment, secondsLeft, cancelArmed, busy, error, onCancel, onKeepWaiting, onBack }) {
+  const { status } = payment;
+  const closed = status === "expired" || status === "cancelled" || status === "failed";
+
+  return (
+    <div className="pos-gcash" aria-live="polite">
+      {status === "pending" && (
+        <>
+          <div className="pos-gcash-qr">
+            {payment.qrImageDataUri
+              ? <img src={payment.qrImageDataUri} alt={`GCash QR code for ${peso(payment.amount)}`} />
+              : <p>The QR can't be shown again here. Cancel it and make a new one.</p>}
+          </div>
+          <div className="pos-gcash-info">
+            <h3>Ask them to scan with GCash</h3>
+            <p className="pos-gcash-amount">{peso(payment.amount)}</p>
+            <p className="pos-gcash-wait">
+              <span className="pos-gcash-dot" aria-hidden="true" />
+              Waiting for payment… <span>QR closes in {formatCountdown(secondsLeft)}</span>
+            </p>
+            <p className="pos-gcash-note">
+              Don&apos;t hand over the order yet. This screen moves to the receipt by itself when GCash confirms.
+            </p>
+            {error && <p className="pos-gcash-error" role="alert">{error}</p>}
+            <div className="pos-gcash-actions">
+              {cancelArmed ? (
+                <>
+                  <span>Cancel this order and its QR?</span>
+                  <button type="button" className="pos-btn-ghost" onClick={onKeepWaiting} disabled={busy}>Keep waiting</button>
+                  <button type="button" className="pos-btn-danger" onClick={onCancel} disabled={busy}>
+                    {busy ? "Cancelling…" : "Yes, cancel"}
+                  </button>
+                </>
+              ) : (
+                <button type="button" className="pos-btn-ghost" onClick={onCancel} disabled={busy}>Cancel QR</button>
+              )}
+            </div>
+          </div>
+        </>
+      )}
+
+      {status === "paid" && (
+        <div className="pos-gcash-done">
+          <CheckCircle2 size={56} strokeWidth={2} aria-hidden="true" />
+          <h3>Payment received</h3>
+          <p>{peso(payment.amount)} via GCash. Opening the receipt…</p>
+        </div>
+      )}
+
+      {status === "needs_review" && (
+        <div className="pos-gcash-done is-review">
+          <h3>Payment needs an admin</h3>
+          <p>
+            GCash sent money for this QR, but it can&apos;t be matched to the order
+            {payment.reviewReason ? ` (${payment.reviewReason})` : ""}. Don&apos;t hand over the order. Ask an admin to check it.
+          </p>
+          <button type="button" className="pos-btn-ghost" onClick={onBack}>Back to payment</button>
+        </div>
+      )}
+
+      {closed && (
+        <div className="pos-gcash-done is-closed">
+          <h3>
+            {status === "expired" ? "The QR expired" : status === "cancelled" ? "QR cancelled" : "The QR couldn't be made"}
+          </h3>
+          <p>No payment came in, so the order was cancelled and its stock put back. Make a new QR to try again.</p>
+          <button type="button" className="pos-btn-primary" onClick={onBack}>Back to payment</button>
+        </div>
+      )}
     </div>
   );
 }

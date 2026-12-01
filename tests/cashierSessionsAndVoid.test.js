@@ -1473,7 +1473,7 @@ describe("Tala Suite: Cashier Auth, RBAC, Shared Consumptions, Non-Destructive V
     assert.equal(peerAuthRes.status, 200);
 
     // Verify server.js mounts revertAuthLimiter and orders.js checks reversed_at IS NULL in /payment
-    const [serverSrc, ordersSrc, checkoutSrc, dashSrc, receiptSrc, heroSrc] = await Promise.all([
+    const [serverSrc, ordersSrc, checkoutSrc, dashSrc, receiptSrc, heroSrc, settlementSrc] = await Promise.all([
       fs.readFile(path.resolve("api/src/server.js"), "utf8"),
       fs.readFile(path.resolve("api/src/routes/orders.js"), "utf8"),
       // The checkout modal replaced StaffOrderConfirmation.jsx (commit 3efca9d).
@@ -1481,10 +1481,13 @@ describe("Tala Suite: Cashier Auth, RBAC, Shared Consumptions, Non-Destructive V
       fs.readFile(path.resolve("src/pages/staff/StaffDashboard.jsx"), "utf8"),
       fs.readFile(path.resolve("src/pages/staff/StaffReceipt.jsx"), "utf8"),
       fs.readFile(path.resolve("src/components/StoreAssetsHeroCard.jsx"), "utf8"),
+      // PATCH /payment's sale + COGS posting lives in recordOrderPayment (shared with GCash QR settlement).
+      fs.readFile(path.resolve("api/src/services/paymentSettlementService.js"), "utf8"),
     ]);
     assert.match(serverSrc, /app\.post\("\/api\/orders\/:orderNumber\/items\/:itemId\/revert",\s*revertAuthLimiter\)/);
-    assert.ok(ordersSrc.includes("AND reversed_at IS NULL"), "PATCH /payment must filter inv_cogs with reversed_at IS NULL");
-    assert.ok(ordersSrc.includes("AND oic.reversed_at IS NULL"), "PATCH /payment must filter direct_cogs with oic.reversed_at IS NULL");
+    assert.ok(ordersSrc.includes("recordOrderPayment(connection, order"), "PATCH /payment must post through recordOrderPayment");
+    assert.ok(settlementSrc.includes("AND reversed_at IS NULL"), "PATCH /payment must filter inv_cogs with reversed_at IS NULL");
+    assert.ok(settlementSrc.includes("AND oic.reversed_at IS NULL"), "PATCH /payment must filter direct_cogs with oic.reversed_at IS NULL");
 
     // P1-1 UI check: the total to pay, the cash still owed and the change all come from grandTotal
     // (after discount and VAT), never from subtotal.

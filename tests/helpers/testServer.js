@@ -404,6 +404,12 @@ export function createCleanupTracker() {
     }
 
     if (oIds.length > 0) {
+      // GCash QR payments (migration 059) reference their order.
+      await pool
+        .execute(`DELETE FROM payment_transactions WHERE order_id IN (${oIds.map(() => "?").join(",")})`, oIds)
+        .catch((error) => {
+          if (error?.code !== "ER_NO_SUCH_TABLE") throw error;
+        });
       await pool.execute(`DELETE FROM orders WHERE id IN (${oIds.map(() => "?").join(",")})`, oIds);
     }
 

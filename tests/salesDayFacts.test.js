@@ -420,9 +420,11 @@ describe("Daily sales facts (migration 058) answer exactly like the live reports
     // The facts notice changed days only through order events. A new write path must write one in
     // the same transaction; then add it here.
     const expected = {
-      "routes/orders.js": 8,
+      "routes/orders.js": 7,
       "routes/reports.js": 1,
       "services/ordersReversalService.js": 8,
+      // recordOrderPayment (manual payment and GCash QR settlement) moved here from routes/orders.js.
+      "services/paymentSettlementService.js": 1,
     };
     const writeRe = /\b(?:INSERT\s+(?:IGNORE\s+)?INTO|REPLACE\s+INTO|UPDATE|DELETE\s+FROM)\s+`?(?:orders|order_items|order_item_addons|order_inventory_consumptions)`?(?![\w])/gi;
     const srcDir = path.join(ROOT, "api/src");

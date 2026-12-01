@@ -22,6 +22,13 @@ import {
   executeOrderItemRevert,
   executeVoidOrder,
 } from "../services/ordersReversalService.js";
+import {
+  assertNotAwaitingGateway,
+  paymentTablesReady,
+  recordOrderPayment,
+  toCentavos,
+} from "../services/paymentSettlementService.js";
+import { isGcashGatewayEnabled } from "../services/paymongoClient.js";
 
 export { selectRecipe };
 
@@ -70,7 +77,12 @@ router.get("/", requireAuth, requireRole("admin", "staff"), async (request, resp
 
 router.get("/active-queue", requireAuth, requireRole("admin", "staff"), async (request, response) => {
   const includeCost = request.authUser.role === "admin";
-  response.json(await loadOrders(null, { includeCost, statuses: ["Pending", "Preparing"] }));
+  // Orders still waiting on their GCash QR stay off the kitchen queue until PayMongo confirms them.
+  response.json(await loadOrders(null, {
+    includeCost,
+    statuses: ["Pending", "Preparing"],
+    excludeAwaitingGateway: await paymentTablesReady(),
+  }));
 });
 
 router.get("/:orderNumber", requireAuth, requireRole("admin", "staff"), async (request, response) => {
@@ -84,6 +96,26 @@ router.get("/:orderNumber", requireAuth, requireRole("admin", "staff"), async (r
 });
 
 router.post("/", requireAuth, requireRole("admin", "staff"), async (request, response) => {
+  // With the GCash gateway on, staff can't mark a GCash order paid by hand: it goes through
+  // POST /api/payments/gcash, which waits for PayMongo. Admins keep the manual path.
+  if (
+    request.body?.paymentMethod === "GCash" &&
+    request.authUser.role !== "admin" &&
+    isGcashGatewayEnabled()
+  ) {
+    throw httpError(409, "GCash orders must be paid through the GCash QR. Use \"Show GCash QR\" at checkout.");
+  }
+  const result = await placeOrder(request);
+  response.status(result.status).json(result.order);
+});
+
+/**
+ * Validate, price, stock-check and save an order in one transaction.
+ * awaitingGateway: save it Unpaid (stock still held, no sale posted yet) together with a
+ * 'creating' payment_transactions row, so it stays out of the kitchen queue until PayMongo
+ * confirms the payment. Returns { status, order, gatewayTransactionId }.
+ */
+export async function placeOrder(request, { awaitingGateway = false } = {}) {
   const items = Array.isArray(request.body?.items) ? request.body.items : [];
   if (!items.length || items.length > 100) throw httpError(400, "An order must contain between 1 and 100 items.");
   const rawType = request.body?.type;
@@ -100,7 +132,7 @@ router.post("/", requireAuth, requireRole("admin", "staff"), async (request, res
   ) {
     throw httpError(400, `Invalid payment method. Allowed: ${paymentMethods.join(", ")}.`);
   }
-  const paymentMethod = rawPaymentMethod ? String(rawPaymentMethod) : "Cash";
+  const paymentMethod = awaitingGateway ? "GCash" : rawPaymentMethod ? String(rawPaymentMethod) : "Cash";
   const cleanClientRequestId = parseOptionalClientRequestId(request.body?.clientRequestId);
   const customer = String(request.body.customerName || "Walk-in Customer").trim().slice(0, 160) || "Walk-in Customer";
   const orderNotes = String(request.body?.notes || "").trim().slice(0, 500) || null;
@@ -124,12 +156,13 @@ router.post("/", requireAuth, requireRole("admin", "staff"), async (request, res
         includeCost: request.authUser.role === "admin",
       });
       if (
+        !awaitingGateway &&
         loaded &&
         loaded.type === type &&
         loaded.paymentMethod === paymentMethod &&
         (loaded.items?.length || 0) === validatedItems.length
       ) {
-        return response.status(200).json(loaded);
+        return { status: 200, order: loaded, gatewayTransactionId: null };
       }
       throw httpError(409, "Client request ID was already used for a different order.");
     }
@@ -138,6 +171,7 @@ router.post("/", requireAuth, requireRole("admin", "staff"), async (request, res
   const bizSettings = await loadBusinessSettings();
   const connection = await pool.getConnection();
   let orderNumber;
+  let gatewayTransactionId = null;
   let txOpen = false;
   try {
     await connection.beginTransaction();
@@ -429,6 +463,9 @@ router.post("/", requireAuth, requireRole("admin", "staff"), async (request, res
       : 0;
     const total = Math.round((netTaxable + taxAmount) * 100) / 100;
 
+    if (awaitingGateway && toCentavos(total) < 100) {
+      throw httpError(400, "GCash QR payments need a total of at least ₱1.00.");
+    }
     const tendered = paymentMethod === "Cash" ? Number(request.body.cashTendered ?? total) : null;
     if (tendered != null && (!Number.isFinite(tendered) || tendered < total)) throw httpError(400, "Cash tendered must cover the order total.");
     const change = tendered == null ? null : Math.round((tendered - total) * 100) / 100;
@@ -438,11 +475,12 @@ router.post("/", requireAuth, requireRole("admin", "staff"), async (request, res
          order_number, customer_name, order_type, order_status, payment_status, payment_method,
          subtotal, discount_amount, discount_label, tax_amount, total, cash_tendered, change_due, paid_at, created_by, cashier_name,
          station_name, notes, paid_by, session_id, client_request_id
-       ) VALUES (?, ?, ?, 'Pending', 'Paid', ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, ?, ?, ?, ?, ?, ?, ?)`,
+       ) VALUES (?, ?, ?, 'Pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ${awaitingGateway ? "NULL" : "CURRENT_TIMESTAMP"}, ?, ?, ?, ?, ?, ?, ?)`,
       [
         orderNumber,
         customer,
         type,
+        awaitingGateway ? "Unpaid" : "Paid",
         paymentMethod,
         subtotal,
         discountAmount,
@@ -455,11 +493,20 @@ router.post("/", requireAuth, requireRole("admin", "staff"), async (request, res
         cashierName,
         stationName,
         orderNotes,
-        request.authUser.sub,
+        awaitingGateway ? null : request.authUser.sub,
         sessionId,
         cleanClientRequestId,
       ],
     );
+
+    if (awaitingGateway) {
+      const [pendingPayment] = await connection.execute(
+        `INSERT INTO payment_transactions (order_id, provider, amount_centavos, status, created_by)
+         VALUES (?, 'paymongo', ?, 'creating', ?)`,
+        [created.insertId, toCentavos(total), request.authUser.sub],
+      );
+      gatewayTransactionId = Number(pendingPayment.insertId);
+    }
 
     await connection.execute(
       `INSERT INTO order_status_events (order_id, from_status, to_status, changed_by, actor_name_snapshot, reason)
@@ -599,7 +646,8 @@ router.post("/", requireAuth, requireRole("admin", "staff"), async (request, res
       );
     }
 
-    await postOrderSaleAndCogs(connection, {
+    // A gateway order posts its sale when PayMongo confirms it (recordOrderPayment).
+    if (!awaitingGateway) await postOrderSaleAndCogs(connection, {
       orderId: created.insertId,
       orderNumber,
       total,
@@ -628,12 +676,13 @@ router.post("/", requireAuth, requireRole("admin", "staff"), async (request, res
           includeCost: request.authUser.role === "admin",
         });
         if (
+          !awaitingGateway &&
           loaded &&
           loaded.type === type &&
           loaded.paymentMethod === paymentMethod &&
           (loaded.items?.length || 0) === validatedItems.length
         ) {
-          return response.status(200).json(loaded);
+          return { status: 200, order: loaded, gatewayTransactionId: null };
         }
         throw httpError(409, "Client request ID was already used for a different order.");
       }
@@ -642,10 +691,14 @@ router.post("/", requireAuth, requireRole("admin", "staff"), async (request, res
   } finally {
     connection.release();
   }
-  response.status(201).json(await loadOrderByNumber(orderNumber, {
-    includeCost: request.authUser.role === "admin",
-  }));
-});
+  return {
+    status: 201,
+    order: await loadOrderByNumber(orderNumber, {
+      includeCost: request.authUser.role === "admin",
+    }),
+    gatewayTransactionId,
+  };
+}
 
 router.patch("/:orderNumber/status", requireAuth, requireRole("admin", "staff"), async (request, response) => {
   const actorId = request.authUser.sub;
@@ -747,6 +800,8 @@ router.patch("/:orderNumber/payment", requireAuth, requireRole("admin", "staff")
     if (order.payment_status === "Paid" || order.owner_confirmed_at != null) {
       throw httpError(409, "Paid or owner-confirmed orders cannot be altered directly. Use an admin adjustment/void.");
     }
+    // An order waiting on its GCash QR is settled only by PayMongo (paymentSettlementService).
+    await assertNotAwaitingGateway(connection, order.order_number);
 
     const nextMethod = rawMethod || order.payment_method || "Cash";
     const orderTotal = Number(order.total || 0);
@@ -770,48 +825,12 @@ router.patch("/:orderNumber/payment", requireAuth, requireRole("admin", "staff")
       nextChange = null;
     }
 
-    await connection.execute(
-      `UPDATE orders
-          SET payment_status = 'Paid',
-              payment_method = ?,
-              cash_tendered = ?,
-              change_due = ?,
-              paid_at = COALESCE(paid_at, CURRENT_TIMESTAMP),
-              paid_by = COALESCE(paid_by, ?)
-        WHERE id = ?`,
-      [nextMethod, nextTendered, nextChange, actorId, order.id],
-    );
-    await connection.execute(
-      `INSERT INTO order_status_events (order_id, from_status, to_status, changed_by, actor_name_snapshot, reason)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-      [order.id, order.order_status, order.order_status, actorId, actorName, `Payment recorded (${nextMethod})`],
-    );
-
-    const [[cogsRow]] = await connection.execute(
-      `SELECT COALESCE((SELECT SUM(line_cost) FROM order_inventory_consumptions WHERE order_id = ? AND reversed_at IS NULL), 0) AS inv_cogs,
-              COALESCE((
-                SELECT SUM(oi.quantity * COALESCE(oi.unit_cost_snapshot, 0))
-                  FROM order_items oi
-                 WHERE oi.order_id = ?
-                   AND NOT EXISTS (
-                     SELECT 1 FROM order_inventory_consumptions oic
-                      WHERE oic.order_item_id = oi.id AND COALESCE(oic.line_cost, 0) > 0 AND oic.reversed_at IS NULL
-                   )
-              ), 0) AS direct_cogs`,
-      [order.id, order.id],
-    );
-    const totalOrderCogs = Number(cogsRow?.inv_cogs || 0) + Number(cogsRow?.direct_cogs || 0);
-    await postOrderSaleAndCogs(connection, {
-      orderId: order.id,
-      orderNumber: order.order_number,
-      total: orderTotal,
-      subtotal: Number(order.subtotal ?? orderTotal),
-      discountAmount: Number(order.discount_amount ?? 0),
-      taxAmount: Number(order.tax_amount ?? 0),
-      paymentMethod: nextMethod,
-      totalCogs: totalOrderCogs,
-      sessionId: order.session_id ? Number(order.session_id) : null,
-      userId: actorId,
+    await recordOrderPayment(connection, order, {
+      method: nextMethod,
+      tendered: nextTendered,
+      change: nextChange,
+      actorId,
+      actorName,
     });
 
     await connection.commit();
@@ -856,6 +875,8 @@ router.post("/:orderNumber/items/:itemId/revert", requireAuth, requireRole("admi
   const cleanClientRequestId = parseOptionalClientRequestId(request.body?.clientRequestId);
   const actorId = request.authUser.sub;
   const actorName = request.authUser?.displayName || request.authUser?.username || (request.authUser.role === "admin" ? "Admin" : "Staff");
+  // Changing items would make the order total differ from the amount on its open GCash QR.
+  await assertNotAwaitingGateway(pool, request.params.orderNumber);
 
   response.json(await executeOrderItemRevert({
     orderNumber: request.params.orderNumber,

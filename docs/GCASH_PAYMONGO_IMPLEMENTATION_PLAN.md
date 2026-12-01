@@ -208,8 +208,10 @@ refused for staff. Admin keeps a logged override (see Phase 2).
   Store Bank Account and record the fee as an expense. Update `resolveTenderAccountCode` so gateway
   payments use clearing.
 - **Fees**: store `fee_centavos` from the payment payload so reports show net vs gross.
-- **Refunds**: an admin-only refund through the PayMongo Refunds API, linked to the existing void/revert
-  flow, with a reversing ledger entry.
+- **Money that needs returning**: the project has a ZERO REFUNDS rule (`tests/cashierSessionsAndVoid.test.js`
+  fails if refund logic appears anywhere in `api/src`, `src` or `tests`). Phase 1 therefore flags these
+  payments `needs_review` and notifies admins, who handle them in the PayMongo dashboard. Adding refunds
+  to the app would need the owner to change that rule first.
 - **Fallback when the internet or PayMongo is down**: an admin-only "Manual GCash (verified)" option that
   needs the admin's password (reusing `findAuthorizingUser`) and a reference number, and is written to the
   audit trail.
