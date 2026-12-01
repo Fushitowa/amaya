@@ -68,7 +68,8 @@ app.get("/api/health", async (_request, response) => {
     response.json({
       status: "ok",
       connected: Boolean(rows[0]?.connected),
-      pendingMigrations,
+      // Migration names describe the schema, so the public hosted API keeps them to itself.
+      ...(isProduction ? {} : { pendingMigrations }),
       // The API answers, but features built on pending migrations will fail until they are applied.
       migrationsCurrent: pendingMigrations.length === 0,
     });
