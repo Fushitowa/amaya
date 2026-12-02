@@ -1,10 +1,13 @@
 import { Router } from "express";
+import { createHash, randomBytes } from "node:crypto";
 import pool from "../database.js";
 import { httpError, requireAuth, requireRole } from "../middleware/auth.js";
 import { toInventoryQuantity } from "../utils/inventoryUnits.js";
-import { postOrderSaleAndCogs } from "../utils/ledgerService.js";
-import { parseOptionalClientRequestId } from "../utils/validation.js";
+import { getManilaDateString, postOrderSaleAndCogs } from "../utils/ledgerService.js";
+import { parseOptionalClientRequestId, parsePositiveIntId } from "../utils/validation.js";
+import { decryptField, encryptField } from "../utils/fieldCrypto.js";
 import { loadBusinessSettings } from "./settings.js";
+import { listProducts } from "./menu.js";
 import {
   findUnusedOrderNumber,
   groupRowsByKey,
@@ -26,6 +29,213 @@ import {
 export { selectRecipe };
 
 const router = Router();
+
+export function parseCustomerRequestItems(rawItems, products) {
+  if (!Array.isArray(rawItems) || rawItems.length < 1 || rawItems.length > 20) {
+    throw httpError(400, "Choose between 1 and 20 menu items.");
+  }
+  const productsById = new Map(products.map((product) => [Number(product.id), product]));
+  let subtotal = 0;
+  let totalQuantity = 0;
+  const items = rawItems.map((raw) => {
+    const productId = Number(raw?.productId);
+    const quantity = Number(raw?.quantity);
+    if (!Number.isSafeInteger(productId) || productId <= 0 || !Number.isSafeInteger(quantity) || quantity <= 0 || quantity > 100) {
+      throw httpError(400, "Each item needs a valid menu product and quantity.");
+    }
+    totalQuantity += quantity;
+    if (totalQuantity > 100) throw httpError(400, "A pickup request can contain at most 100 items.");
+
+    const product = productsById.get(productId);
+    if (!product || product.available !== true || Number(product.stock) <= 0) {
+      throw httpError(409, "One of the selected menu items is no longer available.");
+    }
+    const sizeLabel = String(raw?.size || "").trim().slice(0, 80);
+    const sizeOptions = product.sizes || [];
+    const size = sizeOptions.length
+      ? sizeOptions.find((entry) => String(entry.label || "").trim().toLowerCase() === sizeLabel.toLowerCase())
+      : sizeLabel.toLowerCase() === "regular"
+        ? { label: "Regular", price: Number(String(product.price).replace(/[^\d.-]/g, "")), stock: Number(product.stock) }
+        : null;
+    if (!size) throw httpError(409, `The selected size for ${product.name} is no longer available.`);
+    if (Number.isFinite(Number(size.stock)) && quantity > Number(size.stock)) {
+      throw httpError(409, `There are not enough ${product.name} servings available for this request.`);
+    }
+
+    const requestedAddons = Array.isArray(raw?.addons)
+      ? [...new Set(raw.addons.map((addon) => String(addon).trim()).filter(Boolean))]
+      : [];
+    const addons = requestedAddons.map((label) => {
+      const addon = (product.addons || []).find((entry) => String(entry.label || "").trim().toLowerCase() === label.toLowerCase());
+      if (!addon) throw httpError(409, `An add-on for ${product.name} is no longer available.`);
+      return { label: addon.label, price: Number(addon.price || 0) };
+    });
+    const unitPrice = Number((Number(size.price) + addons.reduce((sum, addon) => sum + addon.price, 0)).toFixed(2));
+    if (!Number.isFinite(unitPrice) || unitPrice < 0) throw httpError(409, `The current price for ${product.name} is unavailable.`);
+    if (raw?.expectedUnitPrice !== undefined && raw.expectedUnitPrice !== null && raw.expectedUnitPrice !== "") {
+      const expected = Number(raw.expectedUnitPrice);
+      if (!Number.isFinite(expected) || Math.abs(expected - unitPrice) > 0.01) {
+        throw httpError(409, `The price for ${product.name} (${size.label}) changed. Review your cart and try again.`);
+      }
+    }
+    const lineTotal = Number((unitPrice * quantity).toFixed(2));
+    subtotal = Number((subtotal + lineTotal).toFixed(2));
+    return {
+      productId,
+      name: product.name,
+      category: product.category,
+      image: product.image || "",
+      size: size.label,
+      quantity,
+      addons,
+      unitPrice,
+      lineTotal,
+    };
+  });
+  if (subtotal > 1_000_000) throw httpError(400, "The pickup request total is too large.");
+  return { items, subtotal };
+}
+
+export function fingerprintCustomerRequest({ customerName, customerPhone, orderType, notes, items }) {
+  const normalized = {
+    customerName,
+    customerPhone,
+    orderType,
+    notes,
+    items: items.map((item) => ({
+      productId: Number(item.productId),
+      size: String(item.size || "").trim(),
+      quantity: Number(item.quantity),
+      addons: Array.isArray(item.addons) ? item.addons.map((addon) => String(addon).trim()).sort() : [],
+      expectedUnitPrice: item.expectedUnitPrice == null || item.expectedUnitPrice === "" ? null : Number(item.expectedUnitPrice),
+    })),
+  };
+  return createHash("sha256").update(JSON.stringify(normalized)).digest("hex");
+}
+
+function customerRequestResponse(row) {
+  return {
+    id: Number(row.id),
+    requestNumber: row.request_number,
+    status: row.status,
+    subtotal: Number(row.subtotal),
+  };
+}
+
+function parseSavedRequestItems(raw) {
+  if (Array.isArray(raw)) return raw;
+  try { return JSON.parse(String(raw || "[]")); } catch { return []; }
+}
+
+function stripControlCharacters(value, allowLineBreaks = false) {
+  return [...String(value)].filter((character) => {
+    const code = character.codePointAt(0);
+    if (code >= 0x20 && code !== 0x7f) return true;
+    return allowLineBreaks && [0x09, 0x0a, 0x0d].includes(code);
+  }).join("");
+}
+
+// Public storefront requests are unpaid and do not alter stock or the ledger. Staff review them
+// first; a sale is only created later through the normal POS checkout.
+router.post("/customer-requests", async (request, response) => {
+  const rawName = typeof request.body?.customerName === "string" ? request.body.customerName : "";
+  const customerName = stripControlCharacters(rawName).trim().slice(0, 120);
+  if (customerName.length < 2) throw httpError(400, "Enter your name so staff can confirm your request.");
+  const customerPhone = String(request.body?.customerPhone || "").trim();
+  const compactPhone = customerPhone.replace(/[\s().-]/g, "");
+  if (compactPhone.length < 7 || compactPhone.length > 16 || !/^\+?\d+$/.test(compactPhone)) {
+    throw httpError(400, "Enter a valid phone number for pickup confirmation.");
+  }
+  const orderType = request.body?.orderType === "Takeout" ? "Takeout" : "Counter";
+  const notes = stripControlCharacters(request.body?.notes || "", true).trim().slice(0, 500) || null;
+  const clientRequestId = parseOptionalClientRequestId(request.body?.clientRequestId, { fieldName: "clientRequestId" });
+  if (!clientRequestId) throw httpError(400, "Request could not be safely submitted. Refresh the page and try again.");
+
+  const rawItems = Array.isArray(request.body?.items) ? request.body.items : [];
+  const requestFingerprint = fingerprintCustomerRequest({ customerName, customerPhone: compactPhone, orderType, notes, items: rawItems });
+  const [[existing]] = await pool.execute(
+    "SELECT id, request_number, request_fingerprint, status, subtotal FROM customer_order_requests WHERE client_request_id = ? LIMIT 1",
+    [clientRequestId],
+  );
+  if (existing) {
+    if (existing.request_fingerprint !== requestFingerprint) throw httpError(409, "This request ID was already used for different items.");
+    return response.status(200).json(customerRequestResponse(existing));
+  }
+
+  const menuProducts = await listProducts(false, false, pool, false, { mediaMode: "url" });
+  const { items, subtotal } = parseCustomerRequestItems(rawItems, menuProducts);
+  const requestNumber = `WEB-${getManilaDateString().replaceAll("-", "")}-${randomBytes(3).toString("hex").toUpperCase()}`;
+  try {
+    const [created] = await pool.execute(
+      `INSERT INTO customer_order_requests
+         (request_number, client_request_id, request_fingerprint, customer_name, customer_phone_encrypted,
+          order_type, items_json, subtotal, notes)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [requestNumber, clientRequestId, requestFingerprint, customerName, encryptField(compactPhone), orderType, JSON.stringify(items), subtotal, notes],
+    );
+    return response.status(201).json({ id: Number(created.insertId), requestNumber, status: "pending", subtotal });
+  } catch (error) {
+    if (error.code !== "ER_DUP_ENTRY") throw error;
+    const [[replayed]] = await pool.execute(
+      "SELECT id, request_number, request_fingerprint, status, subtotal FROM customer_order_requests WHERE client_request_id = ? LIMIT 1",
+      [clientRequestId],
+    );
+    if (!replayed) throw error;
+    if (replayed.request_fingerprint !== requestFingerprint) throw httpError(409, "This request ID was already used for different items.");
+    return response.status(200).json(customerRequestResponse(replayed));
+  }
+});
+
+router.get("/customer-requests", requireAuth, requireRole("admin", "staff"), async (request, response) => {
+  const status = String(request.query?.status || "pending");
+  if (!['pending', 'confirmed', 'declined', 'all'].includes(status)) throw httpError(400, "Invalid customer request status.");
+  const limit = Math.min(200, Math.max(1, Number.parseInt(request.query?.limit, 10) || 100));
+  const where = status === "all" ? "" : "WHERE status = ?";
+  const params = status === "all" ? [] : [status];
+  const [rows] = await pool.execute(
+    `SELECT id, request_number, customer_name, customer_phone_encrypted, order_type, items_json, subtotal,
+            notes, status, created_at, reviewed_at, review_note
+       FROM customer_order_requests ${where} ORDER BY created_at DESC, id DESC LIMIT ${limit}`,
+    params,
+  );
+  response.set("Cache-Control", "private, no-store");
+  response.set("Vary", "Authorization");
+  response.json({ items: rows.map((row) => ({
+    id: Number(row.id),
+    requestNumber: row.request_number,
+    customerName: row.customer_name,
+    customerPhone: decryptField(row.customer_phone_encrypted) || "",
+    orderType: row.order_type,
+    items: parseSavedRequestItems(row.items_json),
+    subtotal: Number(row.subtotal),
+    notes: row.notes,
+    status: row.status,
+    createdAt: row.created_at,
+    reviewedAt: row.reviewed_at,
+    reviewNote: row.review_note,
+  })) });
+});
+
+router.patch("/customer-requests/:id/status", requireAuth, requireRole("admin", "staff"), async (request, response) => {
+  const id = parsePositiveIntId(request.params.id, "request ID");
+  const status = String(request.body?.status || "");
+  if (!['confirmed', 'declined'].includes(status)) throw httpError(400, "Choose confirmed or declined.");
+  const reviewNote = String(request.body?.reviewNote || "").trim().slice(0, 255) || null;
+  const [updated] = await pool.execute(
+    `UPDATE customer_order_requests
+        SET status = ?, review_note = ?, reviewed_at = CURRENT_TIMESTAMP, reviewed_by = ?
+      WHERE id = ? AND status = 'pending'`,
+    [status, reviewNote, request.authUser.sub, id],
+  );
+  if (updated.affectedRows === 0) {
+    const [[existing]] = await pool.execute("SELECT id, request_number, status FROM customer_order_requests WHERE id = ? LIMIT 1", [id]);
+    if (!existing) throw httpError(404, "Pickup request not found.");
+    if (existing.status !== status) throw httpError(409, "This pickup request has already been reviewed.");
+    return response.json({ id: Number(existing.id), requestNumber: existing.request_number, status: existing.status });
+  }
+  const [[saved]] = await pool.execute("SELECT id, request_number, status FROM customer_order_requests WHERE id = ? LIMIT 1", [id]);
+  response.json({ id: Number(saved.id), requestNumber: saved.request_number, status: saved.status });
+});
 
 // Subtract an amount from one numeric column on many rows in a single UPDATE, refusing any row that
 // would go below zero. pairs = [[id, amount], ...]. If a row is refused this throws, and the caller's

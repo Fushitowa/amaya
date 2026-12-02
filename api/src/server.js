@@ -78,6 +78,12 @@ const loginLimiter = rateLimit({
   standardHeaders: "draft-8",
   legacyHeaders: false,
 });
+const customerRequestLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: process.env.NODE_ENV === "test" ? 1000 : (process.env.NODE_ENV === "production" ? 12 : 20),
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+});
 const revertAuthLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: process.env.NODE_ENV === "test" ? 1000 : (process.env.NODE_ENV === "production" ? 15 : 30),
@@ -114,6 +120,7 @@ app.get("/api/auth/cashier-tiles", cashierTilesLimiter);
 app.post("/api/auth/login", loginLimiter);
 app.post("/api/auth/switch-cashier", loginLimiter);
 app.post("/api/auth/change-password", changePasswordLimiter);
+app.post("/api/orders/customer-requests", customerRequestLimiter);
 app.post("/api/orders/:orderNumber/items/:itemId/revert", revertAuthLimiter);
 app.use("/api/decisions", decisionsLimiter);
 app.get("/api/reports/export.csv", exportCsvLimiter);

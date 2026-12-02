@@ -147,6 +147,7 @@ const NAV_BY_ROLE = {
         { key: "menu", to: "/staff/menu", label: "Menu", Icon: Utensils },
         { key: "dashboard", to: "/staff/dashboard", label: "Dashboard", Icon: LayoutGrid },
         { key: "orders", to: "/staff/orders", label: "Orders", Icon: ShoppingBag, countKey: true },
+        { key: "customerRequests", to: "/staff/online-orders", label: "Website requests", Icon: ClipboardList },
       ],
     },
     {

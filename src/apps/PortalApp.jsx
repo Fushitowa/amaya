@@ -4,6 +4,7 @@ import ErrorBoundary from "../components/ErrorBoundary.jsx";
 import Login from "../pages/Login.jsx";
 import StaffMenu from "../pages/staff/StaffMenu.jsx";
 import StaffOrder from "../pages/staff/StaffOrder.jsx";
+import StaffCustomerRequests from "../pages/staff/StaffCustomerRequests.jsx";
 import StaffDashboard from "../pages/staff/StaffDashboard.jsx";
 import StaffSetting from "../pages/staff/StaffSetting.jsx";
 import StaffReceipt from "../pages/staff/StaffReceipt.jsx";
@@ -39,6 +40,7 @@ export default function PortalApp() {
           <Route element={<RequireAuth roles={["staff"]}><ErrorBoundary><Outlet /></ErrorBoundary></RequireAuth>}>
             <Route path="/staff/menu" element={<StaffMenu />} />
             <Route path="/staff/orders" element={<StaffOrder />} />
+            <Route path="/staff/online-orders" element={<StaffCustomerRequests />} />
             <Route path="/staff/dashboard" element={<StaffDashboard />} />
             <Route path="/staff/settings" element={<StaffSetting />} />
             <Route path="/staff/order-confirmation" element={<Navigate to="/staff/menu" replace />} />

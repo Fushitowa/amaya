@@ -101,7 +101,9 @@
 .about-hero {
   position: relative;
 
-  min-height: 620px;
+  width: min(1460px, calc(100% - 56px));
+  min-height: 570px;
+  margin: 26px auto 0;
 
   display: flex;
   align-items: center;
@@ -111,6 +113,11 @@
 
   text-align: center;
 
+  border: 2px solid rgba(165, 102, 55, 0.56);
+  border-radius: 32px;
+  box-shadow:
+    0 0 0 5px rgba(196, 145, 99, 0.09),
+    0 22px 58px rgba(57, 31, 15, 0.17);
   overflow: hidden;
 }
 
@@ -1009,9 +1016,12 @@
   
 
   .about-hero {
-    min-height: 540px;
+    width: calc(100% - 24px);
+    min-height: 500px;
+    margin-top: 14px;
 
     padding: 110px 20px 80px;
+    border-radius: 23px;
   }
 
   .about-eyebrow {

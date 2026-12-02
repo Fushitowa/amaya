@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-
+import { MapPin, Phone, Mail, ArrowUpRight } from "lucide-react";
 import amayaLogo from "../assets/images/amayalogo.png";
 import { formatBusinessTime, useBusiness } from "../context/BusinessContext.jsx";
 
@@ -7,103 +7,44 @@ function Footer() {
   const currentYear = new Date().getFullYear();
   const { businessSettings } = useBusiness();
   const { businessName, email, phone, address, openingTime, closingTime } = businessSettings;
-  const formattedHours = `${formatBusinessTime(openingTime)} - ${formatBusinessTime(closingTime)}`;
+  const formattedHours = `${formatBusinessTime(openingTime)} – ${formatBusinessTime(closingTime)}`;
 
   return (
-    <footer className="footer">
-      <div className="footer-main">
-        <div className="footer-container">
-          <div className="footer-brand">
-            <Link to="/" className="footer-logo">
-              <img src={amayaLogo} alt="Amaya logo" />
-              <span>{businessName}</span>
-            </Link>
-
-            <p>
-              Good food, refreshing drinks, and meaningful moments. Welcome to
-              {businessName}.
-            </p>
-
-            <Link to="/menu" className="footer-menu-link">
-              Explore Our Menu
-              <span>→</span>
-            </Link>
-          </div>
-
-          <div className="footer-section">
-            <h3>Quick Links</h3>
-
-            <nav className="footer-links" aria-label="Footer navigation">
-              <Link to="/">Home</Link>
-              <Link to="/about">About Us</Link>
-              <Link to="/menu">Our Menu</Link>
-              <Link to="/contact">Contact</Link>
-            </nav>
-          </div>
-
-          <div className="footer-section">
-            <h3>Opening Hours</h3>
-
-            <dl className="footer-hours">
-              <div className="footer-hours-row">
-                <dt>Monday - Friday</dt>
-                <dd>{formattedHours}</dd>
-              </div>
-
-              <div className="footer-hours-row">
-                <dt>Saturday - Sunday</dt>
-                <dd>{formattedHours}</dd>
-              </div>
-            </dl>
-          </div>
-          
-
-          <div className="footer-section footer-contact">
-            <h3>Get In Touch</h3>
-
-            <div className="footer-contact-list">
-              {phone ? <a href={`tel:${phone}`}>{phone}</a> : null}
-
-              {email ? <a href={`mailto:${email}`}>{email}</a> : null}
-
-              <address>{address || "See Contact page for store details"}</address>
-            </div>
-          </div>
+    <footer className="amaya-footer">
+      <div className="amaya-footer-main">
+        <div className="amaya-footer-brand">
+          <Link to="/" className="amaya-brand amaya-footer-logo">
+            <img src={amayaLogo} alt="" />
+            <span><strong>Amaya&apos;s</strong><small>DRINKS &amp; BITES</small></span>
+          </Link>
+          <p>Good food, refreshing drinks, and meaningful moments. We&apos;re glad you&apos;re here.</p>
+          <Link to="/menu" className="amaya-footer-cta">Explore the menu <ArrowUpRight size={15} /></Link>
         </div>
-      </div>
 
-      <div className="footer-bottom">
-        <div className="footer-container footer-bottom-container">
-          <p>&copy; {currentYear} {businessName}. All Rights Reserved.</p>
-
-          <nav className="footer-socials" aria-label="Social media">
-            <a
-              href="https://web.facebook.com/profile.php?id=61593571876259"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Visit Amaya on Facebook"
-            >
-              Facebook
-            </a>
-
-            <span>•</span>
-
-            <a
-              href="https://instagram.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Visit Amaya on Instagram"
-            >
-              Instagram
-            </a>
+        <div className="amaya-footer-column">
+          <h2>Explore</h2>
+          <nav aria-label="Footer navigation">
+            <Link to="/">Home</Link><Link to="/menu">Menu</Link><Link to="/about">About</Link><Link to="/contact">Contact</Link>
           </nav>
         </div>
+
+        <div className="amaya-footer-column">
+          <h2>Visit Amaya</h2>
+          {address && <p className="amaya-footer-detail"><MapPin size={15} />{address}</p>}
+          {phone && <a className="amaya-footer-detail" href={`tel:${phone}`}><Phone size={15} />{phone}</a>}
+          {email && <a className="amaya-footer-detail" href={`mailto:${email}`}><Mail size={15} />{email}</a>}
+          {!address && !phone && !email && <Link to="/contact">Contact details</Link>}
+        </div>
+
+        <div className="amaya-footer-column">
+          <h2>Opening Hours</h2>
+          <p>Monday – Sunday</p>
+          <strong>{formattedHours}</strong>
+        </div>
       </div>
+      <div className="amaya-footer-bottom"><span>© {currentYear} {businessName}. All rights reserved.</span><span>Made for good moments.</span></div>
     </footer>
   );
 }
 
 export default Footer;
-
-
-
