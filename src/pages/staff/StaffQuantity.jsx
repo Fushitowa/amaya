@@ -27,16 +27,29 @@ import "../../assets/css/staff/staff-quantity-paper.css";
 /**
  * Reusable Quantity & Modifiers Component used both as inline modal and standalone page
  */
-export function QuantityModifierContent({ product, order: orderProp, onConfirm, onCancel, orderId = "NEW" }) {
+export function QuantityModifierContent({
+  product,
+  order: orderProp,
+  editingLineIndex = null,
+  onConfirm,
+  onCancel,
+  orderId = "NEW",
+}) {
   const { products = [] } = useMenu() || {};
   const location = useLocation();
-  const [quantity, setQuantity] = useState(1);
-  const [stockOpen, setStockOpen] = useState(true);
 
   const currentOrderCart = useMemo(
     () => (Array.isArray(orderProp) ? orderProp : location.state?.order || []),
     [orderProp, location.state?.order],
   );
+
+  // When editing, the modal starts from the existing order line (its quantity, size,
+  // add-ons and note) instead of a fresh quantity of 1.
+  const editingLine = editingLineIndex != null ? currentOrderCart[editingLineIndex] || null : null;
+  const isEditing = Boolean(editingLine);
+
+  const [quantity, setQuantity] = useState(() => Math.max(1, Number(editingLine?.quantity) || 1));
+  const [stockOpen, setStockOpen] = useState(true);
 
   // Admin Menu Management owns sizes/add-ons. Resolve the live catalog record
   // by the product's unique id so edits appear without a redeploy.
@@ -49,19 +62,33 @@ export function QuantityModifierContent({ product, order: orderProp, onConfirm, 
   const sizeOptions = useMemo(() => resolveProductSizes(catalogProduct), [catalogProduct]);
   const addonOptions = useMemo(() => resolveProductAddons(catalogProduct), [catalogProduct]);
 
-  const [selectedSize, setSelectedSize] = useState(sizeOptions[0]?.label || "Regular");
-  const [selectedAddons, setSelectedAddons] = useState([]);
-  const [instructions, setInstructions] = useState("");
+  const [selectedSize, setSelectedSize] = useState(() => {
+    if (editingLine?.size) {
+      const match = findMatchingSizeOption(sizeOptions, editingLine.size, { fallbackToFirst: true });
+      if (match?.label) return match.label;
+    }
+    return sizeOptions[0]?.label || "Regular";
+  });
+  const [selectedAddons, setSelectedAddons] = useState(() =>
+    Array.isArray(editingLine?.addons) ? [...editingLine.addons] : [],
+  );
+  const [instructions, setInstructions] = useState(
+    () => editingLine?.instructions || editingLine?.notes || "",
+  );
 
   const currentSizeObj = useMemo(() => {
     return findMatchingSizeOption(sizeOptions, selectedSize, { fallbackToFirst: true });
   }, [sizeOptions, selectedSize]);
 
-  // Compute ingredient quantities already committed in the active cart
-  const cartUsedByIngredientId = useMemo(
-    () => getCartIngredientUsage(currentOrderCart, products),
-    [currentOrderCart, products],
-  );
+  // Compute ingredient quantities already committed in the active cart. The line being
+  // edited is left out: its servings are what this modal is deciding, so counting them
+  // too would make the item look short against its own reservation.
+  const cartUsedByIngredientId = useMemo(() => {
+    const otherLines = isEditing
+      ? currentOrderCart.filter((_, i) => i !== editingLineIndex)
+      : currentOrderCart;
+    return getCartIngredientUsage(otherLines, products);
+  }, [currentOrderCart, editingLineIndex, isEditing, products]);
 
   const ingredientStockLines = useMemo(
     () =>
@@ -385,7 +412,9 @@ export function QuantityModifierContent({ product, order: orderProp, onConfirm, 
             Cancel
           </button>
           <button type="button" className="confirm-button" onClick={handleAdd} disabled={!canAddToOrder}>
-            {canAddToOrder ? `Add to Order · ₱${grandTotal.toFixed(2)}` : "Insufficient stock"}
+            {canAddToOrder
+              ? `${isEditing ? "Update Order" : "Add to Order"} · ₱${grandTotal.toFixed(2)}`
+              : "Insufficient stock"}
           </button>
         </div>
       </section>
@@ -396,7 +425,7 @@ export function QuantityModifierContent({ product, order: orderProp, onConfirm, 
 /**
  * Staff Quantity Modal: Can be directly mounted inline inside StaffMenu.jsx
  */
-export function StaffQuantityModal({ product, order, onConfirm, onCancel }) {
+export function StaffQuantityModal({ product, order, editingLineIndex = null, onConfirm, onCancel }) {
   if (!product) return null;
 
   return (
@@ -417,6 +446,7 @@ export function StaffQuantityModal({ product, order, onConfirm, onCancel }) {
         <QuantityModifierContent
           product={product}
           order={order}
+          editingLineIndex={editingLineIndex}
           onConfirm={onConfirm}
           onCancel={onCancel}
         />

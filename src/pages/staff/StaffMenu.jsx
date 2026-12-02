@@ -118,6 +118,8 @@ function StaffMenu() {
     }
   });
   const [customizingItem, setCustomizingItem] = useState(null);
+  // Index of the order line the Options modal is editing, or null when it adds a new line.
+  const [editingLineIndex, setEditingLineIndex] = useState(null);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState(null);
   const toastTimerRef = useRef(null);
@@ -306,27 +308,65 @@ function StaffMenu() {
     }
   };
 
+  // Options opens the product's existing order line for editing when there is exactly one,
+  // so the modal shows the real quantity instead of treating it as one more on top.
+  // With no line (or several, e.g. different sizes) it adds a new line as before.
+  const openOptions = (item) => {
+    const lineIndexes = order.reduce((acc, line, i) => {
+      if (line.productId === item.id) acc.push(i);
+      return acc;
+    }, []);
+    setEditingLineIndex(lineIndexes.length === 1 ? lineIndexes[0] : null);
+    setCustomizingItem(item);
+  };
+
+  const closeOptions = () => {
+    setCustomizingItem(null);
+    setEditingLineIndex(null);
+  };
+
+  const isSameLine = (entry, item) => {
+    const sameProduct =
+      entry.productId != null && item.productId != null
+        ? entry.productId === item.productId
+        : entry.title === item.title;
+
+    return (
+      sameProduct &&
+      normalizeBaseSizeLabel(entry.size) === normalizeBaseSizeLabel(item.size) &&
+      JSON.stringify(entry.addons || []) === JSON.stringify(item.addons || []) &&
+      String(entry.instructions || entry.notes || "") === String(item.instructions || item.notes || "")
+    );
+  };
+
   // Add customized item from the Modal
   const handleConfirmCustomized = (itemToAdd) => {
+    if (editingLineIndex != null) {
+      const editIndex = editingLineIndex;
+      setOrder((currentOrder) => {
+        if (!currentOrder[editIndex]) return currentOrder;
+        // If the edit now matches another line (e.g. size changed), fold it into that line
+        // so the order never shows two identical rows.
+        const mergeIndex = currentOrder.findIndex((entry, i) => i !== editIndex && isSameLine(entry, itemToAdd));
+        if (mergeIndex !== -1) {
+          return currentOrder
+            .map((entry, i) =>
+              i === mergeIndex ? { ...entry, quantity: entry.quantity + itemToAdd.quantity } : entry
+            )
+            .filter((_, i) => i !== editIndex);
+        }
+        return currentOrder.map((entry, i) => (i === editIndex ? { ...entry, ...itemToAdd } : entry));
+      });
+      closeOptions();
+      showToast(`Updated ${itemToAdd.quantity}x ${itemToAdd.title} (${itemToAdd.size}) in order`);
+      return;
+    }
+
     setOrder((currentOrder) => {
       // Items merge only when they are the same catalog product with the same
       // size & modifiers. Catalog id wins when present so two distinct menu
       // items that share a title never collapse into one line.
-      const existing = currentOrder.find(
-        (entry) => {
-          const sameProduct =
-            entry.productId != null && itemToAdd.productId != null
-              ? entry.productId === itemToAdd.productId
-              : entry.title === itemToAdd.title;
-
-          return (
-            sameProduct &&
-            normalizeBaseSizeLabel(entry.size) === normalizeBaseSizeLabel(itemToAdd.size) &&
-            JSON.stringify(entry.addons || []) === JSON.stringify(itemToAdd.addons || []) &&
-            String(entry.instructions || entry.notes || "") === String(itemToAdd.instructions || itemToAdd.notes || "")
-          );
-        }
-      );
+      const existing = currentOrder.find((entry) => isSameLine(entry, itemToAdd));
 
       if (existing) {
         return currentOrder.map((entry) =>
@@ -621,7 +661,7 @@ function StaffMenu() {
                       <button
                         type="button"
                         className="staff-menu-card-btn-custom"
-                        onClick={() => setCustomizingItem(item)}
+                        onClick={() => openOptions(item)}
                         title="Customize size & modifiers"
                       >
                         <Settings size={13.5} strokeWidth={2.1} />
@@ -880,8 +920,9 @@ function StaffMenu() {
         <StaffQuantityModal
           product={customizingItem}
           order={order}
+          editingLineIndex={editingLineIndex}
           onConfirm={handleConfirmCustomized}
-          onCancel={() => setCustomizingItem(null)}
+          onCancel={closeOptions}
         />
       )}
 

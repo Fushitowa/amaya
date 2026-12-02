@@ -796,3 +796,144 @@
     transition: none;
   }
 }
+
+/* --------------------------------------------------------------------------
+   GCash QR (PayMongo QR Ph): the checkout waits here until GCash confirms.
+   -------------------------------------------------------------------------- */
+.pos-gcash {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 28px;
+  align-items: center;
+  justify-content: center;
+  padding: 28px 24px 32px;
+}
+
+.pos-gcash-qr {
+  flex: 0 0 auto;
+  width: min(300px, 100%);
+  padding: 14px;
+  border: 1.5px solid var(--co-line);
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 10px 24px -16px rgba(29, 17, 10, 0.6);
+}
+
+.pos-gcash-qr img {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+}
+
+.pos-gcash-info {
+  flex: 1 1 260px;
+  max-width: 380px;
+}
+
+.pos-gcash-info h3,
+.pos-gcash-done h3 {
+  margin: 0 0 6px;
+  font: 700 22px var(--co-font-display);
+  color: var(--co-ink);
+}
+
+.pos-gcash-amount {
+  margin: 0 0 14px;
+  font: 700 34px var(--co-font-receipt);
+  color: var(--co-espresso);
+}
+
+.pos-gcash-wait {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  font-weight: 700;
+}
+
+.pos-gcash-wait span:last-child {
+  font-weight: 500;
+  color: var(--co-ink-soft);
+}
+
+.pos-gcash-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--co-amber);
+  animation: pos-gcash-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes pos-gcash-pulse {
+  50% { opacity: 0.3; }
+}
+
+.pos-gcash-note {
+  margin: 0 0 18px;
+  padding: 12px 14px;
+  border-left: 4px solid var(--co-amber);
+  background: #fff6e2;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.pos-gcash-error {
+  margin: 0 0 12px;
+  color: var(--co-rust);
+  font-weight: 600;
+}
+
+.pos-gcash-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.pos-gcash-actions .pos-btn-ghost {
+  min-height: 46px;
+}
+
+.pos-btn-danger {
+  min-height: 46px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--co-rust);
+  color: #fff;
+  font: 700 15px var(--co-font-ui);
+  cursor: pointer;
+}
+
+.pos-btn-danger:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.pos-gcash-done {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  max-width: 460px;
+  padding: 24px 8px;
+  text-align: center;
+  color: #2e7d4f;
+}
+
+.pos-gcash-done p {
+  margin: 0 0 10px;
+  color: var(--co-ink);
+  line-height: 1.5;
+}
+
+.pos-gcash-done.is-review h3 {
+  color: var(--co-rust);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pos-gcash-dot {
+    animation: none;
+  }
+}

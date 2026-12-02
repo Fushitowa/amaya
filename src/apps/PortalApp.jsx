@@ -22,6 +22,7 @@ import AdminCategories from "../pages/admin/AdminCategories.jsx";
 import AdminReport from "../pages/admin/AdminReport.jsx";
 import AdminFinances from "../pages/admin/AdminFinances.jsx";
 import AdminSettings from "../pages/admin/AdminSettings.jsx";
+import AdminEmployees from "../pages/admin/AdminEmployees.jsx";
 import AdminArchive from "../pages/admin/AdminArchive.jsx";
 import AdminNotifications from "../pages/admin/AdminNotifications.jsx";
 import { SidebarProvider } from "../context/SidebarContext.jsx";
@@ -58,6 +59,7 @@ export default function PortalApp() {
             <Route path="/admin/expenses-payroll/payroll/:runId?" element={<AdminPayroll />} />
             <Route path="/admin/expenses-payroll/:category" element={<AdminExpenseCategory />} />
             <Route path="/admin/menu" element={<AdminMenuManagement />} />
+            <Route path="/admin/employees" element={<AdminEmployees />} />
             <Route path="/admin/categories" element={<AdminCategories />} />
             <Route path="/admin/reports" element={<AdminReport />} />
             <Route path="/admin/finances" element={<AdminFinances />} />

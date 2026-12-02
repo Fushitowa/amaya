@@ -189,13 +189,19 @@ export function mapOrderRecord(
   return mapped;
 }
 
-export async function loadOrders(limit = 500, { includeCost = false, statuses = null } = {}) {
+export async function loadOrders(limit = 500, { includeCost = false, statuses = null, excludeAwaitingGateway = false } = {}) {
   const safeLimit = limit == null ? null : Math.min(Math.max(1, Number(limit || 500)), 5000);
   const conditions = [];
   const params = [];
   if (Array.isArray(statuses) && statuses.length > 0) {
     conditions.push(`orders.order_status IN (${statuses.map(() => "?").join(",")})`);
     params.push(...statuses);
+  }
+  if (excludeAwaitingGateway) {
+    // Migration 059: a GCash order whose QR is still open is not ready for the kitchen.
+    conditions.push(
+      "NOT EXISTS (SELECT 1 FROM payment_transactions pt WHERE pt.order_id = orders.id AND pt.status IN ('creating', 'pending'))",
+    );
   }
   const whereSql = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
   const limitSql = safeLimit != null ? "LIMIT ?" : "";
