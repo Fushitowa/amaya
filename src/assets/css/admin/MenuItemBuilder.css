@@ -500,3 +500,12 @@
 /* Add-new-item window: blank white space for now, the form comes later. */
 .mb-pop.is-add { height: min(340px, 100%); }
 .mb-pop-blank { flex: 1; min-height: 240px; background: #fff; }
+
+/* Flavors: type a name, press Enter, it becomes a removable chip. */
+.mb-flavor-add { display: flex; gap: 8px; align-items: stretch; max-width: 460px; }
+.mb-flavor-add input { flex: 1; min-width: 0; min-height: 40px; padding: 0 12px; border: 1px solid #d9cbbd; background: #fff; color: #382518; font: inherit; }
+.mb-flavor-add .mb-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; }
+.mb-flavor-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+.mb-flavor-chips li { display: inline-flex; align-items: center; gap: 2px; padding: 2px 4px 2px 12px; border: 1px solid #d9cbbd; background: #fbf5ec; color: #382518; font-size: 14px; font-weight: 600; }
+.mb-flavor-chips .mb-icon-btn { width: 26px; height: 26px; }
+.mb-flavors .mb-help { margin-top: 10px; }

@@ -2321,8 +2321,8 @@ describe("Tala TDD Suite: Phase 2 Income Statement Missing Items (22 Items, Paya
     assert.ok(eqBarMatch, "StoreAssetsHeroCard.jsx must define .store-assets-equation-bar");
     const eqBarBlock = eqBarMatch[0];
     const totalSalesIdx = eqBarBlock.indexOf(">Total Sales<");
-    const cogsIdx = eqBarBlock.indexOf(">COGS<");
-    const grossProfitIdx = eqBarBlock.indexOf(">Gross Profit<");
+    const cogsIdx = eqBarBlock.indexOf(">Ingredient cost<");
+    const grossProfitIdx = eqBarBlock.indexOf(">Profit after ingredients<");
     assert.ok(totalSalesIdx !== -1, "StoreAssetsHeroCard.jsx equation bar must render Total Sales label");
     assert.ok(cogsIdx !== -1, "StoreAssetsHeroCard.jsx equation bar must render COGS label");
     assert.ok(grossProfitIdx !== -1, "StoreAssetsHeroCard.jsx equation bar must render Gross Profit label");

@@ -111,6 +111,7 @@ export function mapOrderRecord(
           ...(includeDetails ? { unitCostSnapshot: snapshotVal } : {}),
         } : {}),
         size: item.size_label,
+        flavor: item.flavor_label || null,
         category: item.category_name_snapshot || "Menu item",
         sugarLevel: item.sugar_level,
         addons: itemAddons.map((addon) => addon.addon_name_snapshot),

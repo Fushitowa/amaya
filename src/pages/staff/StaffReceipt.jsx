@@ -191,6 +191,11 @@ function StaffReceipt() {
               <td>{item.quantity}</td>
               <td>
                 {item.title}
+                {item.flavor && (
+                  <span style={{ fontSize: "9.5px", color: "#666", display: "block" }}>
+                    Flavor: {item.flavor}
+                  </span>
+                )}
                 {item.size && item.size !== "Regular" && (
                   <span style={{ fontSize: "9.5px", color: "#666", display: "block" }}>
                     Size: {item.size}
@@ -410,7 +415,7 @@ function StaffReceipt() {
                   <span className="rc-item-text">
                     <strong>{item.title}</strong>
                     <small>
-                      {item.size || "Regular"}
+                      {item.flavor ? `${item.flavor} · ` : ""}{item.size || "Regular"}
                       {item.addons && item.addons.length > 0 ? ` · +${item.addons.join(", ")}` : ""}
                     </small>
                   </span>

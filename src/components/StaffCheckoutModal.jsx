@@ -646,7 +646,7 @@ export default function StaffCheckoutModal({
                     <span className="pos-slip-name">
                       {item.title}
                       <small>
-                        {item.size || "Regular"}
+                        {item.flavor ? `${item.flavor}, ` : ""}{item.size || "Regular"}
                         {item.addons?.length ? `, with ${item.addons.join(", ")}` : ""}
                       </small>
                       {(item.instructions || item.notes) ? <em>“{item.instructions || item.notes}”</em> : null}

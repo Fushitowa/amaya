@@ -388,6 +388,15 @@ export default function StoreAssetsHeroCard() {
   const profitLocked = Boolean(summary.profitLocked);
   const shownPeso = (value) => (profitLocked ? "₱••••••" : peso(value));
   const isNegativeProfit = !profitLocked && grossProfit < 0;
+  // Plain-words reasons the ingredient cost here can differ from "today's sales minus ingredients
+  // used" on the dashboard sticky note. Hidden while the PIN lock hides the figures.
+  const spoiledFood = Number(summary.foodSpoilageCogs || 0);
+  const stockCountGap = Number(summary.inventoryShrinkage || 0);
+  const costNotes = profitLocked ? [] : [
+    spoiledFood > 0.004 && `${peso(spoiledFood)} of spoiled or wasted food was added to your ingredient cost.`,
+    stockCountGap < -0.004 && `${peso(-stockCountGap)} of extra stock was found in a stock count, so your ingredient cost went down by that amount.`,
+    stockCountGap > 0.004 && `${peso(stockCountGap)} of stock went missing in a stock count, so your ingredient cost went up by that amount.`,
+  ].filter(Boolean);
 
   return (
     <>
@@ -492,22 +501,22 @@ export default function StoreAssetsHeroCard() {
                   </div>
                   <span className="store-assets-eq-op" aria-hidden="true">−</span>
                   <div className="store-assets-eq-item">
-                    <span className="store-assets-eq-label">COGS</span>
+                    <span className="store-assets-eq-label" title="What the ingredients for the food you sold cost you, plus any spoiled food or stock count corrections.">Ingredient cost</span>
                     <strong className="store-assets-eq-val">{shownPeso(cogs)}</strong>
                   </div>
                   <span className="store-assets-eq-op" aria-hidden="true">=</span>
                   <div className={`store-assets-eq-item is-total ${isNegativeProfit ? "is-loss" : "is-profit"}`}>
-                    <span className="store-assets-eq-label">Gross Profit</span>
+                    <span className="store-assets-eq-label" title="Sales minus ingredient cost.">Profit after ingredients</span>
                     <strong className="store-assets-eq-val">{shownPeso(grossProfit)}</strong>
                   </div>
                   <span className="store-assets-eq-op" aria-hidden="true">−</span>
                   <div className="store-assets-eq-item">
-                    <span className="store-assets-eq-label">Operating Expenses</span>
+                    <span className="store-assets-eq-label" title="Everyday costs of running the store, like rent, salaries and electricity.">Running expenses</span>
                     <strong className="store-assets-eq-val">{shownPeso(summary.totalOperatingExpenses ?? summary.operatingExpenses ?? 0)}</strong>
                   </div>
                   <span className="store-assets-eq-op" aria-hidden="true">−</span>
                   <div className="store-assets-eq-item">
-                    <span className="store-assets-eq-label">Depreciation &amp; Income Tax</span>
+                    <span className="store-assets-eq-label" title="Equipment wearing out over time, plus income tax.">Equipment wear &amp; tax</span>
                     <strong className="store-assets-eq-val">{shownPeso(Number(summary.depreciation || 0) + Number(summary.tax || 0))}</strong>
                   </div>
                   <span className="store-assets-eq-op" aria-hidden="true">=</span>
@@ -516,6 +525,17 @@ export default function StoreAssetsHeroCard() {
                     <strong className="store-assets-eq-val">{netIncomePin.unlocked && summary.netIncome != null ? peso(summary.netIncome) : "₱••••••"}</strong>
                   </div>
                 </div>
+                <p className="store-assets-eq-help">
+                  Sales, minus what the ingredients cost, minus the costs of running the store, is what you take home.
+                  {costNotes.length > 0 && (
+                    <>
+                      {" "}Ingredient cost here also counts changes from stock checks, so it can differ from the profit on today&apos;s sales card:
+                      <span className="store-assets-eq-help-list">
+                        {costNotes.map((note) => <span key={note}>• {note}</span>)}
+                      </span>
+                    </>
+                  )}
+                </p>
                 <button type="button" className="net-income-gate-button" onClick={() => netIncomePin.unlocked ? netIncomePin.lock() : netIncomePin.setModalOpen(true)}>
                   {netIncomePin.unlocked ? "🔒 Lock / Hide Net Income" : "🔒 View Net Income"}
                 </button>

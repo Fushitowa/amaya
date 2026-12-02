@@ -654,6 +654,7 @@ function OrderDetailsModal({
                   <strong>{revertTargetItem.title}</strong>
                   <small className="odm-revert-meta">
                     {[
+                      revertTargetItem.flavor || null,
                       revertTargetItem.size || "Regular",
                       revertTargetItem.sugarLevel || null,
                       revertTargetItem.addons?.length ? `+${revertTargetItem.addons.join(", ")}` : null,
@@ -872,6 +873,7 @@ function OrderDetailsModal({
                       ? resolveProductSizes(catalogItem)[0]?.label
                       : null;
                     const description = [
+                      item.flavor || null,
                       item.size && item.size !== "Regular"
                         ? item.size
                         : fallbackSizeLabel || item.size || "Regular",

@@ -34,6 +34,7 @@ import {
   normalizeBaseSizeLabel,
 } from "../../utils/cartStock.js";
 import { localeString } from "../../../shared/intlCache.js";
+import { productNeedsChoice, resolveProductFlavors } from "../../utils/menuCatalogHelpers.js";
 import { StaffQuantityModal } from "./StaffQuantity.jsx";
 import StaffCheckoutModal from "../../components/StaffCheckoutModal.jsx";
 
@@ -248,8 +249,17 @@ function StaffMenu() {
     [orders],
   );
 
-  // Add standard regular item directly to cart using the product's catalog default size
+  // Clicking a product adds it straight away when there is nothing to choose. When it has more than one
+  // flavor or more than one size, the picker opens first so staff choose (the first of each is preselected,
+  // so confirming is still one tap). A product with exactly one flavor uses that flavor automatically.
   const quickAddToOrder = (item) => {
+    const choice = productNeedsChoice(item);
+    if (choice.needsChoice) {
+      setEditingLineIndex(null);
+      setCustomizingItem(item);
+      return;
+    }
+    const onlyFlavor = choice.flavor;
     const defaultSize = getDefaultProductSize(item);
     const defaultSizeLabel = defaultSize?.label || "Regular";
     const defaultSizePrice = Number(defaultSize?.price ?? item.price);
@@ -290,6 +300,7 @@ function StaffMenu() {
         (entry) =>
           entry.productId === item.id &&
           normalizeBaseSizeLabel(entry.size) === normalizeBaseSizeLabel(defaultSizeLabel) &&
+          String(entry.flavor || "") === onlyFlavor &&
           (!entry.addons || entry.addons.length === 0) &&
           !entry.instructions &&
           !entry.notes
@@ -320,6 +331,7 @@ function StaffMenu() {
           price: defaultSizePrice,
           quantity: 1,
           size: defaultSizeLabel,
+          ...(onlyFlavor ? { flavor: onlyFlavor } : {}),
         },
       ];
     });
@@ -335,6 +347,12 @@ function StaffMenu() {
   // so the modal shows the real quantity instead of treating it as one more on top.
   // With no line (or several, e.g. different sizes) it adds a new line as before.
   const openOptions = (item) => {
+    // Flavored items always add a new line, so ordering a second flavor never rewrites the first.
+    if (resolveProductFlavors(item).length > 0) {
+      setEditingLineIndex(null);
+      setCustomizingItem(item);
+      return;
+    }
     const lineIndexes = order.reduce((acc, line, i) => {
       if (line.productId === item.id) acc.push(i);
       return acc;
@@ -357,6 +375,7 @@ function StaffMenu() {
     return (
       sameProduct &&
       normalizeBaseSizeLabel(entry.size) === normalizeBaseSizeLabel(item.size) &&
+      String(entry.flavor || "").toLowerCase() === String(item.flavor || "").toLowerCase() &&
       JSON.stringify(entry.addons || []) === JSON.stringify(item.addons || []) &&
       String(entry.instructions || entry.notes || "") === String(item.instructions || item.notes || "")
     );
@@ -616,6 +635,12 @@ function StaffMenu() {
               const stockLeft = stockLeftById.get(item.id);
               const showStockLeft = !isOutOfStock && Number.isFinite(stockLeft);
               const isLowStock = showStockLeft && stockLeft <= LOW_STOCK_LEFT;
+              const choice = productNeedsChoice(item);
+              const chooseLabel = choice.chooseFlavor && choice.chooseSize
+                ? "Choose Options"
+                : choice.chooseFlavor
+                  ? "Choose Flavor"
+                  : "Choose Size";
 
               return (
                 <article
@@ -638,7 +663,9 @@ function StaffMenu() {
                   title={
                     isOutOfStock
                       ? `${item.title} is currently out of stock`
-                      : `Click anywhere to add ${item.title} to order`
+                      : choice.needsChoice
+                        ? `Click to choose the ${choice.chooseFlavor && choice.chooseSize ? "flavor and size" : choice.chooseFlavor ? "flavor" : "size"} of ${item.title}`
+                        : `Click anywhere to add ${item.title} to order`
                   }
                 >
                   <div className="staff-menu-card-image-wrap">
@@ -711,7 +738,9 @@ function StaffMenu() {
                         title={
                           isOutOfStock
                             ? "This item is currently out of stock"
-                            : "Add default size to order"
+                            : choice.needsChoice
+                              ? "Choose the flavor / size, then add to order"
+                              : "Add default size to order"
                         }
                       >
                         {isOutOfStock ? (
@@ -719,7 +748,11 @@ function StaffMenu() {
                         ) : (
                           <>
                             <Plus size={14} strokeWidth={2.6} aria-hidden="true" />
-                            <span>{inCartQty > 0 ? `Add More (${inCartQty})` : "Add to Order"}</span>
+                            <span>
+                              {choice.needsChoice
+                                ? (inCartQty > 0 ? `${chooseLabel} (${inCartQty})` : chooseLabel)
+                                : (inCartQty > 0 ? `Add More (${inCartQty})` : "Add to Order")}
+                            </span>
                           </>
                         )}
                       </button>
@@ -852,7 +885,7 @@ function StaffMenu() {
                     <div className="staff-menu-order-item">
                       <div className="staff-menu-order-item-title" title={item.title}>{item.title}</div>
                       <div className="staff-menu-order-item-meta">
-                        {item.size || "Regular"}{item.addons?.length ? ` · ${item.addons.join(", ")}` : ""}
+                        {item.flavor ? `${item.flavor} · ` : ""}{item.size || "Regular"}{item.addons?.length ? ` · ${item.addons.join(", ")}` : ""}
                       </div>
                       {item.instructions || item.notes ? <div className="staff-menu-order-item-note">Note: {item.instructions || item.notes}</div> : null}
                       <div className="staff-menu-order-item-price">₱{(Number(item.price || 0) * Number(item.quantity || 0)).toFixed(2)}</div>

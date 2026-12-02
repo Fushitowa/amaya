@@ -161,6 +161,24 @@
   color: #fde68a;
 }
 
+.store-assets-eq-help {
+  flex-basis: 100%;
+  margin: 0.15rem 0 0.1rem;
+  color: #f1d9bc;
+  font-size: 0.76rem;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.store-assets-eq-help-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  margin-top: 0.25rem;
+  color: #fde68a;
+  font-weight: 600;
+}
+
 .store-assets-equation-bar {
   display: flex;
   flex-wrap: wrap;

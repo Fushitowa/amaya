@@ -678,6 +678,7 @@ router.get("/:id", requireAuth, requireRole("admin", "staff"), async (request, r
       price: Number(item.unit_price),
       ...(isAdmin ? { unitCost: item.unit_cost_snapshot == null ? null : Number(item.unit_cost_snapshot) } : {}),
       size: item.size_label,
+      flavor: item.flavor_label || null,
       category: item.category_name_snapshot || "Menu item",
       sugarLevel: item.sugar_level,
       addons: (addonsByItemId.get(Number(item.id)) || []).map((addon) => addon.addon_name_snapshot),

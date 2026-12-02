@@ -500,6 +500,7 @@ function StaffOrder() {
                               <li key={`${item.title}-${idx}`}>
                                 <span className="order-card-line-qty">{item.quantity || 1}×</span>
                                 <span className="order-card-line-title">{item.title}</span>
+                                {item.flavor && <span className="order-card-line-size">{item.flavor}</span>}
                                 {item.size && item.size !== "Regular" && (
                                   <span className="order-card-line-size">{item.size}</span>
                                 )}
@@ -729,6 +730,7 @@ function StaffOrder() {
                       <td>{item.quantity}</td>
                       <td>
                         {item.title}
+                        {item.flavor && <span style={{ fontSize: "9px", color: "#555" }}> [{item.flavor}]</span>}
                         {item.size && item.size !== "Regular" && <span style={{ fontSize: "9px", color: "#555" }}> ({item.size})</span>}
                       </td>
                       <td style={{ textAlign: "right" }}>

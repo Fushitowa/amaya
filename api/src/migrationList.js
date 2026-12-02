@@ -64,4 +64,5 @@ export const MIGRATIONS = [
   "058_sales_day_facts.sql",
   "059_payment_transactions.sql",
   "060_security_guard.sql",
+  "061_product_flavors.sql",
 ];

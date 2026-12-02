@@ -35,6 +35,7 @@ export function toProduct(
   includeCost = includeInventory,
   targetFoodCost = DEFAULT_TARGET_FOOD_COST,
   mediaMode = null,
+  flavors = [],
 ) {
   const showInventory = Boolean(includeInventory);
   const showCost = Boolean(includeCost);
@@ -151,6 +152,8 @@ export function toProduct(
       suggestedPrice: activeCostSummary?.suggestedPrice ?? null,
     } : {}),
     sizes: productSizes,
+    // Flavors are plain labels: every flavor shares the size's price and recipe.
+    flavors: flavors.filter((entry) => Number(entry.product_id) === Number(row.id)).map((entry) => entry.label),
     addons: addons.filter((entry) => Number(entry.product_id) === Number(row.id)).map((entry) => {
       const addonLine = showCost
         ? calculateLineCost(entry.quantity_used, entry.usage_unit || entry.inventory_unit, entry.inventory_unit, entry.unit_cost)
@@ -215,11 +218,13 @@ export async function listProducts(
   }
   const ids = products.map((product) => product.id);
   const marks = ids.map(() => "?").join(",");
-  const [addonResult, ingredientResult, sizeResult] = await Promise.all([
+  const [addonResult, ingredientResult, sizeResult, flavorResult] = await Promise.all([
     db.execute(`SELECT pa.product_id, pa.label, pa.price, pa.inventory_item_id, pa.quantity_used, pa.usage_unit, i.unit AS inventory_unit, i.quantity AS inventory_quantity, i.maximum_stock, i.unit_cost FROM product_addons pa LEFT JOIN inventory_items i ON i.id = pa.inventory_item_id WHERE pa.product_id IN (${marks}) ORDER BY pa.display_order, pa.id`, ids),
     db.execute(`SELECT pi.product_id, pi.inventory_item_id, pi.quantity_used, pi.unit, i.name, i.unit AS inventory_unit, i.quantity AS inventory_quantity, i.maximum_stock, i.unit_cost FROM product_ingredients pi JOIN inventory_items i ON i.id = pi.inventory_item_id WHERE pi.product_id IN (${marks}) ORDER BY pi.id`, ids),
     db.execute(`SELECT ps.product_id, ps.id, ps.label, ps.price FROM product_sizes ps WHERE ps.product_id IN (${marks}) ORDER BY ps.display_order, ps.id`, ids),
+    db.execute(`SELECT pf.product_id, pf.label FROM product_flavors pf WHERE pf.product_id IN (${marks}) ORDER BY pf.display_order, pf.id`, ids),
   ]);
+  const flavorRows = flavorResult[0];
   const addonRows = addonResult[0];
   const ingredientRows = ingredientResult[0];
   const sizeRows = sizeResult[0];
@@ -239,6 +244,7 @@ export async function listProducts(
   // so passing every row made each product rescan the whole catalog: O(P^2) for P products.
   const sizesByProduct = groupRowsByKey(sizeRows, "product_id");
   const addonsByProduct = groupRowsByKey(addonRows, "product_id");
+  const flavorsByProduct = groupRowsByKey(flavorRows, "product_id");
   const ingredientsByProduct = groupRowsByKey(ingredientRows, "product_id");
   const sizeIngredientsBySize = groupRowsByKey(sizeIngredients, "product_size_id");
   return products.map((product) => {
@@ -253,6 +259,7 @@ export async function listProducts(
       includeCost,
       targetFoodCost,
       mediaMode,
+      flavorsByProduct.get(Number(product.id)) || [],
     );
   });
 }
@@ -286,6 +293,26 @@ function assertNoDuplicateRecipeNames(entries, description) {
   if (new Set(entries.map((entry) => entry.name.toLocaleLowerCase())).size !== entries.length) {
     throw httpError(400, `${description} ingredient names can only appear once.`);
   }
+}
+
+const MAX_FLAVORS = 20;
+const MAX_FLAVOR_LENGTH = 80;
+
+// Trims, rejects blanks and duplicates (ignoring upper/lower case), and keeps the order the admin typed.
+export function normalizeFlavorLabels(rawFlavors) {
+  if (rawFlavors == null || rawFlavors === "") return [];
+  if (!Array.isArray(rawFlavors)) throw httpError(400, "Flavors must be a list of names.");
+  if (rawFlavors.length > MAX_FLAVORS) throw httpError(400, `A menu item can have up to ${MAX_FLAVORS} flavors.`);
+  const seen = new Set();
+  return rawFlavors.map((entry) => {
+    const label = String(typeof entry === "string" ? entry : entry?.label ?? "").trim();
+    if (!label) throw httpError(400, "Each flavor needs a name.");
+    if (label.length > MAX_FLAVOR_LENGTH) throw httpError(400, `Flavor names can be up to ${MAX_FLAVOR_LENGTH} characters.`);
+    const key = label.toLocaleLowerCase();
+    if (seen.has(key)) throw httpError(400, `The flavor “${label}” is listed twice.`);
+    seen.add(key);
+    return label;
+  });
 }
 
 export async function saveProduct(connection, body, id = null) {
@@ -346,6 +373,8 @@ export async function saveProduct(connection, body, id = null) {
   });
   const addons = Array.isArray(body.addons) ? body.addons : [];
   const ingredients = Array.isArray(body.ingredients) ? body.ingredients : [];
+  // Flavors are optional. Leaving `flavors` out of the request keeps the product's current flavors.
+  const flavorLabels = body.flavors === undefined ? null : normalizeFlavorLabels(body.flavors);
   if (sizes.length > 20 || addons.length > 50 || ingredients.length > 100) throw httpError(400, "This menu item has too many sizes, add-ons, or ingredients.");
   const seenSizeLabels = new Set();
   sizes.forEach((size) => {
@@ -538,6 +567,15 @@ export async function saveProduct(connection, body, id = null) {
   }
 
   await connection.execute("DELETE FROM product_sizes WHERE product_id = ?", [productId]);
+  if (flavorLabels) {
+    await connection.execute("DELETE FROM product_flavors WHERE product_id = ?", [productId]);
+    if (flavorLabels.length > 0) {
+      await connection.query(
+        "INSERT INTO product_flavors (product_id, label, display_order) VALUES ?",
+        [flavorLabels.map((label, index) => [productId, label, index])],
+      );
+    }
+  }
   await connection.execute("DELETE FROM product_addons WHERE product_id = ?", [productId]);
   await connection.execute("DELETE FROM product_ingredients WHERE product_id = ?", [productId]);
 

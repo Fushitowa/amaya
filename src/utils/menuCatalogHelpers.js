@@ -54,6 +54,37 @@ export function resolveProductSizes(product) {
   return sizes.length ? sizes : [{ label: "Regular", price: base }];
 }
 
+// Flavors are plain labels (same price and recipe). Returns a clean, de-duplicated list; [] when none.
+export function resolveProductFlavors(product) {
+  const configured = Array.isArray(product?.flavors) ? product.flavors : [];
+  const seen = new Set();
+  const flavors = [];
+  configured.forEach((entry) => {
+    const label = normaliseLabel(typeof entry === "string" ? entry : entry?.label);
+    if (!label) return;
+    const key = label.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    flavors.push(label);
+  });
+  return flavors;
+}
+
+// What staff must pick for a product: a flavor and/or a size, when there is more than one to choose from.
+// Add-ons are optional extras and do not count. A single flavor is chosen automatically (`flavor`).
+export function productNeedsChoice(product) {
+  const sizes = Array.isArray(product?.sizes) ? resolveProductSizes(product) : [];
+  const flavors = resolveProductFlavors(product);
+  const chooseSize = sizes.length > 1;
+  const chooseFlavor = flavors.length > 1;
+  return {
+    needsChoice: chooseSize || chooseFlavor,
+    chooseSize,
+    chooseFlavor,
+    flavor: flavors.length === 1 ? flavors[0] : "",
+  };
+}
+
 export function resolveProductAddons(product) {
   const configured = Array.isArray(product?.addons) ? product.addons : [];
   const seen = new Set();

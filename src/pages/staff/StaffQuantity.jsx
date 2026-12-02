@@ -17,6 +17,7 @@ import {
   findMatchingSizeOption,
   getCartIngredientUsage,
 } from "../../utils/cartStock.js";
+import { resolveProductFlavors } from "../../utils/menuCatalogHelpers.js";
 
 import "../../assets/css/staff/staff-quantity.css";
 import "../../assets/css/staff/staff-quantity-paper.css";
@@ -61,6 +62,18 @@ export function QuantityModifierContent({
   const basePrice = useMemo(() => parseMenuPrice(catalogProduct?.price), [catalogProduct]);
   const sizeOptions = useMemo(() => resolveProductSizes(catalogProduct), [catalogProduct]);
   const addonOptions = useMemo(() => resolveProductAddons(catalogProduct), [catalogProduct]);
+  // Flavors share the size's price and recipe. When a product has them, exactly one is always selected
+  // (the first one to start), so adding to the order stays a single tap.
+  const flavorOptions = useMemo(() => resolveProductFlavors(catalogProduct), [catalogProduct]);
+  const [selectedFlavor, setSelectedFlavor] = useState(() => {
+    const options = resolveProductFlavors(findProductById(products, product?.id) || product);
+    const previous = String(editingLine?.flavor || "").toLowerCase();
+    return options.find((flavor) => flavor.toLowerCase() === previous) || options[0] || "";
+  });
+  // The menu can finish loading or change after the modal opens; never keep a flavor the product lacks.
+  const activeFlavor = flavorOptions.length
+    ? (flavorOptions.find((flavor) => flavor.toLowerCase() === selectedFlavor.toLowerCase()) || flavorOptions[0])
+    : "";
 
   const [selectedSize, setSelectedSize] = useState(() => {
     if (editingLine?.size) {
@@ -192,6 +205,7 @@ export function QuantityModifierContent({
       price: unitTotal,
       quantity,
       size: selectedSize,
+      ...(activeFlavor ? { flavor: activeFlavor } : {}),
       addons: [...selectedAddons],
       instructions: trimmedNote,
       notes: trimmedNote,
@@ -317,6 +331,29 @@ export function QuantityModifierContent({
             </div>
           </div>
 
+          {/* One flavor is picked automatically (still shown in the summary and saved on the line). */}
+          {flavorOptions.length > 1 && (
+            <div className="quantity-form-group" style={{ gridColumn: "1 / -1" }}>
+              <label className="quantity-label">Flavor</label>
+              <div className="size-options" role="group" aria-label="Flavor">
+                {flavorOptions.map((flavor) => {
+                  const isSelected = activeFlavor === flavor;
+                  return (
+                    <button
+                      key={flavor}
+                      type="button"
+                      className={`size-option ${isSelected ? "selected" : ""}`}
+                      onClick={() => setSelectedFlavor(flavor)}
+                      aria-pressed={isSelected}
+                    >
+                      <strong>{flavor}</strong>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           <div className="quantity-form-group">
             <label className="quantity-label">Serving size</label>
             <div className="size-options">
@@ -385,6 +422,12 @@ export function QuantityModifierContent({
             <span className="summary-label">Item</span>
             <span className="summary-value">{itemName}</span>
           </div>
+          {activeFlavor && (
+            <div className="summary-row">
+              <span className="summary-label">Flavor</span>
+              <span className="summary-value">{activeFlavor}</span>
+            </div>
+          )}
           <div className="summary-row">
             <span className="summary-label">Selected size</span>
             <span className="summary-value">

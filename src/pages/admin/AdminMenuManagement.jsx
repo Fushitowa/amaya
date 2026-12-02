@@ -27,6 +27,7 @@ import {
 	resolveBaseRecipeQuantity,
 	formatRecipeBaseQtyBadge,
 } from "../../utils/menuCosting.js";
+import { resolveProductFlavors } from "../../utils/menuCatalogHelpers.js";
 
 import { shrinkImageToDataUri } from "../../utils/imageResize.js";
 import "../../assets/css/admin/AdminMenuManagement.css";
@@ -153,8 +154,9 @@ function AdminMenuManagement() {
 		() => typeof window !== "undefined" && window.matchMedia("(max-width: 800px)").matches
 	);
 
-	const emptyForm = () => ({ name: "", price: "", costPrice: "", stock: "", description: "", category: dbCategories[0]?.name || "", image: "", sizes: [], ingredients: [], addons: [], available: true });
+	const emptyForm = () => ({ name: "", price: "", costPrice: "", stock: "", description: "", category: dbCategories[0]?.name || "", image: "", sizes: [], ingredients: [], addons: [], flavors: [], available: true });
 	const [formValues, setFormValues] = useState(emptyForm);
+	const [flavorDraft, setFlavorDraft] = useState("");
 	const [editingSizeIndex, setEditingSizeIndex] = useState(null);
 	const editingSizeRef = useRef(null);
 	const [addonDraft, setAddonDraft] = useState({ label: "", price: "", quantityUsed: "1", unit: "pcs", stockUnit: "pcs" });
@@ -300,6 +302,7 @@ function AdminMenuManagement() {
 	const openAddForm = () => {
 		setEditingProduct(null);
 		setFormValues(emptyForm());
+		setFlavorDraft("");
 		setEditingSizeIndex(null);
 		setTargetFoodCostOverride(null);
 		setMenuActionError("");
@@ -865,6 +868,33 @@ function AdminMenuManagement() {
 			ingredients: current.ingredients.map((entry, entryIndex) => entryIndex === index ? { ...entry, unit } : entry),
 		}));
 
+	// Flavors: type a name and press Enter (or Add). Several can be pasted at once, separated by commas.
+	const addFlavor = () => {
+		const names = flavorDraft.split(",").map((name) => name.trim().replace(/\s+/g, " ")).filter(Boolean);
+		if (!names.length) return;
+		if (names.some((name) => name.length > 80)) {
+			setMenuActionError("Flavor names can be up to 80 characters.");
+			return;
+		}
+		setMenuActionError("");
+		setFormValues((current) => {
+			const existing = current.flavors || [];
+			const seen = new Set(existing.map((flavor) => safeLower(flavor)));
+			const fresh = [];
+			for (const name of names) {
+				const key = safeLower(name);
+				if (seen.has(key)) continue;
+				seen.add(key);
+				fresh.push(name);
+			}
+			return { ...current, flavors: [...existing, ...fresh].slice(0, 20) };
+		});
+		setFlavorDraft("");
+	};
+
+	const removeFlavor = (index) =>
+		setFormValues((current) => ({ ...current, flavors: (current.flavors || []).filter((_, i) => i !== index) }));
+
 	const removeAddon = (index) =>
 		setFormValues((current) => ({ ...current, addons: current.addons.filter((_, i) => i !== index) }));
 
@@ -902,6 +932,7 @@ function AdminMenuManagement() {
 		if (isSaving) return;
 		setShowForm(false);
 		setEditingProduct(null);
+		setFlavorDraft("");
 		setEditingSizeIndex(null);
 		setTargetFoodCostOverride(null);
 		setRecipeError("");
@@ -1066,8 +1097,10 @@ function AdminMenuManagement() {
 			sizes,
 			ingredients,
 			addons,
+			flavors: resolveProductFlavors(product),
 			available: product.available !== false,
 		});
+		setFlavorDraft("");
 		setRecipeError("");
 		setAddonDraft({ label: "", price: "", quantityUsed: "1", unit: "pcs", stockUnit: "pcs" });
 		setImageError("");
@@ -1247,6 +1280,8 @@ function AdminMenuManagement() {
 			sizes: finalSizes,
 			// Default recipe = the first size's recipe; every size also sends its own list.
 			ingredients: finalSizes[0]?.ingredients || [],
+			// Any flavor still typed in the box (not yet added) is included so it is never lost on save.
+			flavors: resolveProductFlavors({ flavors: [...(formValues.flavors || []), ...flavorDraft.split(",")] }),
 			addons: (formValues.addons || []).map((addon) => ({ ...addon, price: Number(addon?.price || 0), quantityUsed: Number(addon?.quantityUsed || 1), unit: addon?.unit || "pcs", stockUnit: addon?.stockUnit || addon?.unit || "pcs" })),
 		};
 
@@ -1976,6 +2011,42 @@ function AdminMenuManagement() {
 														/>
 													</label>
 
+													<div className="mb-field is-wide mb-flavors">
+														<span className="mb-label">Flavors <em>optional</em></span>
+														<div className="mb-flavor-add">
+															<input
+																type="text"
+																value={flavorDraft}
+																maxLength={200}
+																onChange={(event) => setFlavorDraft(event.target.value)}
+																onKeyDown={(event) => {
+																	if (event.key === "Enter") {
+																		event.preventDefault();
+																		addFlavor();
+																	}
+																}}
+																placeholder="e.g. Strawberry, then press Enter"
+																aria-label="Flavor name"
+															/>
+															<button type="button" className="mb-btn is-primary" onClick={addFlavor} disabled={!flavorDraft.trim()}>
+																<Plus size={14} aria-hidden="true" /> Add
+															</button>
+														</div>
+														{(formValues.flavors || []).length > 0 && (
+															<ul className="mb-flavor-chips" aria-label="Flavors for this item">
+																{formValues.flavors.map((flavor, index) => (
+																	<li key={`${flavor}-${index}`}>
+																		<span>{flavor}</span>
+																		<button type="button" className="mb-icon-btn" onClick={() => removeFlavor(index)} aria-label={`Remove ${flavor}`}>
+																			<X size={12} aria-hidden="true" />
+																		</button>
+																	</li>
+																))}
+															</ul>
+														)}
+														<small className="mb-help">Every flavor shares the same price and recipe. Staff pick one when ordering.</small>
+													</div>
+
 													<div className="mb-field is-wide mb-switch-row">
 														<div>
 															<span className="mb-label" id="mb-available-label">Show on the menu</span>
@@ -2636,6 +2707,7 @@ function AdminMenuManagement() {
 										<dl className="mb-receipt-lines is-muted">
 											<div><dt>Cost to make</dt><dd>{(formValues.ingredients || []).length > 0 || Number(formValues.costPrice) > 0 ? `₱${safeToFixed((builderSizeCount ? sizeCostingsByIndex[0] : singleItemCosting)?.cost, 2)}` : "—"}</dd></div>
 											<div><dt>Add-ons</dt><dd>{(formValues.addons || []).length}</dd></div>
+											<div><dt>Flavors</dt><dd>{(formValues.flavors || []).length ? (formValues.flavors || []).join(", ") : "None"}</dd></div>
 											<div><dt>Servings in stock</dt><dd>{formValues.stock !== "" && formValues.stock != null ? String(formValues.stock) : "0"}</dd></div>
 										</dl>
 										{(formValues.ingredients || []).length > 0 && (

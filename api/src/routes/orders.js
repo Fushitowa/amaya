@@ -212,6 +212,16 @@ export async function placeOrder(request, { awaitingGateway = false } = {}) {
     );
     const sizesByProduct = groupRowsByKey(sizeRows, "product_id");
 
+    // Flavors for every product in one round trip. A product that lists flavors needs exactly one on
+    // each line; a product without flavors takes none. Flavors share the size's price and recipe.
+    const [flavorRows] = await connection.execute(
+      `SELECT product_id, label FROM product_flavors
+        WHERE product_id IN (${lockProductMarks})
+        ORDER BY display_order ASC, id ASC`,
+      sortedProductIds,
+    );
+    const flavorsByProduct = groupRowsByKey(flavorRows, "product_id");
+
     // Every requested add-on in one round trip (was one query per add-on). Each UNION ALL branch is
     // the old single-add-on query, so `pa.label = ?` still compares with the column's collation
     // (case- and accent-insensitive): "pearl" keeps matching "Pearl".
@@ -250,6 +260,17 @@ export async function placeOrder(request, { awaitingGateway = false } = {}) {
       }
       if (!size) throw httpError(400, `The selected size for ${product.name} is no longer available.`);
       const canonicalSizeLabel = String(size.label).trim().slice(0, 80);
+      const productFlavors = flavorsByProduct.get(productId) || [];
+      const requestedFlavor = String(item.flavor ?? "").trim();
+      let flavorLabel = null;
+      if (productFlavors.length) {
+        if (!requestedFlavor) throw httpError(400, `Choose a flavor for ${product.name}.`);
+        const matchedFlavor = productFlavors.find((f) => String(f.label).trim().toLowerCase() === requestedFlavor.toLowerCase());
+        if (!matchedFlavor) throw httpError(400, `The flavor “${requestedFlavor.slice(0, 80)}” for ${product.name} is no longer available.`);
+        flavorLabel = String(matchedFlavor.label).trim().slice(0, 80);
+      } else if (requestedFlavor) {
+        throw httpError(400, `${product.name} does not have flavors.`);
+      }
       const addonPrices = [];
       for (const key of addonKeysByLine[lineIndex]) {
         const addon = addonsByKey.get(key);
@@ -282,6 +303,7 @@ export async function placeOrder(request, { awaitingGateway = false } = {}) {
         quantity,
         sizeId: Number(size.id),
         sizeLabel: canonicalSizeLabel,
+        flavorLabel,
         unitPrice,
         addonPrices,
         sugarLevel: String(item.sugarLevel || "").slice(0, 40) || null,
@@ -568,9 +590,9 @@ export async function placeOrder(request, { awaitingGateway = false } = {}) {
     // Rows from one INSERT get increasing AUTO_INCREMENT ids in VALUES order, so ORDER BY id
     // lines the ids back up with preparedLines.
     await connection.query(
-      `INSERT INTO order_items (order_id, product_id, product_name_snapshot, category_name_snapshot, quantity, size_label, sugar_level, unit_price, unit_cost_snapshot, instructions)
+      `INSERT INTO order_items (order_id, product_id, product_name_snapshot, category_name_snapshot, quantity, size_label, flavor_label, sugar_level, unit_price, unit_cost_snapshot, instructions)
        VALUES ?`,
-      [preparedLines.map(({ line, itemUnitCostSnapshot }) => [created.insertId, line.product.id, line.product.name, line.product.category || "Menu item", line.quantity, line.sizeLabel, line.sugarLevel, line.unitPrice, itemUnitCostSnapshot, line.instructions])],
+      [preparedLines.map(({ line, itemUnitCostSnapshot }) => [created.insertId, line.product.id, line.product.name, line.product.category || "Menu item", line.quantity, line.sizeLabel, line.flavorLabel, line.sugarLevel, line.unitPrice, itemUnitCostSnapshot, line.instructions])],
     );
     const [itemIdRows] = await connection.execute(
       "SELECT id FROM order_items WHERE order_id = ? ORDER BY id ASC",

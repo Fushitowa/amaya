@@ -1191,7 +1191,7 @@ function AdminDashboard() {
                   <h3>₱{effectiveTodaysSales.toFixed(2)}</h3>
                   <div
                     className="stat-profit-pill"
-                    title={`Today's COGS: ₱${effectiveTodaysCogs.toFixed(2)} • Margin: ${effectiveTodaysMarginPercent.toFixed(1)}%`}
+                    title={`Today's sales minus ₱${effectiveTodaysCogs.toFixed(2)} of ingredients used (${effectiveTodaysMarginPercent.toFixed(1)}% of sales). The Net Income card can differ a little because it also counts spoiled food and stock check corrections.`}
                   >
                     <TrendingUp size={11} strokeWidth={2.4} />
                     <span className="profit-text">₱{effectiveTodaysProfit.toFixed(2)} profit</span>
