@@ -1,0 +1,25 @@
+.sh-bar-card { margin: 0 0 16px; padding: 16px 18px; border-radius: 12px; border: 1px solid #d9d2c3; background: #fffdf7; }
+.sh-bar-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.sh-bar-title { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
+.sh-score { font-size: 1.6rem; }
+.sh-bar { height: 14px; margin: 10px 0 8px; border-radius: 999px; background: #ece6d8; overflow: hidden; }
+.sh-bar-fill { display: block; height: 100%; border-radius: 999px; background: #3f8f5a; transition: width .5s ease; }
+.sh-degraded .sh-bar-fill { background: #d49a1f; }
+.sh-down .sh-bar-fill { background: #c4473a; }
+.sh-healthy .sh-bar-title { color: #2f7347; }
+.sh-degraded .sh-bar-title { color: #9a6a0c; }
+.sh-down .sh-bar-title { color: #a8352a; }
+.sh-meta { margin: 0; font-size: .85rem; opacity: .75; }
+.sh-error { margin: 6px 0 0; color: #a8352a; font-weight: 600; }
+.sh-checks { list-style: none; margin: 0 0 18px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
+.sh-check { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid #e2dccd; border-radius: 10px; background: #fff; }
+.sh-check div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.sh-check span { font-size: .82rem; opacity: .75; }
+.sh-check em { font-style: normal; font-size: .75rem; font-weight: 700; }
+.sh-dot { width: 10px; height: 10px; border-radius: 50%; background: #3f8f5a; flex: none; }
+.sh-check-warn .sh-dot { background: #d49a1f; }
+.sh-check-fail .sh-dot { background: #c4473a; }
+.sh-check-ok em { color: #2f7347; }
+.sh-check-warn em { color: #9a6a0c; }
+.sh-check-fail em { color: #a8352a; }
+@media (prefers-reduced-motion: reduce) { .sh-bar-fill { transition: none; } }

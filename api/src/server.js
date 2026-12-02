@@ -21,6 +21,7 @@ import changesRoutes from "./routes/changes.js";
 import paymentRoutes from "./routes/payments.js";
 import webhookRoutes from "./routes/webhooks.js";
 import securityRoutes from "./routes/security.js";
+import systemRoutes from "./routes/system.js";
 import {
   addStrike,
   attackProbeGuard,
@@ -140,12 +141,13 @@ app.use("/api/payroll", payrollRoutes);
 app.use("/api/media", mediaRoutes);
 app.use("/api/payments", paymentRoutes);
 app.use("/api/security", securityRoutes);
+app.use("/api/system", systemRoutes);
 
 // A miss under a real API section is usually a portal newer than this server (deploy skew), so only
 // misses outside the API's sections count as someone scanning for hidden pages.
 const API_SECTIONS = new Set([
   "health", "webhooks", "changes", "auth", "menu", "orders", "inventory", "settings", "notifications",
-  "archive", "decisions", "sessions", "reports", "finances", "payroll", "media", "payments", "security",
+  "archive", "decisions", "sessions", "reports", "finances", "payroll", "media", "payments", "security", "system",
 ]);
 const HARMLESS_MISSES = /^\/(?:favicon\.ico|robots\.txt|apple-touch-icon[\w.-]*\.png|\.well-known\/[\w./-]*)$/i;
 app.use((request, response) => {

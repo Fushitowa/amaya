@@ -24,6 +24,7 @@ import AdminSettings from "../pages/admin/AdminSettings.jsx";
 import AdminEmployees from "../pages/admin/AdminEmployees.jsx";
 import AdminArchive from "../pages/admin/AdminArchive.jsx";
 import AdminNotifications from "../pages/admin/AdminNotifications.jsx";
+import AdminSystemHealth from "../pages/admin/AdminSystemHealth.jsx";
 import { SidebarProvider } from "../context/SidebarContext.jsx";
 import { useChangeFeed } from "../hooks/useChangeFeed.js";
 
@@ -58,6 +59,7 @@ export default function PortalApp() {
             <Route path="/admin/expenses-payroll/:category" element={<AdminExpenseCategory />} />
             <Route path="/admin/menu" element={<AdminMenuManagement />} />
             <Route path="/admin/employees" element={<AdminEmployees />} />
+            <Route path="/admin/system-health" element={<AdminSystemHealth />} />
             <Route path="/admin/categories" element={<AdminCategories />} />
             <Route path="/admin/reports" element={<AdminReport />} />
             <Route path="/admin/finances" element={<AdminFinances />} />

@@ -339,7 +339,7 @@ function IndexCard({ title, note, onClose, busy = false, children }) {
   );
 }
 
-function AccountForm({ account, onClose, onSaved }) {
+export function AccountForm({ account, onClose, onSaved }) {
   const editing = Boolean(account);
   const [displayName, setDisplayName] = useState(account?.displayName || "");
   const [password, setPassword] = useState("");
@@ -410,7 +410,7 @@ function AccountForm({ account, onClose, onSaved }) {
   );
 }
 
-function PasswordForm({ account, onClose, onSaved }) {
+export function PasswordForm({ account, onClose, onSaved }) {
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [saving, setSaving] = useState(false);
@@ -453,7 +453,7 @@ function PasswordForm({ account, onClose, onSaved }) {
   );
 }
 
-function ConfirmDialog({ kind, account, onClose, onSaved }) {
+export function ConfirmDialog({ kind, account, onClose, onSaved }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const isDelete = kind === "delete";

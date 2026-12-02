@@ -24,6 +24,7 @@ import {
   Users,
   Utensils,
   Wallet,
+  HeartPulse,
 } from "lucide-react";
 
 import amayaLogo from "../assets/images/amayalogo.png";
@@ -133,6 +134,7 @@ const NAV_BY_ROLE = {
       label: "MANAGEMENT",
       items: [
         { key: "employees", to: "/admin/employees", label: "Employee Management", Icon: UserCog },
+        { key: "system-health", to: "/admin/system-health", label: "System Health", Icon: HeartPulse },
         { key: "categories", to: "/admin/categories", label: "Categories", Icon: Tags },
         { key: "reports", to: "/admin/reports", label: "Reports", Icon: BarChart2 },
         { key: "finances", to: "/admin/finances", label: "Finances", Icon: Landmark },

@@ -19,6 +19,7 @@ import decisionRoutes from "../../api/src/routes/decisions.js";
 import mediaRoutes from "../../api/src/routes/media.js";
 import payrollRoutes from "../../api/src/routes/payroll.js";
 import changesRoutes from "../../api/src/routes/changes.js";
+import systemRoutes from "../../api/src/routes/system.js";
 import { markChangedOnWrite } from "../../api/src/utils/changeFeed.js";
 
 export function makeUniqueTag(prefix = "Tala") {
@@ -46,6 +47,7 @@ export function createTestApp() {
   app.use("/api/decisions", decisionRoutes);
   app.use("/api/media", mediaRoutes);
   app.use("/api/payroll", payrollRoutes);
+  app.use("/api/system", systemRoutes);
 
   app.use((request, response) => {
     response.status(404).json({ message: `Route not found: ${request.method} ${request.path}` });
