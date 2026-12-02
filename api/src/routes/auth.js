@@ -10,6 +10,7 @@ import {
   noteAccountSuccess,
   recordSecurityEvent,
 } from "../services/securityGuard.js";
+import { OWNER_USERNAMES, isAllowedAccount, ownerLockActive } from "../utils/ownerAccounts.js";
 
 const router = Router();
 const DUMMY_HASH = "$2a$12$e8Y5t1hKq9w2N7vU4jF.peGzL5fXb9qW0K8r3Z7Y2x8U1c4m6V8qS";
@@ -164,16 +165,39 @@ router.post("/login", async (request, response) => {
     return acceptLogin(request, response, accountKey, profile);
   }
 
-  // 2. Admin Login: Username is 'admin' (case-insensitive)
+  // 2. Owner login: dex, markie and amaya are the only admins. Each signs in with their own username.
+  if (OWNER_USERNAMES.has(cleanUser)) {
+    const ownerKey = `owner:${cleanUser}`;
+    if (refuseIfLocked(response, ownerKey)) return undefined;
+    const [ownerRows] = await pool.execute(
+      "SELECT id, username, display_name, password_hash, role, token_version, is_active FROM users WHERE role = 'admin' AND LOWER(username) = ? AND is_active = 1 ORDER BY id ASC LIMIT 1",
+      [cleanUser],
+    );
+    const owner = ownerRows[0];
+    const ownerValid = await bcrypt.compare(password, owner ? owner.password_hash : DUMMY_HASH);
+    if (!owner || !ownerValid) {
+      return refuseLogin(request, response, ownerKey);
+    }
+    const ownerProfile = {
+      id: owner.id,
+      username: owner.username,
+      displayName: owner.display_name || `${owner.username} (admin)`,
+      role: "admin",
+      token_version: owner.token_version,
+    };
+    return acceptLogin(request, response, ownerKey, ownerProfile);
+  }
+
+  // 3. The old shared 'admin' account. Once the owner lock is on it can no longer sign in.
   if (cleanUser === "admin") {
     if (refuseIfLocked(response, "admin")) return undefined;
     const [adminRows] = await pool.execute(
-      "SELECT id, username, display_name, password_hash, role, token_version, is_active FROM users WHERE role = 'admin' AND is_active = 1 LIMIT 1"
+      "SELECT id, username, display_name, password_hash, role, token_version, is_active FROM users WHERE role = 'admin' AND LOWER(username) = 'admin' AND is_active = 1 LIMIT 1"
     );
     const admin = adminRows[0];
     const targetHash = admin ? admin.password_hash : DUMMY_HASH;
     const passwordValid = await bcrypt.compare(password, targetHash);
-    if (!admin || !passwordValid) {
+    if (!admin || !passwordValid || ownerLockActive()) {
       return refuseLogin(request, response, "admin");
     }
 
@@ -187,7 +211,7 @@ router.post("/login", async (request, response) => {
     return acceptLogin(request, response, "admin", profile);
   }
 
-  // 3. Fallback: Lookup by specific username or display_name
+  // 4. Fallback: Lookup by specific username or display_name
   const fallbackKey = `user:${cleanUser.slice(0, 60)}`;
   if (refuseIfLocked(response, fallbackKey)) return undefined;
   const [rows] = await pool.execute(
@@ -197,7 +221,7 @@ router.post("/login", async (request, response) => {
   const user = rows[0];
   const targetHash = user ? user.password_hash : DUMMY_HASH;
   const passwordValid = await bcrypt.compare(password, targetHash);
-  if (!user || !user.is_active || !passwordValid) {
+  if (!user || !user.is_active || !passwordValid || !isAllowedAccount(user)) {
     return refuseLogin(request, response, fallbackKey);
   }
 

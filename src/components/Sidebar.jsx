@@ -32,6 +32,7 @@ import adminAvatar from "../assets/images/icon/admin1.svg";
 import SidebarLogoButton from "./SidebarLogoButton.jsx";
 import AdminNotificationNavItem from "./AdminNotificationNavItem.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
+import { isOwnerName } from "../utils/ownerName.js";
 import { EXPENSE_NAV_CATEGORIES, EXPENSE_NAV_TREE, getExpenseNavCategory } from "../config/expenseNavigation.js";
 
 const EXPENSES_BASE = "/admin/expenses-payroll";
@@ -172,7 +173,8 @@ function Sidebar({
   logo = amayaLogo,
   className = "",
 }) {
-  const { logout } = useAuth();
+  const { logout, user } = useAuth();
+  const ownerName = isOwnerName(user?.displayName) ? user.displayName : "";
   const location = useLocation();
   const [animatedItem, setAnimatedItem] = useState("");
   const [expandedNav, setExpandedNav] = useState(() => expandedForPath(location.pathname));
@@ -388,7 +390,7 @@ function Sidebar({
             <button
               type="button"
               className="amaya-sidebar-profile amaya-sidebar-profile--button"
-              title="Administrator account"
+              title={ownerName ? `${ownerName} account` : "Administrator account"}
               aria-haspopup="menu"
               aria-expanded={accountOpen}
               onClick={() => setAccountOpen((o) => !o)}
@@ -398,7 +400,7 @@ function Sidebar({
                 <i className="amaya-sidebar-profile-dot" aria-hidden="true" />
               </div>
               <div className="amaya-sidebar-profile-copy">
-                <strong>Administrator</strong>
+                <strong className={ownerName ? "owner-name" : undefined}>{ownerName || "Administrator"}</strong>
                 <span>Owner access · signed in</span>
               </div>
               <ChevronUp className="amaya-sidebar-profile-chevron" aria-hidden="true" />

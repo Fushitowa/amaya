@@ -1,6 +1,7 @@
 import jwt from "jsonwebtoken";
 import pool from "../database.js";
 import { noteInvalidToken, recordSecurityEvent } from "../services/securityGuard.js";
+import { isAllowedAccount } from "../utils/ownerAccounts.js";
 
 const tokenSecret = () => {
   const secret = (process.env.JWT_SECRET || "").trim();
@@ -52,6 +53,10 @@ export async function requireAuth(request, response, next) {
   if (tokenVersion !== Number(user.token_version || 1)) {
     return response.status(401).json({ message: "Your session has expired or was revoked. Please sign in again." });
   }
+  if (!isAllowedAccount(user)) {
+    await recordSecurityEvent(request, "forbidden", { detail: `refused an admin account that is not an owner: ${user.username}`, userId: user.id });
+    return response.status(403).json({ message: "This administrator account is not allowed." });
+  }
   request.authUser = {
     sub: String(user.id),
     username: user.username,
@@ -91,7 +96,7 @@ export async function optionalAuth(request, _response, next) {
       );
       const user = rows[0];
       const tokenVersion = claims.ver != null ? Number(claims.ver) : 1;
-      request.authUser = user && user.is_active && tokenVersion === Number(user.token_version || 1)
+      request.authUser = user && user.is_active && isAllowedAccount(user) && tokenVersion === Number(user.token_version || 1)
         ? {
             sub: String(user.id),
             username: user.username,

@@ -1057,3 +1057,10 @@
     padding-left: 12px;
   }
 }
+
+/* Owner (admin) names are red wherever they show. */
+.owner-name,
+.amaya-sidebar-profile-copy strong.owner-name {
+  color: #c0281b;
+  font-weight: 800;
+}
