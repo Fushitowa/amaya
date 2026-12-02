@@ -26,7 +26,7 @@ async function copyableColumns(connection, table) {
     "SELECT COLUMN_NAME AS name, EXTRA AS extra FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?",
     [table],
   );
-  return new Set(rows.filter((row) => !/generated/i.test(row.extra || "")).map((row) => row.name));
+  return new Set(rows.filter((row) => !/(virtual|stored) generated/i.test(row.extra || "")).map((row) => row.name));
 }
 
 router.get("/counts", async (_request, response) => {

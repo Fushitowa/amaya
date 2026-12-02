@@ -68,7 +68,7 @@ async function listColumns(connection, table) {
     "SELECT COLUMN_NAME AS name, DATA_TYPE AS type, EXTRA AS extra FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? ORDER BY ORDINAL_POSITION",
     [table],
   );
-  return rows.filter((column) => !/generated/i.test(column.extra || ""));
+  return rows.filter((column) => !/(virtual|stored) generated/i.test(column.extra || ""));
 }
 
 async function count(connection, table) {

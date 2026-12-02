@@ -76,7 +76,7 @@ for (const table of tables) {
     "SELECT COLUMN_NAME AS name, EXTRA AS extra FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? ORDER BY ORDINAL_POSITION",
     [table],
   );
-  const columns = columnRows.filter((column) => !/generated/i.test(column.extra || "")).map((column) => column.name);
+  const columns = columnRows.filter((column) => !/(virtual|stored) generated/i.test(column.extra || "")).map((column) => column.name);
   const [rows] = await source.query(`SELECT ${columns.map((name) => `\`${name}\``).join(", ")} FROM \`${table}\``);
   expected[table] = rows.length;
 
