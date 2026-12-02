@@ -22,7 +22,6 @@ import paymentRoutes from "./routes/payments.js";
 import webhookRoutes from "./routes/webhooks.js";
 import securityRoutes from "./routes/security.js";
 import systemRoutes from "./routes/system.js";
-import dataImportRoutes from "./routes/dataImport.js";
 import {
   addStrike,
   attackProbeGuard,
@@ -70,7 +69,6 @@ const largeJsonParser = express.json({ limit: "9mb" });
 const defaultJsonParser = express.json({ limit: "1mb" });
 app.use("/api/menu", largeJsonParser);
 app.use("/api/inventory", largeJsonParser);
-app.use("/api/system/data-import", express.json({ limit: "9mb" }));
 app.use(defaultJsonParser);
 
 app.get("/", (_request, response) => {
@@ -143,7 +141,6 @@ app.use("/api/payroll", payrollRoutes);
 app.use("/api/media", mediaRoutes);
 app.use("/api/payments", paymentRoutes);
 app.use("/api/security", securityRoutes);
-app.use("/api/system/data-import", dataImportRoutes);
 app.use("/api/system", systemRoutes);
 
 // A miss under a real API section is usually a portal newer than this server (deploy skew), so only
