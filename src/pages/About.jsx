@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
 import Header from "../components/Header.jsx";
+import BehindTheScenes from "../components/BehindTheScenes.jsx";
 import { useBusiness } from "../context/BusinessContext.jsx";
 
 import amayaLogo from "../assets/images/amayalogo.png";
@@ -152,6 +153,7 @@ function About() {
                   index === activeSlide ? "active" : ""
                 }`}
                 src={slide.image}
+                style={{ objectPosition: index >= 7 ? "center 8%" : undefined }}
                 alt=""
                 loading={index === 0 ? "eager" : "lazy"}
               />
@@ -362,6 +364,7 @@ function About() {
           </div>
         </section>
 
+        <BehindTheScenes />
         <section
           className="about-brand"
           aria-labelledby="about-brand-title"
