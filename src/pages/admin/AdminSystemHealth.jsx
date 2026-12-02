@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertTriangle, CheckCircle2, HeartPulse, KeyRound, Menu, Power, RefreshCw, UserPlus, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, HeartPulse, KeyRound, Menu, Pencil, Power, RefreshCw, UserPlus, XCircle } from "lucide-react";
 import Sidebar from "../../components/Sidebar.jsx";
 import { useSidebar } from "../../context/useSidebar.jsx";
 import { apiRequest } from "../../utils/api.js";
@@ -151,129 +151,132 @@ export default function AdminSystemHealth() {
                 </div>
               </header>
 
-              <section className={`sh-hero sh-${overallKey}`} role="status" aria-label="Overall health">
-                <span className="nb-tape sh-tape" aria-hidden="true" />
-                <div className="sh-hero-top">
-                  <div className="sh-verdict">
-                    <p className="sh-hand">{verdict}</p>
-                    <p className="sh-count">
-                      <OverallIcon size={16} aria-hidden="true" />
-                      {healthError ? "The API did not answer." : `${okCount} of ${checks.length} checks passing`}
-                    </p>
+              <div className="sh-body">
+                <section className={`sh-hero sh-${overallKey}`} role="status" aria-label="Overall health">
+                  <div className="sh-hero-top">
+                    <div className="sh-verdict">
+                      <p className="sh-hand">{verdict}</p>
+                      <p className="sh-count">
+                        <OverallIcon size={16} aria-hidden="true" />
+                        {healthError ? "The API did not answer." : `${okCount} of ${checks.length} checks passing`}
+                      </p>
+                    </div>
+                    <div className="sh-score" aria-label={`Health score ${score} percent`}>
+                      <strong>{score}</strong><span>%</span>
+                    </div>
                   </div>
-                  <div className="sh-score" aria-label={`Health score ${score} percent`}>
-                    <strong>{score}</strong><span>%</span>
+                  <div className="sh-rail" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={score} aria-label="System health score">
+                    {(checks.length ? checks : PLACEHOLDER).map((item, index) => (
+                      <span
+                        key={item.key}
+                        className={`sh-seg sh-seg-${item.status}`}
+                        style={{ "--i": index }}
+                        title={`${item.label}: ${STATUS_LABEL[item.status] || "Checking"}`}
+                      />
+                    ))}
                   </div>
-                </div>
-
-                <div className="sh-rail" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={score} aria-label="System health score">
-                  {(checks.length ? checks : PLACEHOLDER).map((item, index) => (
-                    <span
-                      key={item.key}
-                      className={`sh-seg sh-seg-${item.status}`}
-                      style={{ "--i": index }}
-                      title={`${item.label}: ${STATUS_LABEL[item.status] || "Checking"}`}
-                    />
-                  ))}
-                </div>
+                </section>
 
                 {health && (
-                  <dl className="sh-facts">
-                    <div><dt>Online for</dt><dd>{formatUptime(health.uptimeSeconds)}</dd></div>
-                    <div><dt>Database reply</dt><dd>{health.databaseMs ?? "—"} ms</dd></div>
-                    <div><dt>Memory</dt><dd>{health.memory?.rssMb ?? "—"} MB</dd></div>
-                    <div><dt>Running as</dt><dd>{health.environment}</dd></div>
-                  </dl>
-                )}
-              </section>
-
-              {attention.length > 0 && (
-                <section className="sh-attention" aria-label="Things to fix">
-                  <h2>To fix</h2>
-                  <ul>
-                    {attention.map((item) => (
-                      <li key={item.key} className={`sh-attn-${item.status}`}>
-                        <strong>{item.label}</strong>
-                        <span>{FIXES[item.key] || item.detail}</span>
-                      </li>
-                    ))}
+                  <ul className="sh-stats" aria-label="Server facts">
+                    <li className="sh-stick sh-stick-peach"><span className="nb-pin" aria-hidden="true" /><small>Online for</small><strong>{formatUptime(health.uptimeSeconds)}</strong></li>
+                    <li className="sh-stick sh-stick-peach"><span className="nb-pin" aria-hidden="true" /><small>Database reply</small><strong>{health.databaseMs ?? "—"} ms</strong></li>
+                    <li className="sh-stick sh-stick-peach"><span className="nb-pin" aria-hidden="true" /><small>Memory used</small><strong>{health.memory?.rssMb ?? "—"} MB</strong></li>
+                    <li className="sh-stick sh-stick-peach"><span className="nb-pin" aria-hidden="true" /><small>Running as</small><strong>{health.environment}</strong></li>
                   </ul>
-                </section>
-              )}
+                )}
 
-              <section className="sh-section" aria-label="Checks">
-                <h2 className="sh-h2">Checks</h2>
-                <ul className="sh-ledger">
-                  {checks.map((item) => (
-                    <li key={item.key} className="sh-line">
-                      <span className={`sh-dot sh-dot-${item.status}`} aria-hidden="true" />
-                      <div className="sh-line-text">
-                        <strong>{item.label}</strong>
-                        <span>{item.detail}</span>
+                <div className="sh-columns">
+                  <section className="sh-col" aria-label="Checks">
+                    <h2 className="sh-h2">Checks</h2>
+                    {attention.length > 0 && (
+                      <div className={`sh-todo${attention.some((item) => item.status === "fail") ? " is-fail" : ""}`} role="note">
+                        <span className="nb-pin" aria-hidden="true" />
+                        <strong>To fix</strong>
+                        <ul>
+                          {attention.map((item) => (
+                            <li key={item.key}><b>{item.label}.</b> {FIXES[item.key] || item.detail}</li>
+                          ))}
+                        </ul>
                       </div>
-                      <span className="sh-leader" aria-hidden="true" />
-                      <span className={`sh-pill sh-pill-${item.status}`}>{STATUS_LABEL[item.status]}</span>
-                    </li>
-                  ))}
-                  {!checks.length && <li className="sh-empty">{loading ? "Running the checks…" : "No results yet. Press Refresh to try again."}</li>}
-                </ul>
-              </section>
+                    )}
+                    <ul className="sh-checks">
+                      {checks.map((item) => (
+                        <li key={item.key} className={`sh-stick sh-check sh-check-${item.status}`}>
+                          <span className="nb-pin" aria-hidden="true" />
+                          <span className="sh-check-state">{STATUS_LABEL[item.status]}</span>
+                          <strong>{item.label}</strong>
+                          <span className="sh-check-detail">{item.detail}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    {!checks.length && <p className="sh-empty">{loading ? "Running the checks…" : "No results yet. Press Refresh to try again."}</p>}
+                  </section>
 
-              <section className="sh-section" aria-label="Cashier accounts">
-                <div className="sh-roster-head">
-                  <div>
-                    <h2 className="sh-h2">Cashier accounts</h2>
-                    <p className="sh-sub">{counts.active} can sign in, {counts.disabled} disabled</p>
-                  </div>
-                  <button type="button" className="nb-btn nb-btn-primary" onClick={() => setDialog({ kind: "add" })}>
-                    <UserPlus size={15} aria-hidden="true" /> Add staff
-                  </button>
+                  <section className="sh-col" aria-label="Cashier accounts">
+                    <article className="sh-paper">
+                      <span className="nb-tape" aria-hidden="true" />
+                      <header className="sh-paper-head">
+                        <div>
+                          <h2 className="sh-paper-title">Cashier roster</h2>
+                          <p className="sh-sub">{counts.active} can sign in, {counts.disabled} disabled</p>
+                        </div>
+                        <button type="button" className="nb-btn nb-btn-primary" onClick={() => setDialog({ kind: "add" })}>
+                          <UserPlus size={15} aria-hidden="true" /> Add staff
+                        </button>
+                      </header>
+
+                      {notice && (
+                        <div className="nbe-banner ok" role="status">
+                          <CheckCircle2 size={16} aria-hidden="true" />
+                          <span>{notice}</span>
+                          <button type="button" onClick={() => setNotice("")} aria-label="Dismiss message">×</button>
+                        </div>
+                      )}
+                      {accountsError && <div className="nbe-banner warn" role="alert"><AlertTriangle size={16} aria-hidden="true" /><span>{accountsError}</span></div>}
+
+                      {accounts.length === 0 && !accountsError ? (
+                        <p className="sh-empty">{loading ? "Loading accounts…" : "No cashiers yet. Press Add staff to give someone a POS sign-in."}</p>
+                      ) : (
+                        <ul className="sh-roster">
+                          {accounts.map((account) => (
+                            <li key={account.id} className={`sh-person${account.isActive ? "" : " is-off"}`}>
+                              <span className="sh-avatar" aria-hidden="true">{initials(account.displayName)}</span>
+                              <div className="sh-person-main">
+                                <strong title={account.displayName}>{account.displayName}</strong>
+                                <span className={`nbe-chip ${account.isActive ? "nbe-chip-on" : "nbe-chip-off"}`}>{account.isActive ? "Active" : "Disabled"}</span>
+                              </div>
+                              <div className="sh-person-act">
+                                <button type="button" className="nbe-act-btn" onClick={() => setDialog({ kind: "edit", account })} aria-label={`Rename ${account.displayName}`}>
+                                  <Pencil size={13} aria-hidden="true" /> Rename
+                                </button>
+                                <button type="button" className="nbe-act-btn" onClick={() => setDialog({ kind: "password", account })} aria-label={`Change password for ${account.displayName}`}>
+                                  <KeyRound size={13} aria-hidden="true" /> Password
+                                </button>
+                                <button
+                                  type="button"
+                                  className={`nbe-act-btn ${account.isActive ? "is-warn" : "is-ok"}`}
+                                  onClick={() => setDialog({ kind: "toggle", account })}
+                                  aria-label={`${account.isActive ? "Disable" : "Enable"} ${account.displayName}`}
+                                >
+                                  <Power size={13} aria-hidden="true" /> {account.isActive ? "Disable" : "Enable"}
+                                </button>
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </article>
+                  </section>
                 </div>
-
-                {notice && (
-                  <div className="nbe-banner ok" role="status">
-                    <CheckCircle2 size={16} aria-hidden="true" />
-                    <span>{notice}</span>
-                    <button type="button" onClick={() => setNotice("")} aria-label="Dismiss message">×</button>
-                  </div>
-                )}
-                {accountsError && <div className="nbe-banner warn" role="alert"><AlertTriangle size={16} aria-hidden="true" /><span>{accountsError}</span></div>}
-
-                {accounts.length === 0 && !accountsError ? (
-                  <p className="sh-empty">{loading ? "Loading accounts…" : "No cashier accounts yet. Add staff to give someone a POS sign-in."}</p>
-                ) : (
-                  <ul className="sh-roster">
-                    {accounts.map((account) => (
-                      <li key={account.id} className={`sh-person${account.isActive ? "" : " is-off"}`}>
-                        <span className="sh-avatar" aria-hidden="true">{initials(account.displayName)}</span>
-                        <div className="sh-person-main">
-                          <strong title={account.displayName}>{account.displayName}</strong>
-                          <span className={`nbe-chip ${account.isActive ? "nbe-chip-on" : "nbe-chip-off"}`}>{account.isActive ? "Active" : "Disabled"}</span>
-                        </div>
-                        <div className="sh-person-act">
-                          <button type="button" className="nbe-act-btn" onClick={() => setDialog({ kind: "password", account })} aria-label={`Change password for ${account.displayName}`}>
-                            <KeyRound size={13} aria-hidden="true" /> Password
-                          </button>
-                          <button
-                            type="button"
-                            className={`nbe-act-btn ${account.isActive ? "is-warn" : "is-ok"}`}
-                            onClick={() => setDialog({ kind: "toggle", account })}
-                            aria-label={`${account.isActive ? "Disable" : "Enable"} ${account.displayName}`}
-                          >
-                            <Power size={13} aria-hidden="true" /> {account.isActive ? "Disable" : "Enable"}
-                          </button>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
+              </div>
             </div>
           </section>
         </div>
       </main>
 
       {dialog?.kind === "add" && <AccountForm onClose={() => setDialog(null)} onSaved={done} />}
+      {dialog?.kind === "edit" && <AccountForm account={dialog.account} onClose={() => setDialog(null)} onSaved={done} />}
       {dialog?.kind === "password" && <PasswordForm account={dialog.account} onClose={() => setDialog(null)} onSaved={done} />}
       {dialog?.kind === "toggle" && <ConfirmDialog kind="toggle" account={dialog.account} onClose={() => setDialog(null)} onSaved={done} />}
     </div>
