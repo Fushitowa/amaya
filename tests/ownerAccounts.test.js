@@ -2,14 +2,20 @@ import "./helpers/loadEnv.js";
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import bcrypt from "../api/node_modules/bcryptjs/index.js";
 import pool from "../api/src/database.js";
 import { MIGRATIONS } from "../api/src/migrationList.js";
 import { OWNER_ACCOUNTS, isAllowedAccount } from "../api/src/utils/ownerAccounts.js";
 import { isOwnerName } from "../src/utils/ownerName.js";
 import { createCleanupTracker, makeUniqueTag, startTestServer } from "./helpers/testServer.js";
 
+// The real owner passwords are long random ones that nobody checks in. The test database gets a
+// known password for the length of this file and the real hashes go back afterwards.
+const TEST_PASSWORD = "Owner-Test-Password-1";
+
 describe("Owner accounts: dex, markie and amaya are the only admins", () => {
   let server;
+  let savedHashes = [];
   const tracker = createCleanupTracker();
   const tag = makeUniqueTag("Owners");
   let rogue;
@@ -17,6 +23,8 @@ describe("Owner accounts: dex, markie and amaya are the only admins", () => {
 
   before(async () => {
     process.env.OWNER_LOCK = "on";
+    [savedHashes] = await pool.query("SELECT id, password_hash FROM users WHERE role = 'admin' AND username IN ('dex', 'markie', 'amaya')");
+    await pool.query("UPDATE users SET password_hash = ? WHERE role = 'admin' AND username IN ('dex', 'markie', 'amaya')", [await bcrypt.hash(TEST_PASSWORD, 4)]);
     server = await startTestServer();
     rogue = await tracker.createUser({ role: "admin", displayName: `Rogue ${tag}`, username: `rogue_${tag}`.toLowerCase(), password: `RoguePass_${tag}` });
     cashier = await tracker.createUser({ role: "staff", displayName: `Owners Cashier ${tag}`, password: `CashPass_${tag}` });
@@ -25,6 +33,7 @@ describe("Owner accounts: dex, markie and amaya are the only admins", () => {
   after(async () => {
     delete process.env.OWNER_LOCK;
     try {
+      for (const row of savedHashes) await pool.query("UPDATE users SET password_hash = ? WHERE id = ?", [row.password_hash, row.id]);
       await tracker.cleanup();
     } finally {
       try {
@@ -57,6 +66,11 @@ describe("Owner accounts: dex, markie and amaya are the only admins", () => {
     assert.equal(isOwnerName("admin things"), false);
   });
 
+  it("no longer accepts the starting password \"admin\"", async () => {
+    const res = await server.requestJson("/api/auth/login", { method: "POST", body: { username: "dex", password: "admin" } });
+    assert.equal(res.status, 401);
+  });
+
   it("has an active row for each owner and the old shared admin switched off", async () => {
     const [rows] = await pool.query("SELECT username, display_name, is_active FROM users WHERE role = 'admin' AND username IN ('dex', 'markie', 'amaya')");
     assert.deepEqual(rows.map((row) => row.username).sort(), ["amaya", "dex", "markie"]);
@@ -68,7 +82,7 @@ describe("Owner accounts: dex, markie and amaya are the only admins", () => {
 
   it("signs each owner in with their own username and shows their (admin) name", async () => {
     for (const account of OWNER_ACCOUNTS) {
-      const res = await server.requestJson("/api/auth/login", { method: "POST", body: { username: account.username, password: "admin" } });
+      const res = await server.requestJson("/api/auth/login", { method: "POST", body: { username: account.username, password: TEST_PASSWORD } });
       assert.equal(res.status, 200, `${account.username}: ${res.text}`);
       assert.equal(res.data.user.role, "admin");
       assert.equal(res.data.user.displayName, account.displayName);
