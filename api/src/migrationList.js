@@ -62,9 +62,6 @@ export const MIGRATIONS = [
   "056_order_station_and_shift_gate_on.sql",
   "057_ledger_balance_cache.sql",
   "058_sales_day_facts.sql",
-<<<<<<< HEAD
   "059_customer_pickup_requests.sql",
-=======
   "059_payment_transactions.sql",
->>>>>>> 6ea54a578d70e55f7b15a8d141fdd7fac86ad64f
 ];

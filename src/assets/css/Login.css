@@ -14,7 +14,7 @@
   display: grid;
   place-items: center;
   box-sizing: border-box;
-  padding: 38px;
+  padding: 28px;
   overflow-x: hidden;
   background:
     radial-gradient(ellipse at 8% 8%, rgba(173, 126, 83, 0.19), transparent 31%),
@@ -25,13 +25,13 @@
 }
 
 .login-shell {
-  width: min(100%, 1240px);
-  min-height: min(720px, calc(100svh - 76px));
+  width: min(100%, 1080px);
+  min-height: min(620px, calc(100svh - 56px));
   display: grid;
-  grid-template-columns: 1.04fr 0.96fr;
+  grid-template-columns: 0.96fr 1.04fr;
   overflow: hidden;
   border: 1px solid rgba(143, 85, 43, 0.34);
-  border-radius: 34px;
+  border-radius: 30px;
   background: #fffaf4;
   box-shadow:
     0 0 0 5px rgba(255, 250, 244, 0.78),
@@ -52,7 +52,7 @@
   flex-direction: column;
   justify-content: space-between;
   min-width: 0;
-  padding: 46px 46px 34px;
+  padding: 36px 38px 28px;
   overflow: hidden;
   color: #fffaf5;
   background:
@@ -100,7 +100,7 @@
   z-index: 1;
   max-width: 400px;
   margin: auto 0 0;
-  padding: 42px 0 34px;
+  padding: 32px 0 24px;
 }
 
 .showcase-eyebrow,
@@ -226,7 +226,7 @@
   width: auto;
   max-width: none;
   box-sizing: border-box;
-  padding: 74px clamp(42px, 5.4vw, 76px) 52px;
+  padding: 58px clamp(34px, 4.2vw, 56px) 38px;
   border: 0;
   border-radius: 0;
   background:
@@ -256,7 +256,7 @@
 }
 
 .login-heading {
-  margin-bottom: 27px;
+  margin-bottom: 22px;
 }
 
 .login-kicker {
@@ -282,7 +282,7 @@
 .login-form {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 16px;
 }
 
 .form-group {
@@ -539,8 +539,8 @@
   display: flex;
   align-items: flex-start;
   gap: 12px;
-  margin-top: 28px;
-  padding: 15px;
+  margin-top: 21px;
+  padding: 12px;
   border: 1px solid #eadac9;
   border-radius: 16px;
   background: linear-gradient(110deg, #f7e9d8, #fff7ed);
@@ -600,7 +600,7 @@
   align-self: center;
   align-items: center;
   gap: 8px;
-  margin-top: 24px;
+  margin-top: 18px;
   color: #85491f;
   font-size: 12px;
   font-weight: 700;
