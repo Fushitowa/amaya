@@ -14,6 +14,10 @@ import aboutSlide4 from "../assets/images/about/bg4.jpg";
 import aboutSlide5 from "../assets/images/about/bg5.jpg";
 import aboutSlide6 from "../assets/images/about/bg6.jpg";
 import aboutSlide7 from "../assets/images/about/bg7.jpg";
+import aboutTeamPhoto1 from "../assets/images/about/devpic1.jpg";
+import aboutTeamPhoto2 from "../assets/images/about/devpic2.jpg";
+import aboutTeamPhoto3 from "../assets/images/about/devpic3.jpg";
+import aboutTeamPhoto4 from "../assets/images/about/devpic4.jpg";
 
 import "../assets/css/About.css";
 
@@ -45,6 +49,22 @@ const aboutSlides = [
   {
     image: aboutSlide7,
     alt: "Amaya café experience",
+  },
+  {
+    image: aboutTeamPhoto1,
+    alt: "The Amaya team gathered at the shop",
+  },
+  {
+    image: aboutTeamPhoto2,
+    alt: "The Amaya team together outside the shop",
+  },
+  {
+    image: aboutTeamPhoto3,
+    alt: "The Amaya team sharing a moment at the shop",
+  },
+  {
+    image: aboutTeamPhoto4,
+    alt: "The Amaya team posing together at the shop",
   },
 ];
 
@@ -386,4 +406,3 @@ function About() {
 }
 
 export default About;
-
