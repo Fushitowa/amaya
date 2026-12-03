@@ -69,13 +69,6 @@ const aboutSlides = [
   },
 ];
 
-const values = [
-  "Quality",
-  "Hospitality",
-  "Consistency",
-  "Care",
-];
-
 const experiences = [
   {
     number: "01",
@@ -214,6 +207,10 @@ function About() {
                 alt="Amaya café"
                 loading="lazy"
               />
+              <div className="about-story-image-caption">
+                <span>A warm welcome</span>
+                <strong>Good food. Great company.</strong>
+              </div>
             </div>
 
             <div className="about-story-content">
@@ -227,7 +224,7 @@ function About() {
                   {businessName}.
               </h2>
 
-              <p>
+              <p className="about-story-lead">
                 {businessName} is a café created with one simple idea:
                 great food tastes even better when shared with
                 good company.
@@ -246,6 +243,12 @@ function About() {
                 you can feel right at home.
               </p>
 
+              <ul className="about-story-highlights" aria-label="What to expect at Amaya">
+                <li><span aria-hidden="true"></span>Freshly prepared</li>
+                <li><span aria-hidden="true"></span>Refreshing drinks</li>
+                <li><span aria-hidden="true"></span>Warm hospitality</li>
+              </ul>
+
               <Link
                 to="/menu"
                 className="about-story-button"
@@ -254,70 +257,6 @@ function About() {
                 <span aria-hidden="true">→</span>
               </Link>
             </div>
-          </div>
-        </section>
-
-        <section
-          className="about-purpose"
-          aria-labelledby="about-purpose-title"
-        >
-          <div className="about-container">
-            <div className="about-values-heading">
-              <span className="about-section-label">
-                What We Believe
-              </span>
-
-              <h2 id="about-purpose-title">
-                Made With Purpose.
-              </h2>
-
-              <p>
-                Everything we do at {businessName} is centered around
-                creating a better experience for our customers.
-              </p>
-            </div>
-
-            <div className="about-purpose-grid">
-              <article className="about-purpose-item">
-                <span>Our Purpose</span>
-
-                <h3>Our Mission</h3>
-
-                <p>
-                  To serve delicious, quality food and drinks
-                  while providing a warm and welcoming
-                  experience for every customer.
-                </p>
-              </article>
-
-              <div
-                className="about-purpose-divider"
-                aria-hidden="true"
-              ></div>
-
-              <article className="about-purpose-item">
-                <span>Our Direction</span>
-
-                <h3>Our Vision</h3>
-
-                <p>
-                  To become a trusted local café known for
-                  great food, genuine hospitality, and
-                  memorable moments.
-                </p>
-              </article>
-            </div>
-
-            <ul
-              className="about-values-list"
-              aria-label="Amaya core values"
-            >
-              {values.map((value) => (
-                <li key={value}>
-                  {value}
-                </li>
-              ))}
-            </ul>
           </div>
         </section>
 

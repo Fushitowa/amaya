@@ -2,6 +2,12 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, ArrowRight, X } from "lucide-react";
 import teamPhoto from "../assets/images/about/devpic2.jpg";
+import kenPhoto from "../assets/images/about/kent3.jpg";
+import markiePhoto from "../assets/images/about/baluran.jpg";
+import louiePhoto from "../assets/images/about/louie.jpg";
+import crisfelPhoto from "../assets/images/about/janjan.jpg";
+import dexterPhoto from "../assets/images/about/dex.jpg";
+import carlPhoto from "../assets/images/about/carl.jpg";
 import dev20 from "../assets/images/about/dev20.jpg";
 import dev5 from "../assets/images/about/dev5.jpg";
 import dev7 from "../assets/images/about/dev7.jpg";
@@ -13,6 +19,10 @@ import dev15 from "../assets/images/about/dev15.jpg";
 import dev16 from "../assets/images/about/dev16.jpg";
 import dev17 from "../assets/images/about/dev17.jpg";
 import dev19 from "../assets/images/about/dev19.jpg";
+import dev13 from "../assets/images/about/dev13.jpg";
+import dev14 from "../assets/images/about/dev14.jpg";
+import dev22 from "../assets/images/about/dev22.jpg";
+import dev23 from "../assets/images/about/dev23.jpg";
 import "../assets/css/BehindTheScenes.css";
 
 const moments = [
@@ -27,6 +37,10 @@ const moments = [
   { src: dev16, alt: "Team members sharing feedback at the shop", title: "Sharing feedback", caption: "Listening and discussing helps the team understand what matters to the shop." },
   { src: dev17, alt: "Team members talking and taking notes during a visit", title: "Learning from the people", caption: "The team gathers context and notes before shaping the customer experience." },
   { src: dev19, alt: "A team member presenting an idea to others", title: "Making decisions together", caption: "Ideas are shared, discussed, and refined as a group." },
+  { src: dev13, alt: "The Amaya team and shop owners gathered together", title: "Meeting the people behind Amaya", caption: "The team shares a moment with the people who make the shop special." },
+  { src: dev14, alt: "The Amaya team and shop owners smiling together", title: "A team visit", caption: "Time together helped the team learn more about Amaya and its community." },
+  { src: dev22, alt: "A developer typing on a laptop at the shop", title: "Coding at the shop", caption: "A focused laptop session, with a glimpse of the busy shop around the team." },
+  { src: dev23, alt: "A developer working on a laptop at the shop", title: "Working through an update", caption: "The team keeps building and reviewing the website wherever they meet." },
 ];
 
 function BehindTheScenes() {
@@ -87,6 +101,147 @@ function BehindTheScenes() {
             <span className="bts-team-role">Design · Development · Testing</span>
           </div>
         </article>
+        <section className="bts-developer" aria-label="Developer profiles">
+          <div className="bts-developer-grid">
+            <article className="bts-developer-card">
+              <div className="bts-developer-frame">
+                <img src={kenPhoto} alt="Portrait of Ken" loading="lazy" />
+              </div>
+              <div className="bts-developer-details">
+                <span className="bts-developer-eyebrow">Developer profile</span>
+                <h3 id="bts-developer-ken">Ken</h3>
+                <p className="bts-developer-role">Lead Developer &amp; Repository Maintainer</p>
+                <p className="bts-developer-bio">
+                  End-to-end development, system architecture, frontend and backend implementation,
+                  feature integration, and repository maintenance.
+                </p>
+                <div className="bts-developer-skills" aria-label="Ken’s areas of work">
+                  <span>System architecture</span>
+                  <span>Frontend &amp; backend</span>
+                  <span>Feature integration</span>
+                  <span>Repository maintenance</span>
+                </div>
+              </div>
+            </article>
+            <article className="bts-developer-card">
+              <div className="bts-developer-frame">
+                <img src={markiePhoto} alt="Portrait of Markie, team leader" loading="lazy" />
+              </div>
+              <div className="bts-developer-details">
+                <span className="bts-developer-eyebrow">Developer profile</span>
+                <h3 id="bts-developer-markie">Markie</h3>
+                <p className="bts-developer-role">Team Leader &amp; Lead Developer</p>
+                <p className="bts-developer-bio">
+                  Inventory pricing calculations, UI layout refinements, desktop tooling, and system utilities.
+                </p>
+                <div className="bts-developer-skills" aria-label="Markie’s areas of work">
+                  <span>Inventory pricing</span>
+                  <span>UI refinements</span>
+                  <span>Desktop tooling</span>
+                  <span>System utilities</span>
+                </div>
+              </div>
+            </article>
+            <article className="bts-developer-card">
+              <div className="bts-developer-frame">
+                <img src={louiePhoto} alt="Portrait of Louie" loading="lazy" />
+              </div>
+              <div className="bts-developer-details">
+                <span className="bts-developer-eyebrow">Developer profile</span>
+                <h3 id="bts-developer-louie">Louie</h3>
+                <p className="bts-developer-role">Project Planner &amp; Strategy Contributor</p>
+                <p className="bts-developer-bio">
+                  Contributes to project planning, marketing strategies, and financial planning.
+                </p>
+                <div className="bts-developer-skills" aria-label="Louie’s areas of work">
+                  <span>Project planning</span>
+                  <span>Marketing strategies</span>
+                  <span>Financial planning</span>
+                </div>
+              </div>
+            </article>
+            <article className="bts-developer-card">
+              <div className="bts-developer-frame">
+                <img src={crisfelPhoto} alt="Portrait of Crisfel Jhon" loading="lazy" />
+              </div>
+              <div className="bts-developer-details">
+                <span className="bts-developer-eyebrow">Developer profile</span>
+                <h3 id="bts-developer-crisfel">Crisfel Jhon</h3>
+                <p className="bts-developer-role">Client Relations &amp; Business Liaison</p>
+                <p className="bts-developer-bio">
+                  Coordinates with shop owners, communicates with the client, gathers project requirements,
+                  and connects the client with the development team.
+                </p>
+                <div className="bts-developer-skills" aria-label="Crisfel Jhon’s areas of work">
+                  <span>Shop owner coordination</span>
+                  <span>Client communication</span>
+                  <span>Requirements gathering</span>
+                  <span>Team coordination</span>
+                </div>
+              </div>
+            </article>
+            <article className="bts-developer-card">
+              <div className="bts-developer-frame">
+                <img src={dexterPhoto} alt="Portrait of Dexter" loading="lazy" />
+              </div>
+              <div className="bts-developer-details">
+                <span className="bts-developer-eyebrow">Developer profile</span>
+                <h3 id="bts-developer-dexter">Dexter</h3>
+                <p className="bts-developer-role">Development Team Support</p>
+                <p className="bts-developer-bio">
+                  Attends project meetings, listens to the team’s ideas, and supports development activities
+                  through active participation and communication.
+                </p>
+                <div className="bts-developer-skills" aria-label="Dexter’s areas of work">
+                  <span>Project meetings</span>
+                  <span>Listening &amp; feedback</span>
+                  <span>Development support</span>
+                  <span>Communication</span>
+                </div>
+              </div>
+            </article>
+            <article className="bts-developer-card">
+              <div className="bts-developer-frame">
+                <img src={carlPhoto} alt="Portrait of Carl" loading="lazy" />
+              </div>
+              <div className="bts-developer-details">
+                <span className="bts-developer-eyebrow">Developer profile</span>
+                <h3 id="bts-developer-carl">Carl</h3>
+                <p className="bts-developer-role">Development Team Support</p>
+                <p className="bts-developer-bio">
+                  Attends project meetings, listens to the team’s ideas, and supports development activities
+                  through active participation and communication.
+                </p>
+                <div className="bts-developer-skills" aria-label="Carl’s areas of work">
+                  <span>Project meetings</span>
+                  <span>Listening &amp; feedback</span>
+                  <span>Development support</span>
+                  <span>Communication</span>
+                </div>
+              </div>
+            </article>
+            <article className="bts-developer-card">
+              <div className="bts-developer-frame">
+                <div className="bts-developer-placeholder" aria-hidden="true">A</div>
+              </div>
+              <div className="bts-developer-details">
+                <span className="bts-developer-eyebrow">Developer profile</span>
+                <h3 id="bts-developer-analiza">Analiza</h3>
+                <p className="bts-developer-role">Development Team Support</p>
+                <p className="bts-developer-bio">
+                  Attends project meetings, listens to the team’s ideas, and supports development activities
+                  through active participation and communication.
+                </p>
+                <div className="bts-developer-skills" aria-label="Analiza’s areas of work">
+                  <span>Project meetings</span>
+                  <span>Listening &amp; feedback</span>
+                  <span>Development support</span>
+                  <span>Communication</span>
+                </div>
+              </div>
+            </article>
+          </div>
+        </section>
         <div className="bts-gallery-heading">
           <div><span className="bts-kicker">A few moments along the way</span><h3>Our Work in Progress</h3></div>
           <p>Select a photo to view it larger.</p>
