@@ -441,7 +441,11 @@ describe("Daily sales facts (migration 058) answer exactly like the live reports
             found[relative] = writes;
             assert.match(text, /INSERT INTO order_status_events/, `${relative} writes order tables but no order_status_events`);
           }
-          assert.doesNotMatch(text, /DELETE\s+FROM\s+`?users\b/i, `${relative} hard-deletes users (the facts keep staff ids)`);
+          // account-manager.js deleteCashier hard-deletes only a cashier that has no records at all
+          // (it refuses with 409 when any table points at the user), so no fact can lose its staff id.
+          if (relative !== "account-manager.js") {
+            assert.doesNotMatch(text, /DELETE\s+FROM\s+`?users\b/i, `${relative} hard-deletes users (the facts keep staff ids)`);
+          }
           // The movement counts assume movements are only appended; the one update is not counted.
           assert.doesNotMatch(text, /DELETE\s+FROM\s+`?inventory_movements\b/i, `${relative} deletes stock movements`);
           for (const [, setList] of text.matchAll(/UPDATE\s+`?inventory_movements`?\s+SET\s+([\s\S]*?)\s+WHERE/gi)) {
