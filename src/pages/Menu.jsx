@@ -4,7 +4,6 @@ import Footer from "../components/Footer.jsx";
 import Header from "../components/Header.jsx";
 import MenuProductImage from "../components/MenuProductImage.jsx";
 import { useMenu } from "../context/MenuContext.jsx";
-import { resolveProductFlavors } from "../utils/menuCatalogHelpers.js";
 
 function formatPrice(value) {
   const amount = Number(String(value ?? "").replace(/[^0-9.]/g, ""));
@@ -62,9 +61,6 @@ function Menu() {
                   <span className="amaya-product-category">{product.category}</span>
                   <h2>{product.name}</h2>
                   <p>{product.description || "Freshly prepared and ready to enjoy."}</p>
-                  {resolveProductFlavors(product).length > 0 && (
-                    <p className="amaya-product-flavors"><b>Flavors:</b> {resolveProductFlavors(product).join(", ")}</p>
-                  )}
                   <div className="amaya-product-bottom">
                     <strong>{formatPrice(product.price)}</strong>
                   </div>

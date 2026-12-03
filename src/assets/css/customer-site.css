@@ -268,5 +268,3 @@
 @media (prefers-reduced-motion: reduce) {
   .amaya-site *, .amaya-cart-layer * { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
-.amaya-product-flavors { margin: 6px 0 0; font-size: 12.5px; line-height: 1.4; color: #6b5645; }
-.amaya-product-flavors b { color: #3b2616; }

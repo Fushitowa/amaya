@@ -31,7 +31,6 @@ function Header() {
           <NavLink to="/" end onClick={closeMobile}>Home</NavLink>
           <NavLink to="/menu" onClick={closeMobile}>Menu</NavLink>
           <NavLink to="/about" onClick={closeMobile}>About</NavLink>
-          <NavLink to="/contact" onClick={closeMobile}>Contact</NavLink>
           {businessSettings?.isTemporarilyClosed && <span className="amaya-closed-pill">Temporarily Closed</span>}
         </nav>
       </div>

@@ -24,7 +24,7 @@ function Footer() {
         <div className="amaya-footer-column">
           <h2>Explore</h2>
           <nav aria-label="Footer navigation">
-            <Link to="/">Home</Link><Link to="/menu">Menu</Link><Link to="/about">About</Link><Link to="/contact">Contact</Link>
+            <Link to="/">Home</Link><Link to="/menu">Menu</Link><Link to="/about">About</Link>
           </nav>
         </div>
 
@@ -33,7 +33,7 @@ function Footer() {
           {address && <p className="amaya-footer-detail"><MapPin size={15} />{address}</p>}
           {phone && <a className="amaya-footer-detail" href={`tel:${phone}`}><Phone size={15} />{phone}</a>}
           {email && <a className="amaya-footer-detail" href={`mailto:${email}`}><Mail size={15} />{email}</a>}
-          {!address && !phone && !email && <Link to="/contact">Contact details</Link>}
+          {!address && !phone && !email && <p>Business contact details are not available.</p>}
         </div>
 
         <div className="amaya-footer-column">
