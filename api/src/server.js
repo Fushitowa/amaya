@@ -107,6 +107,7 @@ const revertAuthLimiter = limiter(15 * 60 * 1000, { test: 1000, production: 15, 
 const changePasswordLimiter = limiter(15 * 60 * 1000, { test: 1000, production: 10, development: 15 });
 const decisionsLimiter = limiter(15 * 60 * 1000, { test: 1000, production: 30, development: 60 });
 const exportCsvLimiter = limiter(15 * 60 * 1000, { test: 1000, production: 20, development: 40 });
+const customerRequestLimiter = limiter(15 * 60 * 1000, { test: 1000, production: 12, development: 20 });
 // The login screen loads the cashier tiles on every visit, so they get their own limiter rather
 // than spending login attempts.
 const cashierTilesLimiter = limiter(15 * 60 * 1000, { test: 1000, production: 120, development: 240 });
@@ -118,6 +119,7 @@ app.get("/api/auth/cashier-tiles", cashierTilesLimiter);
 app.post("/api/auth/login", loginLimiter);
 app.post("/api/auth/switch-cashier", loginLimiter);
 app.post("/api/auth/change-password", changePasswordLimiter);
+app.post("/api/orders/customer-requests", customerRequestLimiter);
 app.post("/api/orders/:orderNumber/items/:itemId/revert", revertAuthLimiter);
 app.use("/api/decisions", decisionsLimiter);
 app.get("/api/reports/export.csv", exportCsvLimiter);
