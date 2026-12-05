@@ -558,7 +558,8 @@ router.post("/:id/close", requireAuth, requireRole("admin", "staff"), async (req
           round2(Math.max(0, capitalInjections)),
           round2(Math.max(0, ownerWithdrawals)),
           round2(varianceSum?.day_variance || 0),
-          pnl.foodSpoilageCogs,
+          // Spoilage + stock count corrections, the same two parts cogs_consumed includes.
+          round2(Number(pnl.foodSpoilageCogs || 0) + Number(pnl.inventoryShrinkage || 0)),
           delta,
           request.authUser.sub,
           existingSnapshot.id,

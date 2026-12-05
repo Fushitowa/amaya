@@ -286,7 +286,21 @@ async function assertFunds(connection, accountCode, amount) {
       WHERE coa.account_code = ?`,
     [accountCode],
   );
-  const balance = round2(row?.balance || 0);
+  let balance = round2(row?.balance || 0);
+  // Same rule as every other payment (finances.js findLiquidShortfalls): counter cash the owner has
+  // not confirmed yet cannot be spent.
+  if (accountCode === "1010") {
+    const [[unconfirmedRow]] = await connection.execute(
+      `SELECT COALESCE(SUM(jel.debit - jel.credit), 0) AS unconfirmed
+         FROM journal_entry_lines jel
+         JOIN journal_entries je ON je.id = jel.journal_entry_id
+         JOIN chart_of_accounts coa ON coa.id = jel.account_id
+         JOIN orders o ON o.id = je.order_id
+        WHERE coa.account_code = '1010' AND o.payment_status = 'Paid'
+          AND o.order_status <> 'Cancelled' AND o.owner_confirmed_at IS NULL`,
+    );
+    balance = round2(balance - Math.max(0, Number(unconfirmedRow?.unconfirmed || 0)));
+  }
   if (amount > balance + 0.001) {
     throw httpError(409, `Not enough money in that account: paying ${pesoText(amount)} but the balance is ${pesoText(Math.max(0, balance))}.`);
   }

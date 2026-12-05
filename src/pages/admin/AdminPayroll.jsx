@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createClientRequestId } from "../../utils/clientRequestId.js";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Ban, CheckCircle2, FileText, LockKeyhole, Menu, Plus, RefreshCw, RotateCcw, Trash2, Undo2, Wallet } from "lucide-react";
 import Sidebar from "../../components/Sidebar.jsx";
@@ -487,6 +488,11 @@ function OwnerPay({ headers }) {
   const [channel, setChannel] = useState("store_bank");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const payRequestIdRef = useRef(null);
+  // A changed amount, channel or note is a different withdrawal, so it gets a new id.
+  useEffect(() => {
+    payRequestIdRef.current = null;
+  }, [amount, channel, note]);
 
   const load = useCallback(async () => {
     try {
@@ -502,8 +508,12 @@ function OwnerPay({ headers }) {
 
   const submit = async (event) => {
     event.preventDefault();
+    if (busy) return;
     setBusy(true);
     setError("");
+    // One id per withdrawal, kept across retries, so a double tap or a retry after a dropped
+    // connection cannot record the same owner's pay twice.
+    if (!payRequestIdRef.current) payRequestIdRef.current = createClientRequestId("ownerpay");
     try {
       await apiRequest("/finances/journal-entries", {
         method: "POST",
@@ -513,8 +523,10 @@ function OwnerPay({ headers }) {
           debitAccountCode: "3020",
           creditAccountCode: CHANNEL_CODES[channel],
           memo: note.trim() || "Owner's pay",
+          clientRequestId: payRequestIdRef.current,
         }),
       });
+      payRequestIdRef.current = null;
       setNotice(`Owner's pay of ${peso(amount)} recorded as Owner's Drawings.`);
       setAmount("");
       setNote("");

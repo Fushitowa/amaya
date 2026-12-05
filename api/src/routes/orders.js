@@ -578,7 +578,10 @@ export async function placeOrder(request, { awaitingGateway = false } = {}) {
       if (lineConsumptions.length > 0 && totalLineCost > 0 && line.quantity > 0) {
         itemUnitCostSnapshot = Number((totalLineCost / line.quantity).toFixed(4));
         orderTotalCogs += totalLineCost;
-      } else if (productCostPrice > 0) {
+      } else if (productCostPrice > 0 && lineConsumptions.length === 0) {
+        // Only a product with no recipe at all uses its flat cost price. A recipe whose
+        // ingredients have no cost yet stays uncosted (and is flagged as such), instead of mixing
+        // in a cost that no inventory stands behind.
         itemUnitCostSnapshot = Number(productCostPrice.toFixed(4));
         orderTotalCogs += productCostPrice * line.quantity;
       }

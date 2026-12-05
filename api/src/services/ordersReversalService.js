@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import pool from "../database.js";
 import { httpError } from "../middleware/auth.js";
 import {
+  findOnlyOpenDrawerShift,
   postOrderItemRevertReversal,
   postOrderVoidReversal,
 } from "../utils/ledgerService.js";
@@ -35,15 +36,45 @@ export async function findAuthorizingUser(connection, authPassword, { includeSta
   return null;
 }
 
+/**
+ * Put voided stock back at what it cost when it was sold, re-averaging the item's cost, so the
+ * Inventory page value rises by exactly `lineCost`, the same amount the books put back in 1050.
+ * (Adding the quantity at today's average cost made the two drift apart after any restock.)
+ * MySQL applies SET assignments left to right, so unit_cost is worked out from the old quantity.
+ */
+export async function restoreStockAtOriginalCost(connection, inventoryItemId, quantity, lineCost) {
+  await connection.execute(
+    `UPDATE inventory_items
+        SET unit_cost = CASE
+              WHEN quantity >= 0 AND quantity + ? > 0 AND ? > 0
+                THEN ROUND((quantity * unit_cost + ?) / (quantity + ?), 6)
+              ELSE unit_cost
+            END,
+            quantity = quantity + ?
+      WHERE id = ?`,
+    [quantity, lineCost, lineCost, quantity, quantity, inventoryItemId],
+  );
+}
+
 export async function resolveVoidOrRevertSessionId(connection, order, actorId) {
+  // Cash handed back for a void leaves the drawer that is open NOW. Keep the order's own shift only
+  // while it is still open; once it is closed, its cash was already counted, so the hand-back
+  // belongs to the current shift (and is counted there as drawer spending, see drawerCash.js).
   if (order?.session_id != null) {
-    return Number(order.session_id);
+    const [[orderShift]] = await connection.execute(
+      "SELECT status FROM cashier_sessions WHERE id = ? LIMIT 1",
+      [order.session_id],
+    );
+    if (orderShift?.status === "open") return Number(order.session_id);
   }
   const [[activeSession]] = await connection.execute(
     "SELECT id FROM cashier_sessions WHERE open_user_id = ? LIMIT 1",
     [actorId],
   );
-  return activeSession ? Number(activeSession.id) : null;
+  if (activeSession) return Number(activeSession.id);
+  const onlyOpen = await findOnlyOpenDrawerShift(connection);
+  if (onlyOpen) return onlyOpen;
+  return order?.session_id != null ? Number(order.session_id) : null;
 }
 
 export async function reverseFullOrderInventoryAndCogs(
@@ -109,7 +140,7 @@ export async function reverseFullOrderInventoryAndCogs(
       const afterQuantity = Math.round((beforeQuantity + qty) * 1000000) / 1000000;
       if (state) state.quantity = afterQuantity;
 
-      await connection.execute("UPDATE inventory_items SET quantity = quantity + ? WHERE id = ?", [qty, invId]);
+      await restoreStockAtOriginalCost(connection, invId, qty, Number(consumption.line_cost || 0));
       await connection.execute(
         `INSERT INTO inventory_movements (
            inventory_item_id, user_id, movement_type, quantity_change, note,
@@ -509,7 +540,7 @@ export async function executeOrderItemRevert({
           const afterQuantity = Math.round((beforeQuantity + restoreQty) * 1000000) / 1000000;
           if (state) state.quantity = afterQuantity;
 
-          await connection.execute("UPDATE inventory_items SET quantity = quantity + ? WHERE id = ?", [restoreQty, invId]);
+          await restoreStockAtOriginalCost(connection, invId, restoreQty, restoreLineCost);
           await connection.execute(
             `INSERT INTO inventory_movements (
                inventory_item_id, user_id, movement_type, quantity_change, note,

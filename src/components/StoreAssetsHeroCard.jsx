@@ -171,8 +171,10 @@ export default function StoreAssetsHeroCard() {
             "1040": Number(periodSum.reserve || 0),
           };
           const avail = channelBalances[withdrawChannel] ?? periodConfirmedCash;
-          const gross = Number(periodSum.grossProfit || 0);
-          const recommended = Math.max(0, Math.min(gross, avail));
+          // Suggest only what is safe: profit after all expenses and money already owed.
+          // Gross profit still has rent, salaries and unpaid bills to cover.
+          const safe = Number(periodSum.safeToWithdraw || 0);
+          const recommended = Math.max(0, Math.min(safe, avail));
           setWithdrawAmount(recommended > 0 ? recommended.toFixed(2) : "");
         }
       })
@@ -294,6 +296,11 @@ export default function StoreAssetsHeroCard() {
   );
   const periodOperatingExpenses = Number(activeAuditSummary.totalOperatingExpenses ?? activeAuditSummary.operatingExpenses ?? 0);
   const periodNetIncome = activeAuditSummary.netIncome == null ? null : Number(activeAuditSummary.netIncome);
+  // Profit after every expense, capped by money not already owed (bills, payroll, VAT). Null while
+  // the Owner PIN hides profit figures.
+  const periodSafeToWithdraw = activeAuditSummary.safeToWithdraw == null ? null : Number(activeAuditSummary.safeToWithdraw);
+  const periodLocked = Boolean(activeAuditSummary.profitLocked);
+  const periodPeso = (value) => (periodLocked ? "₱••••••" : peso(value));
 
   const channelBalancesMap = useMemo(() => ({
     "1010": confirmedCashDrawer,
@@ -394,8 +401,8 @@ export default function StoreAssetsHeroCard() {
   const stockCountGap = Number(summary.inventoryShrinkage || 0);
   const costNotes = profitLocked ? [] : [
     spoiledFood > 0.004 && `${peso(spoiledFood)} of spoiled or wasted food was added to your ingredient cost.`,
-    stockCountGap < -0.004 && `${peso(-stockCountGap)} of extra stock was found in a stock count, so your ingredient cost went down by that amount.`,
-    stockCountGap > 0.004 && `${peso(stockCountGap)} of stock went missing in a stock count, so your ingredient cost went up by that amount.`,
+    stockCountGap < -0.004 && `Stock count corrections found ${peso(-stockCountGap)} more stock than the records showed, so your ingredient cost went down by that amount.`,
+    stockCountGap > 0.004 && `Stock count corrections found ${peso(stockCountGap)} of stock missing, so your ingredient cost went up by that amount.`,
   ].filter(Boolean);
 
   return (
@@ -481,10 +488,23 @@ export default function StoreAssetsHeroCard() {
               <span className="store-assets-total-amount">
                 {loading ? "Calculating..." : peso(summary.totalConfirmedMoney ?? summary.totalLiquidAssets ?? 0)}
               </span>
-              <span className="store-assets-tag" title="The money shown here adds up exactly with your recorded transactions.">
-                <CheckCircle2 size={13} />
-                Matches your records
-              </span>
+              {!loading && summary.recordsCheck && (
+                summary.recordsCheck.ok ? (
+                  <span className="store-assets-tag" title="Every journal entry balances, and the stock value in the books equals your Inventory page.">
+                    <CheckCircle2 size={13} />
+                    Matches your records
+                  </span>
+                ) : (
+                  <span
+                    className="store-assets-tag"
+                    style={{ background: "rgba(255, 196, 0, 0.18)", borderColor: "rgba(255, 196, 0, 0.6)" }}
+                    title={`Needs review: ${summary.recordsCheck.issues.join("; ")}.`}
+                  >
+                    <AlertCircle size={13} />
+                    Needs review: {summary.recordsCheck.issues.join("; ")}
+                  </span>
+                )
+              )}
               {!loading && unconfirmedCounterCash > 0 && (
                 <div className="store-assets-unconfirmed-callout" role="status">
                   <span>
@@ -748,20 +768,24 @@ export default function StoreAssetsHeroCard() {
                         <strong>{peso(periodSales)}</strong>
                       </div>
                       <div className="store-audit-payout-row is-cogs">
-                        <span>Less COGS (Keep for Stock Refill)</span>
-                        <strong>− {peso(periodCogs)}</strong>
+                        <span>Less ingredient cost (keep for stock refill)</span>
+                        <strong>− {periodPeso(periodCogs)}</strong>
                       </div>
                       <div className="store-audit-payout-row is-gross">
-                        <span>Gross Profit (Recommended to Withdraw)</span>
-                        <strong>{peso(periodGrossProfit)}</strong>
+                        <span>Profit after ingredients</span>
+                        <strong>{periodPeso(periodGrossProfit)}</strong>
                       </div>
                       <div className="store-audit-payout-row">
-                        <span>Less Operating Expenses</span>
-                        <strong>− {peso(periodOperatingExpenses)}</strong>
+                        <span>Less running expenses, equipment wear &amp; tax</span>
+                        <strong>− {periodPeso(periodOperatingExpenses + Number(activeAuditSummary.depreciation || 0) + Number(activeAuditSummary.tax || 0))}</strong>
                       </div>
                       <div className="store-audit-payout-row is-net-income">
                         <span>Net Income</span>
                         <strong>{netIncomePin.unlocked && periodNetIncome != null ? peso(periodNetIncome) : "₱••••••"}</strong>
+                      </div>
+                      <div className="store-audit-payout-row is-gross">
+                        <span title="Net income, but never more than your money minus unpaid bills, payroll owed and VAT owed.">Safe to withdraw</span>
+                        <strong>{netIncomePin.unlocked && periodSafeToWithdraw != null ? peso(periodSafeToWithdraw) : "₱••••••"}</strong>
                       </div>
                       <button type="button" className="net-income-gate-button" onClick={() => netIncomePin.unlocked ? netIncomePin.lock() : netIncomePin.setModalOpen(true)}>
                         {netIncomePin.unlocked ? "🔒 Lock / Hide Net Income" : "🔒 View Net Income"}
@@ -791,20 +815,15 @@ export default function StoreAssetsHeroCard() {
                     <div className="fin-form-group">
                       <label>Quick Payout Fill</label>
                       <div className="fin-preset-row">
-                        <button
-                          type="button"
-                          className="fin-preset-chip"
-                          onClick={() => setWithdrawAmount(Math.max(0, periodGrossProfit).toFixed(2))}
-                        >
-                          Take Gross Profit ({peso(Math.max(0, periodGrossProfit))})
-                        </button>
-                        <button
-                          type="button"
-                          className="fin-preset-chip"
-                          onClick={() => setWithdrawAmount(Math.max(0, periodSales).toFixed(2))}
-                        >
-                          Take Total Sales ({peso(Math.max(0, periodSales))})
-                        </button>
+                        {periodSafeToWithdraw != null && (
+                          <button
+                            type="button"
+                            className="fin-preset-chip"
+                            onClick={() => setWithdrawAmount(Math.max(0, Math.min(periodSafeToWithdraw, selectedChannelBalance)).toFixed(2))}
+                          >
+                            Take safe amount ({peso(Math.max(0, Math.min(periodSafeToWithdraw, selectedChannelBalance)))})
+                          </button>
+                        )}
                         <button
                           type="button"
                           className="fin-preset-chip"

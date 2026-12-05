@@ -143,7 +143,8 @@ function AdminExpenseCategory() {
     ].some((value) => String(value || "").toLowerCase().includes(query)));
   }, [entries, search]);
 
-  const pageAmount = useMemo(() => entries.reduce((sum, entry) => (
+  // Cancelled expenses (and the cancellations themselves) stay listed but do not add to the total.
+  const pageAmount = useMemo(() => entries.filter((entry) => !entry.isAlreadyReversed && !entry.isReversal).reduce((sum, entry) => (
     sum + (entry.lines || []).reduce((lineSum, line) => (
       category?.accountCodes.includes(String(line.accountCode)) ? lineSum + Number(line.debit || 0) - (category?.readOnly ? Number(line.credit || 0) : 0) : lineSum
     ), 0)

@@ -743,6 +743,7 @@ const LOCKED_SUMMARY_KEYS = [
   "netIncome", "netProfitAfterSale", "allTimeNetProfit", "baseCapitalMoney",
   "grossProfit", "grossMarginPercent", "cogs", "customerSalesCogs", "foodSpoilageCogs", "inventoryShrinkage", "wasteCost",
   "operatingExpenses", "totalOperatingExpenses", "depreciation", "tax", "totalCogsAndExpenses",
+  "safeToWithdraw",
   ...LABOR_LOCKED_KEYS,
 ];
 
@@ -1247,6 +1248,11 @@ router.post("/journal-entries", requireAuth, requireRole("admin"), async (reques
 
   if (finalLines.some((l) => l.accountCode === "6030")) {
     throw httpError(400, "Waste cost is worked out from your inventory waste records, so it can't be entered by hand.");
+  }
+  // Stock count corrections (6031) only move with a real stock change on the Inventory page.
+  // A hand entry here would change ingredient cost with no stock behind it.
+  if (finalLines.some((l) => l.accountCode === "6031")) {
+    throw httpError(400, "Stock count corrections follow your Inventory page. Edit the item there and pick \"Stock count fix\" as the reason.");
   }
   // VAT collected (2020) is posted only by orders. The one manual entry allowed is paying it to BIR:
   // an ap_settlement that lowers 2020 and takes the money out of cash, GCash, the bank or the owner reserve.

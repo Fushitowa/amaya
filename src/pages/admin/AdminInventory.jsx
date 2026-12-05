@@ -626,6 +626,7 @@ function AdminInventory() {
       unit: item.unit || "g",
       quantity: String(item.quantity),
       maximumStock: item.maximumStock == null ? "" : String(item.maximumStock),
+      adjustmentReason: "",
     });
     setShowForm(true);
   }, []);
@@ -899,6 +900,16 @@ function AdminInventory() {
     }
 
     const prevQty = Number(editingItem?.quantity ?? 0);
+    const quantityChanged = Boolean(editingItem) && Math.abs(quantity - prevQty) > 1e-9;
+    const adjustmentReason = quantityChanged ? String(formValues.adjustmentReason || "") : "";
+    if (quantityChanged && !adjustmentReason) {
+      setActionError("You changed the stock amount. Pick a reason under \"Why did the amount change?\" so the money records stay right.");
+      return;
+    }
+    if (quantityChanged && adjustmentReason === "spoiled" && quantity > prevQty) {
+      setActionError("Spoiled stock can only lower the amount. Pick another reason when adding stock.");
+      return;
+    }
     const maxAdjPct = Number(businessSettings?.maxInventoryAdjustmentPct ?? 200);
     const adjPct = editingItem && prevQty > 0 ? Math.abs(((quantity - prevQty) / prevQty) * 100) : 0;
     const adjKey = editingItem ? `${editingItem.id}:${prevQty}->${quantity}` : "";
@@ -940,6 +951,7 @@ function AdminInventory() {
         quantity,
         unit,
         maximumStock,
+        ...(adjustmentReason ? { adjustmentReason } : {}),
         ...(!editingItem && saveRequestIdRef.current ? { clientRequestId: saveRequestIdRef.current } : {}),
       };
       if (editingItem) savedItem = await updateInventoryItem(editingItem.id, values);
@@ -1569,6 +1581,30 @@ function AdminInventory() {
                     <small>We warn you above this.</small>
                   </div>
                 </div>
+
+                {editingItem && String(formValues.quantity ?? "").trim() !== "" &&
+                  Math.abs(Number(formValues.quantity) - Number(editingItem.quantity ?? 0)) > 1e-9 && (
+                  <div className={`item-field ${formValues.adjustmentReason ? "is-done" : "is-todo"}`}>
+                    <label htmlFor="inventory-adjust-reason">Why did the amount change?</label>
+                    <select
+                      id="inventory-adjust-reason"
+                      value={formValues.adjustmentReason || ""}
+                      onChange={(event) => setFormValues({ ...formValues, adjustmentReason: event.target.value })}
+                      required
+                    >
+                      <option value="" disabled>Pick a reason</option>
+                      <option value="owner_stock">The owner brought in more stock (not paid from store money)</option>
+                      <option value="count_correction">Stock count fix: some went missing or I found extra</option>
+                      {Number(formValues.quantity) < Number(editingItem.quantity ?? 0) && (
+                        <option value="spoiled">It was spoiled or thrown away</option>
+                      )}
+                    </select>
+                    <small>
+                      Bought stock with store money? Close this and use <strong>Restock</strong> so the payment is recorded.
+                      Only a stock count fix changes your ingredient cost.
+                    </small>
+                  </div>
+                )}
 
 
                 <div className="item-field is-optional">

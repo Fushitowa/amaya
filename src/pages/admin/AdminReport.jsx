@@ -1702,9 +1702,14 @@ function AdminReport() {
                       )}
                       <dl className="rp-ledger-rows">
                         <div>
-                          <dt title="Cost of goods sold: ingredients of what you sold, plus wasted stock">
+                          <dt title="Cost of goods sold: ingredients of what you sold, plus wasted stock, plus stock count corrections">
                             Cost to make
-                            <small>Ingredients {peso(summary.salesCogs)}, wasted stock {peso(summary.spoilageCost)}</small>
+                            <small>
+                              Ingredients {peso(summary.salesCogs)}, wasted stock {peso(summary.spoilageCost)}
+                              {Math.abs(Number(summary.inventoryShrinkage || 0)) >= 0.01 && (
+                                <>, stock count corrections {Number(summary.inventoryShrinkage) < 0 ? "−" : ""}{peso(Math.abs(Number(summary.inventoryShrinkage)))}</>
+                              )}
+                            </small>
                           </dt>
                           <dd>{peso(summary.totalCogs ?? summary.cogs)}</dd>
                         </div>

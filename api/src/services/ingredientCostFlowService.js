@@ -15,7 +15,7 @@ function percentOf(value, base) {
  * Follows the ingredient money for one period, straight from the ledger, in the layout
  * restaurants use (actual vs theoretical food cost):
  *
- *   Opening stock + Bought = Sold in drinks + Waste + Store use + Shrinkage + Closing stock
+ *   Opening stock + Bought + Owner-supplied = Sold in drinks + Waste + Store use + Shrinkage + Closing stock
  *
  *  - Theoretical food cost  = recipe cost of what was sold (5010).
  *  - Actual food cost       = recipe cost + waste (6030) + shrinkage found at recounts (6031).
@@ -73,10 +73,35 @@ export async function getIngredientCostFlow({ from, to } = {}) {
        FROM journal_entry_lines jel
        JOIN journal_entries je ON je.id = jel.journal_entry_id
        JOIN chart_of_accounts coa ON coa.id = jel.account_id
-       JOIN inventory_movements m ON m.id = je.inventory_movement_id
+       LEFT JOIN inventory_movements m ON m.id = je.inventory_movement_id
       WHERE coa.account_code = '1050'
-        AND m.movement_type = 'internal_use'
-        AND je.entry_date BETWEEN ? AND ?`,
+        AND je.entry_date BETWEEN ? AND ?
+        AND (
+          m.movement_type = 'internal_use'
+          -- a reversed store use is linked to its own 'adjustment' movement; net it out too
+          OR EXISTS (
+            SELECT 1 FROM journal_entries orig
+              JOIN inventory_movements om ON om.id = orig.inventory_movement_id
+             WHERE orig.id = je.reverses_entry_id AND om.movement_type = 'internal_use'
+          )
+        )`,
+    [startAt, endAt],
+  );
+
+  // Stock value that came from the owner, not from a purchase: opening stock, "stock added by owner"
+  // edits and price corrections all post 1050 against 3010 Owner's Capital.
+  const [[ownerRow]] = await pool.execute(
+    `SELECT COALESCE(SUM(jel.debit - jel.credit), 0) AS owner_supplied
+       FROM journal_entry_lines jel
+       JOIN journal_entries je ON je.id = jel.journal_entry_id
+       JOIN chart_of_accounts coa ON coa.id = jel.account_id
+      WHERE coa.account_code = '1050'
+        AND je.entry_date BETWEEN ? AND ?
+        AND EXISTS (
+          SELECT 1 FROM journal_entry_lines j2
+            JOIN chart_of_accounts c2 ON c2.id = j2.account_id
+           WHERE j2.journal_entry_id = je.id AND c2.account_code = '3010'
+        )`,
     [startAt, endAt],
   );
 
@@ -100,7 +125,10 @@ export async function getIngredientCostFlow({ from, to } = {}) {
   const wasteCost = round2(waste);
   const storeUse = round2(storeUseRow?.store_use);
   const shrinkageCost = round2(shrinkage);
-  const bought = round2(closing - opening + soldInDrinks + wasteCost + storeUse + shrinkageCost);
+  const ownerSupplied = round2(ownerRow?.owner_supplied);
+  // Bought = real purchases (restocks). Owner-supplied stock is its own line so it is not mistaken
+  // for spending.
+  const bought = round2(closing - opening + soldInDrinks + wasteCost + storeUse + shrinkageCost - ownerSupplied);
   const netSales = round2(grossSales - discounts);
 
   const byReason = reasonRows.map((row) => ({
@@ -121,7 +149,7 @@ export async function getIngredientCostFlow({ from, to } = {}) {
   return {
     from: start,
     to: end,
-    flow: { opening, bought, soldInDrinks, waste: wasteCost, storeUse, shrinkage: shrinkageCost, closing },
+    flow: { opening, bought, ownerSupplied, soldInDrinks, waste: wasteCost, storeUse, shrinkage: shrinkageCost, closing },
     netSales,
     foodCost: {
       theoretical: theoreticalFoodCost,

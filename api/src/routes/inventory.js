@@ -714,6 +714,33 @@ router.post("/", requireAuth, requireRole("admin"), async (request, response) =>
   response.status(201).json(await fetchMappedItemById(createdId, true));
 });
 
+// Why an item's stock was changed by hand, and where that value belongs in the books.
+export const ADJUSTMENT_REASONS = {
+  // New stock the owner brought in without paying from store money (for paid stock use Restock).
+  owner_stock: { accountCode: "3010", entryType: "adjustment", label: "Stock added by owner" },
+  // A real recount difference: missing stock (shrinkage) or extra stock found (overage).
+  count_correction: { accountCode: "6031", entryType: "adjustment", label: "Stock count correction" },
+  // Thrown away without using the waste log. Only for a lower amount.
+  spoiled: { accountCode: "6030", entryType: "adjustment", label: "Spoiled / thrown away" },
+};
+const LEGACY_ADJUSTMENT_ACCOUNTS = { "3010": "owner_stock", "6031": "count_correction", "6030": "spoiled" };
+
+function resolveAdjustmentReason(body, delta) {
+  const raw = String(body?.adjustmentReason || "").trim();
+  const legacy = LEGACY_ADJUSTMENT_ACCOUNTS[String(body?.adjustmentAccountCode || "").trim()];
+  const reason = raw || legacy || "";
+  if (!reason) {
+    throw httpError(400, "Tell us why the stock amount changed: stock added by owner, stock count correction, or spoiled. To record stock you paid for, use Restock instead.");
+  }
+  if (!ADJUSTMENT_REASONS[reason]) {
+    throw httpError(400, "Choose a valid reason for the stock change.");
+  }
+  if (reason === "spoiled" && delta > 0) {
+    throw httpError(400, "Spoiled stock can only lower the amount. Choose another reason when adding stock.");
+  }
+  return reason;
+}
+
 router.put("/:id", requireAuth, requireRole("admin"), async (request, response) => {
   const id = Number(request.params.id);
   const { item, category, unit, image } = request.body || {};
@@ -756,6 +783,13 @@ router.put("/:id", requireAuth, requireRole("admin"), async (request, response) 
       throw httpError(400, "Items counted in pieces, cans or pairs must be whole numbers. Use a whole number for the stock amounts.");
     }
     const { purchasePrice, packageQuantity, packageUnit, contentsPerPackage, unitCost } = resolveCosting(request.body, current);
+    // Changing the unit (kg -> g) while keeping the old cost per unit would price every gram like a
+    // kilogram and swing the stock value a thousandfold. Make the owner restate the pack contents.
+    const unitChanged = String(current.unit).trim().toLowerCase() !== cleanUnit.toLowerCase();
+    const sameCostPerUnit = Math.abs(unitCost - Number(current.unit_cost || 0)) <= 1e-6;
+    if (unitChanged && sameCostPerUnit && Number(current.unit_cost || 0) > 0 && Number(current.quantity || 0) > 0) {
+      throw httpError(400, `You changed the unit from ${current.unit} to ${cleanUnit}. Also update how much is in each pack (in ${cleanUnit}) so the cost per ${cleanUnit} is right.`);
+    }
     if (isWholeNumberUnit(cleanUnit) && !Number.isInteger(contentsPerPackage)) {
       throw httpError(400, "The amount in each pack must be a whole number when the item is counted in pieces, cans or pairs.");
     }
@@ -782,13 +816,13 @@ router.put("/:id", requireAuth, requireRole("admin"), async (request, response) 
     const oldUnitCost = Number(current.unit_cost || 0);
     const delta = Math.round((quantity - oldQty) * 1000000) / 1000000;
     const costChanged = Math.abs(unitCost - oldUnitCost) > 1e-6;
-    const adjOffsetAccount = ["6031", "6030", "3010", "6010"].includes(String(request.body?.adjustmentAccountCode || "").trim())
-      ? String(request.body.adjustmentAccountCode).trim()
-      : null;
+    // A quantity change must say WHY, because each reason belongs in a different account.
+    // Only a real recount difference is shrinkage/overage (6031, part of ingredient cost).
+    const reason = delta !== 0 ? resolveAdjustmentReason(request.body, delta) : null;
     if (delta !== 0 || costChanged) {
       const note = delta !== 0
-        ? (costChanged ? "Manual stock & cost adjustment" : "Manual inventory adjustment")
-        : "Manual unit cost adjustment";
+        ? `${ADJUSTMENT_REASONS[reason].label}${costChanged ? " + price correction" : ""}`
+        : "Price correction";
       const [adjMove] = await connection.execute(
         `INSERT INTO inventory_movements (
            inventory_item_id, user_id, movement_type, quantity_change, note,
@@ -812,17 +846,38 @@ router.put("/:id", requireAuth, requireRole("admin"), async (request, response) 
           sessionId,
         ],
       );
-      const valuationDelta = Number(((quantity * unitCost) - (oldQty * oldUnitCost)).toFixed(2));
-      if (Math.abs(valuationDelta) >= 0.01) {
+      // Split the value change in two so each part lands in the right account:
+      //   quantity part = (new qty - old qty) x new cost  -> the account for the chosen reason
+      //   price part    = old qty x (new cost - old cost) -> 3010, a records fix, never profit
+      // Together they equal new value - old value, so 1050 still follows the live stock value.
+      const quantityValue = Number((delta * unitCost).toFixed(2));
+      const priceValue = Number((oldQty * (unitCost - oldUnitCost)).toFixed(2));
+      const sign = (value) => (value >= 0 ? "+" : "");
+      if (reason && Math.abs(quantityValue) >= 0.01) {
         await postInventoryValuationDelta(connection, {
           inventoryMovementId: adjMove.insertId,
           itemName: name,
-          deltaValue: valuationDelta,
-          entryType: "adjustment",
-          offsetAccountCode: adjOffsetAccount,
-          memo: `${note}: ${name} (val delta ${valuationDelta >= 0 ? "+" : ""}₱${valuationDelta.toFixed(2)})`,
+          deltaValue: quantityValue,
+          entryType: ADJUSTMENT_REASONS[reason].entryType,
+          offsetAccountCode: ADJUSTMENT_REASONS[reason].accountCode,
+          memo: `${ADJUSTMENT_REASONS[reason].label}: ${name} (${sign(delta)}${delta} ${cleanUnit}, ${sign(quantityValue)}₱${quantityValue.toFixed(2)})`,
           referenceNumber: referenceNo,
           sessionId,
+          idempotencyKey: `inv_move:${adjMove.insertId}:qty`,
+          userId: request.authUser.sub,
+        });
+      }
+      if (costChanged && Math.abs(priceValue) >= 0.01) {
+        await postInventoryValuationDelta(connection, {
+          inventoryMovementId: adjMove.insertId,
+          itemName: name,
+          deltaValue: priceValue,
+          entryType: "adjustment",
+          offsetAccountCode: "3010",
+          memo: `Price correction: ${name} (₱${oldUnitCost.toFixed(4)} -> ₱${unitCost.toFixed(4)} per ${cleanUnit} on ${oldQty} ${cleanUnit}, ${sign(priceValue)}₱${priceValue.toFixed(2)})`,
+          referenceNumber: referenceNo,
+          sessionId,
+          idempotencyKey: `inv_move:${adjMove.insertId}:price`,
           userId: request.authUser.sub,
         });
       }
@@ -1242,7 +1297,8 @@ router.delete("/:id", requireAuth, requireRole("admin"), async (request, respons
       [id],
     );
     if (!existing) throw httpError(404, "Inventory item not found.");
-    if (Number(existing.quantity || 0) > 0) {
+    // Negative stock also carries a (negative) value, so only an exact 0 can leave the books.
+    if (Math.abs(Number(existing.quantity || 0)) > 1e-9) {
       throw httpError(
         409,
         `Cannot archive "${existing.name}" while ${Number(existing.quantity)} ${existing.unit} remain in stock. Deduct remaining stock via Waste / Store Use or adjust quantity to 0 first so Account 1050 stays synchronized.`,

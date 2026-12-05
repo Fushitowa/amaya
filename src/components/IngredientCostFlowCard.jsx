@@ -94,6 +94,11 @@ export default function IngredientCostFlowCard() {
           <div className="icf-ledger">
             <div className="icf-line is-edge"><span>You had at the start</span><b>{peso(data.flow.opening)}</b></div>
             <div className="icf-line is-edge is-plus"><span>You bought</span><b>+ {peso(data.flow.bought)}</b></div>
+            {Math.abs(Number(data.flow.ownerSupplied || 0)) >= 0.01 && (
+              <div className="icf-line is-edge is-plus" title="Opening stock, stock the owner brought in, and price corrections. Not bought with store money.">
+                <span>Supplied by the owner</span><b>{Number(data.flow.ownerSupplied) >= 0 ? "+ " : "− "}{peso(Math.abs(Number(data.flow.ownerSupplied)))}</b>
+              </div>
+            )}
             {rows.map((row) => (
               <div className={`icf-line tone-${row.tone}`} key={row.key}>
                 <div className="icf-line-text">

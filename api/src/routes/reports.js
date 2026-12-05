@@ -97,7 +97,9 @@ router.get("/financial-summary", requireAuth, requireRole("admin"), async (reque
     ? `${paidBaseWhere} AND o.payment_status = 'Paid' AND o.order_status <> 'Cancelled'`
     : "WHERE o.payment_status = 'Paid' AND o.order_status <> 'Cancelled'";
 
-  const wasteSeriesConditions = ["coa.account_code = '6030'"];
+  // Daily ingredient cost = recipe cost + waste (6030) + stock count corrections (6031), the same
+  // parts the period summary uses, so the days add up to the total.
+  const wasteSeriesConditions = ["coa.account_code IN ('6030', '6031')"];
   const wasteSeriesParams = [];
   let wasteSeriesOrderJoin = "";
   if (range.start && range.end) {
@@ -113,8 +115,10 @@ router.get("/financial-summary", requireAuth, requireRole("admin"), async (reque
       wasteSeriesParams.push(...orderSliceWhere.params);
     }
   } else if (filters.staffId) {
-    wasteSeriesOrderJoin = "LEFT JOIN orders o ON o.id = je.order_id";
-    wasteSeriesConditions.push("COALESCE(o.paid_by, o.created_by, je.created_by) = ?");
+    // Only order-linked waste belongs to a staff member. Stock counts and hand-logged waste are
+    // store-level: the admin who typed them in did not "cost" that money.
+    wasteSeriesOrderJoin = "JOIN orders o ON o.id = je.order_id";
+    wasteSeriesConditions.push("COALESCE(o.paid_by, o.created_by) = ?");
     wasteSeriesParams.push(filters.staffId);
   }
 
@@ -131,7 +135,8 @@ router.get("/financial-summary", requireAuth, requireRole("admin"), async (reque
     ),
     pool.execute(
       `SELECT DATE_FORMAT(je.entry_date, '%Y-%m-%d') AS bucket_date,
-              COALESCE(SUM(jel.debit - jel.credit), 0) AS waste_cost
+              COALESCE(SUM(CASE WHEN coa.account_code = '6030' THEN jel.debit - jel.credit ELSE 0 END), 0) AS waste_cost,
+              COALESCE(SUM(CASE WHEN coa.account_code = '6031' THEN jel.debit - jel.credit ELSE 0 END), 0) AS count_correction
          FROM journal_entry_lines jel
          JOIN journal_entries je ON je.id = jel.journal_entry_id
          JOIN chart_of_accounts coa ON coa.id = jel.account_id
@@ -185,6 +190,7 @@ router.get("/financial-summary", requireAuth, requireRole("admin"), async (reque
   const seriesOrderMap = new Map(seriesOrderRows.map((row) => [row.bucket_date, row]));
   const seriesCogsMap = new Map(seriesCogsRows.map((row) => [row.bucket_date, Number(row.cogs || 0)]));
   const seriesWasteMap = new Map(seriesWasteRows.map((row) => [row.bucket_date, Number(row.waste_cost || 0)]));
+  const seriesCountMap = new Map(seriesWasteRows.map((row) => [row.bucket_date, Number(row.count_correction || 0)]));
   const series = [];
 
   if (range.from && range.to && diffDaysInclusive(range.from, range.to) <= 90) {
@@ -194,7 +200,8 @@ router.get("/financial-summary", requireAuth, requireRole("admin"), async (reque
       const sales = round2(ord?.sales);
       const salesCogs = round2(seriesCogsMap.get(cursor));
       const wasteCost = round2(seriesWasteMap.get(cursor));
-      const cogs = round2(salesCogs + wasteCost);
+      const countCorrection = round2(seriesCountMap.get(cursor));
+      const cogs = round2(salesCogs + wasteCost + countCorrection);
       series.push({
         date: cursor,
         label: formatDayLabel(cursor),
@@ -202,6 +209,7 @@ router.get("/financial-summary", requireAuth, requireRole("admin"), async (reque
         cogs,
         salesCogs,
         wasteCost,
+        countCorrection,
         profit: round2(sales - cogs),
         orders: Number(ord?.orders_count || 0),
       });
@@ -214,7 +222,8 @@ router.get("/financial-summary", requireAuth, requireRole("admin"), async (reque
       const sales = round2(ord?.sales);
       const salesCogs = round2(seriesCogsMap.get(dateStr));
       const wasteCost = round2(seriesWasteMap.get(dateStr));
-      const cogs = round2(salesCogs + wasteCost);
+      const countCorrection = round2(seriesCountMap.get(dateStr));
+      const cogs = round2(salesCogs + wasteCost + countCorrection);
       series.push({
         date: dateStr,
         label: formatDayLabel(dateStr),
@@ -222,6 +231,7 @@ router.get("/financial-summary", requireAuth, requireRole("admin"), async (reque
         cogs,
         salesCogs,
         wasteCost,
+        countCorrection,
         profit: round2(sales - cogs),
         orders: Number(ord?.orders_count || 0),
       });
@@ -656,7 +666,7 @@ router.get("/staff-performance", requireAuth, requireRole("admin"), async (reque
       from: range.from,
       to: range.to,
     },
-    kpiNote: "Attributed Gross Profit subtracts sold-item COGS and inventory Waste Cost recorded by the staff member; it excludes wages and commissions. Profit after wages also subtracts the employer cost of payroll runs ending in this range (staff linked to a POS login only).",
+    kpiNote: "Attributed Gross Profit is the staff member's sales minus the recipe cost of what they sold. Waste and stock count corrections are counted for the whole store, not per person. It excludes wages and commissions. Profit after wages also subtracts the employer cost of payroll runs ending in this range (staff linked to a POS login only).",
     laborLocked,
     staff,
     totals,
@@ -693,7 +703,7 @@ router.get("/staff/:id/activity", requireAuth, requireRole("admin"), async (requ
     ? `${orderWhere} AND o.payment_status = 'Paid' AND o.order_status <> 'Cancelled'`
     : "WHERE o.payment_status = 'Paid' AND o.order_status <> 'Cancelled'";
 
-  const staffWasteConditions = ["coa.account_code = '6030'"];
+  const staffWasteConditions = ["coa.account_code IN ('6030', '6031')"];
   const staffWasteParams = [];
   let staffWasteOrderJoin;
   if (range.start && range.end) {
@@ -709,8 +719,9 @@ router.get("/staff/:id/activity", requireAuth, requireRole("admin"), async (requ
       staffWasteParams.push(...orderSliceWhere.params);
     }
   } else {
-    staffWasteOrderJoin = "LEFT JOIN orders o ON o.id = je.order_id";
-    staffWasteConditions.push("COALESCE(o.paid_by, o.created_by, je.created_by) = ?");
+    // Only waste tied to this person's orders is theirs; stock counts are store-level.
+    staffWasteOrderJoin = "JOIN orders o ON o.id = je.order_id";
+    staffWasteConditions.push("COALESCE(o.paid_by, o.created_by) = ?");
     staffWasteParams.push(userId);
   }
 
@@ -816,7 +827,8 @@ router.get("/staff/:id/activity", requireAuth, requireRole("admin"), async (requ
     ),
     pool.execute(
       `SELECT DATE_FORMAT(je.entry_date, '%Y-%m-%d') AS bucket_date,
-              COALESCE(SUM(jel.debit - jel.credit), 0) AS waste_cost
+              COALESCE(SUM(CASE WHEN coa.account_code = '6030' THEN jel.debit - jel.credit ELSE 0 END), 0) AS waste_cost,
+              COALESCE(SUM(CASE WHEN coa.account_code = '6031' THEN jel.debit - jel.credit ELSE 0 END), 0) AS count_correction
          FROM journal_entry_lines jel
          JOIN journal_entries je ON je.id = jel.journal_entry_id
          JOIN chart_of_accounts coa ON coa.id = jel.account_id
@@ -926,13 +938,15 @@ router.get("/staff/:id/activity", requireAuth, requireRole("admin"), async (requ
   const seriesOrderMap = new Map(seriesOrderRows.map((row) => [row.bucket_date, row]));
   const seriesCogsMap = new Map(seriesCogsRows.map((row) => [row.bucket_date, Number(row.cogs || 0)]));
   const seriesWasteMap = new Map(seriesWasteRows.map((row) => [row.bucket_date, Number(row.waste_cost || 0)]));
+  const seriesCountMap = new Map(seriesWasteRows.map((row) => [row.bucket_date, Number(row.count_correction || 0)]));
   const seriesDates = [...new Set([...seriesOrderMap.keys(), ...seriesCogsMap.keys(), ...seriesWasteMap.keys()])].sort();
   const series = seriesDates.map((dateStr) => {
     const ord = seriesOrderMap.get(dateStr);
     const sales = round2(ord?.sales);
     const salesCogs = round2(seriesCogsMap.get(dateStr));
     const wasteCost = round2(seriesWasteMap.get(dateStr));
-    const cogs = round2(salesCogs + wasteCost);
+    const countCorrection = round2(seriesCountMap.get(dateStr));
+    const cogs = round2(salesCogs + wasteCost + countCorrection);
     return {
       date: dateStr,
       label: formatDayLabel(dateStr),
@@ -940,6 +954,7 @@ router.get("/staff/:id/activity", requireAuth, requireRole("admin"), async (requ
       cogs,
       salesCogs,
       wasteCost,
+      countCorrection,
       profit: round2(sales - cogs),
       orders: Number(ord?.orders_count || 0),
     };

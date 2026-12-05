@@ -3,8 +3,15 @@ import { round2 } from "../../../shared/units.js";
 import { getManilaDateString, isValidIsoDateOnly } from "../../../shared/manilaDate.js";
 import { dateTimeFormat } from "../../../shared/intlCache.js";
 import { parseStrictFiniteNumber } from "./wasteMeasurement.js";
+import { DRAWER_SPEND_ENTRY_TYPES } from "./drawerCash.js";
 
 export { round2, getManilaDateString, isValidIsoDateOnly };
+
+/** The one open cashier shift (the store has one drawer), or null when none or several are open. */
+export async function findOnlyOpenDrawerShift(connection) {
+  const [rows] = await connection.execute("SELECT id FROM cashier_sessions WHERE status = 'open' LIMIT 2");
+  return rows.length === 1 ? Number(rows[0].id) : null;
+}
 
 export function parseExactMoney(raw, label = "Amount", { allowZero = false } = {}) {
   const num = parseStrictFiniteNumber(raw);
@@ -241,6 +248,19 @@ export async function postBalancedEntry(connection, {
     }
   }
 
+  // Cash taken from (or put into) the drawer must belong to the shift that is open, whoever
+  // records it. Otherwise an admin paying a bill from the counter during a staff shift leaves the
+  // shift's expected cash too high, closing posts a false shortage, and the cash is counted twice.
+  let effectiveSessionId = sessionId ?? null;
+  if (
+    !effectiveSessionId &&
+    !orderId &&
+    DRAWER_SPEND_ENTRY_TYPES.includes(entryType) &&
+    normalizedLines.some((line) => line.accountCode === "1010")
+  ) {
+    effectiveSessionId = await findOnlyOpenDrawerShift(connection);
+  }
+
   const entryNumber = generateEntryNumber(entryType);
   let headerResult;
   try {
@@ -265,7 +285,7 @@ export async function postBalancedEntry(connection, {
       referenceNumber ? String(referenceNumber).slice(0, 100) : null,
       orderId ?? null,
       inventoryMovementId ?? null,
-      sessionId ?? null,
+      effectiveSessionId,
       payableId ?? null,
       isReversal ? 1 : 0,
       reversesEntryId ?? null,
@@ -593,6 +613,11 @@ export async function postOrderItemRevertReversal(connection, {
       LIMIT 1`,
     [orderId]
   );
+  // An unpaid order (for example a GCash QR stuck in review) never booked its sale or COGS. There
+  // is nothing to reverse; posting anyway would create negative sales and cash out of nowhere.
+  if (!salesEntry) {
+    return { skipped: true, reason: "no_sale_posted" };
+  }
 
   const cleanTotalDelta = round2(Math.max(0, totalDelta));
   const cleanDiscountDelta = round2(Math.max(0, discountDelta));
@@ -714,8 +739,12 @@ export async function postInventoryValuationDelta(connection, {
 
   const absVal = round2(Math.abs(cleanDelta));
   const isIncrease = cleanDelta > 0;
-  // A recount difference is inventory shrinkage / overage (6031), never owner capital or logged waste.
-  const resolvedOffset = offsetAccountCode || "6031";
+  // Every caller must say where the value goes. A silent 6031 default once booked plain stock
+  // top-ups as "stock found at a recount", which cut ingredient cost and inflated profit.
+  const resolvedOffset = String(offsetAccountCode || "").trim();
+  if (!resolvedOffset) {
+    throw new Error("postInventoryValuationDelta needs an offset account (no default).");
+  }
   const lines = isIncrease
     ? [
         { accountCode: "1050", debit: absVal, credit: 0, lineMemo: `Increase 1050 for ${itemName}` },

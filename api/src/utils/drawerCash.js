@@ -15,11 +15,18 @@ export const DRAWER_SPEND_ENTRY_TYPES = Object.freeze([
   "capital_injection",
   "account_transfer",
   "equipment_purchase",
+  // Registering starting capital into the drawer while a shift is open is cash coming in.
+  "opening_balance",
 ]);
 
+// A void of an order from THIS shift is already handled by leaving the cancelled order out of the
+// shift's cash sales. A void of an order from an earlier, closed shift is cash handed back from
+// today's drawer, so it counts as spending of the shift it was recorded on.
 export const DRAWER_SPEND_FILTER_SQL = `(
   je.entry_type IN (${DRAWER_SPEND_ENTRY_TYPES.map((type) => `'${type}'`).join(", ")})
   OR (je.entry_type = 'void_reversal' AND je.order_id IS NULL)
+  OR (je.entry_type = 'void_reversal' AND je.order_id IS NOT NULL
+      AND NOT EXISTS (SELECT 1 FROM orders o_src WHERE o_src.id = je.order_id AND o_src.session_id <=> je.session_id))
 )`;
 
 /** LEFT JOIN exposing `rs.cash_restocks` (net drawer spending) per cashier session `cs`. */

@@ -96,7 +96,7 @@ describe("Ingredient cost flow: waste, shrinkage and actual vs theoretical food 
     assert.equal(wasteRes.status, 201, wasteRes.text);
 
     // Recount finds 50 g less than the books say (750 -> 700): DR 6031 / CR 1050 for ₱5.00
-    const putBody = (quantity) => ({ item: item.item, category: "Ingredients", unit: "g", quantity, purchasePrice: 100, packageQuantity: 1, packageUnit: "bottle", contentsPerPackage: 1000 });
+    const putBody = (quantity) => ({ item: item.item, category: "Ingredients", unit: "g", quantity, purchasePrice: 100, packageQuantity: 1, packageUnit: "bottle", contentsPerPackage: 1000, adjustmentReason: "count_correction" });
     const shortRes = await server.requestJson(`/api/inventory/${item.id}`, { method: "PUT", token: admin.token, body: putBody(700) });
     assert.equal(shortRes.status, 200, shortRes.text);
     // Recount finds 20 g more (700 -> 720): CR 6031 / DR 1050 for ₱2.00, an overage
@@ -124,10 +124,11 @@ describe("Ingredient cost flow: waste, shrinkage and actual vs theoretical food 
     assert.equal(round2(after.flow.waste - before.flow.waste), 25.0, "waste grows by the logged spill");
     assert.equal(round2(after.flow.shrinkage - before.flow.shrinkage), 3.0, "net shrinkage is 5.00 short minus 2.00 over");
 
-    // Opening + Bought = Sold + Waste + Store use + Shrinkage + Closing, always
+    // Opening + Bought + Owner-supplied = Sold + Waste + Store use + Shrinkage + Closing, always
     const f = after.flow;
+    assert.ok(f.ownerSupplied >= 100, "opening stock from creating the item is owner-supplied, not bought");
     assert.equal(
-      round2(f.opening + f.bought - f.soldInDrinks - f.waste - f.storeUse - f.shrinkage),
+      round2(f.opening + f.bought + f.ownerSupplied - f.soldInDrinks - f.waste - f.storeUse - f.shrinkage),
       round2(f.closing),
       "the flow table must add up",
     );

@@ -377,8 +377,10 @@ export async function queryPeriodFinancialMetrics(bounds, filters) {
       spoilParams.push(...orderSliceWhere.params);
     }
   } else if (filters.staffId) {
-    spoilOrderJoin = "LEFT JOIN orders o ON o.id = je.order_id";
-    spoilConditions.push("COALESCE(o.paid_by, o.created_by, je.created_by) = ?");
+    // Only waste tied to this person's orders counts against them. Stock counts and hand-logged
+    // waste are store-level, not the cost of whoever typed them in.
+    spoilOrderJoin = "JOIN orders o ON o.id = je.order_id";
+    spoilConditions.push("COALESCE(o.paid_by, o.created_by) = ?");
     spoilParams.push(filters.staffId);
   }
   const [[spoilAgg]] = await pool.execute(

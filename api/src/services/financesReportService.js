@@ -222,6 +222,39 @@ export async function getAccountsAndAssetsReport(rawFrom, rawTo) {
   const baseCapitalMoney = round2(totalStoreAssets - allTimePnl.netIncome);
   const netEquityCapital = round2(ownerCapital - ownerDrawings);
 
+  // What the owner can take out without spending money that is already owed: the profit for the
+  // chosen dates (after every expense), but never more than confirmed money minus unpaid bills,
+  // payroll owed and VAT owed.
+  const safeToWithdraw = round2(Math.max(0, Math.min(pnl.netIncome, totalConfirmedMoney - totalLiabilities)));
+
+  // A real check behind the "matches your records" badge, instead of a fixed label:
+  //   1. every journal entry balances (debits = credits)
+  //   2. stock value in the books (1050) equals the Inventory page, within ₱1
+  const [[unbalancedRow]] = await pool.query(
+    `SELECT COUNT(*) AS n FROM (
+       SELECT journal_entry_id FROM journal_entry_lines
+        GROUP BY journal_entry_id HAVING ABS(SUM(debit) - SUM(credit)) > 0.004
+     ) t`,
+  );
+  const unbalancedEntries = Number(unbalancedRow?.n || 0);
+  // Stock held by unpaid GCash QR orders has left the shelf but is not booked until payment.
+  const [[heldRow]] = await pool.query(
+    `SELECT COALESCE(SUM(oic.line_cost), 0) AS held
+       FROM order_inventory_consumptions oic
+       JOIN orders o ON o.id = oic.order_id
+      WHERE o.payment_status = 'Unpaid' AND o.order_status <> 'Cancelled' AND oic.reversed_at IS NULL`,
+  );
+  const heldByUnpaidOrders = round2(heldRow?.held);
+  const unexplainedStockGap = round2(inventoryValuationVariance + heldByUnpaidOrders);
+  const recordsIssues = [];
+  if (unbalancedEntries > 0) {
+    recordsIssues.push(`${unbalancedEntries} journal entr${unbalancedEntries === 1 ? "y does" : "ies do"} not balance`);
+  }
+  if (Math.abs(unexplainedStockGap) >= 1) {
+    recordsIssues.push(`stock value in the books is ₱${Math.abs(unexplainedStockGap).toFixed(2)} ${unexplainedStockGap > 0 ? "below" : "above"} the Inventory page`);
+  }
+  const recordsCheck = { ok: recordsIssues.length === 0, issues: recordsIssues };
+
   return {
     accounts: accounts.map((a) => ({
       id: Number(a.id),
@@ -272,6 +305,8 @@ export async function getAccountsAndAssetsReport(rawFrom, rawTo) {
       grossProfit: pnl.grossProfit,
       grossMarginPercent: pnl.grossMarginPercent,
       totalCogsAndExpenses,
+      safeToWithdraw,
+      recordsCheck,
       periodRange: {
         from: from || null,
         to: to || null,
