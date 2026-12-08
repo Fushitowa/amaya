@@ -110,7 +110,10 @@
 .wd-col { display: grid; gap: 18px; align-content: start; min-width: 0; }
 @media (min-width: 901px) {
   .wd-overlay { align-items: center; overflow: hidden; padding: 16px; }
-  .wd-page { max-height: calc(100vh - 32px); }
+  /* One fixed size for both tabs, matched to the taller Withdraw tab, so the page never jumps when you switch. */
+  .wd-page { display: flex; flex-direction: column; height: min(800px, calc(100vh - 32px)); }
+  .wd-page > form { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  .wd-foot { margin-top: auto; }
   .wd-binding { width: 460px; margin-bottom: -6px; }
   .wd-title { padding-top: 0; }
   .wd-title h2 { font-size: 25px; }
@@ -121,7 +124,7 @@
   .wd-slip { margin: 4px 0 10px; padding: 18px 22px 22px; }
   .wd-row { padding: 5px 0; }
   .wd-ruled { height: 64px; }
-  .wd-foot { padding-top: 10px; padding-bottom: 16px; margin-top: 0; }
+  .wd-foot { padding-top: 10px; padding-bottom: 16px; }
 }
 @media (min-width: 901px) and (max-height: 760px) {
   .wd-binding { width: 360px; margin-bottom: -14px; }
