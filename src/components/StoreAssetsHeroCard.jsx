@@ -75,6 +75,62 @@ function WithdrawRibbon() {
   );
 }
 
+// Little mascots for the empty half of the page: a coin jar (capital) and a coffee cup (withdraw), each with a bow.
+function WithdrawDoodle({ kind }) {
+  const bow = (x, y, k = 1) => (
+    <g transform={`translate(${x} ${y}) scale(${k})`}>
+      <path d="M-2 0c-9-15-30-16-37-6-6 8 2 17 14 14 11-3 18-5 23-8z" fill="url(#wd-sat2)" />
+      <path d="M2 0c9-15 30-16 37-6 6 8-2 17-14 14-11-3-18-5-23-8z" fill="url(#wd-sat2)" />
+      <path d="M-24-9c6-4 14-3 20 2M24-9c-6-4-14-3-20 2" stroke="#fde3a8" strokeWidth="2" fill="none" strokeLinecap="round" opacity=".85" />
+      <rect x="-7" y="-9" width="14" height="14" rx="5" fill="url(#wd-sat)" />
+    </g>
+  );
+  const spark = (x, y, r) => <path d={`M${x} ${y - r}q2 ${r - 2} ${r} ${r}q-${r - 2} 2-${r} ${r}q-2-${r - 2}-${r}-${r}q${r - 2}-2 ${r}-${r}z`} fill="#f8d98a" stroke="#d9a548" strokeWidth="1" strokeLinejoin="round" />;
+  const face = (cx, cy) => (
+    <g>
+      <circle cx={cx - 24} cy={cy} r="4.2" fill="#3b2619" /><circle cx={cx + 24} cy={cy} r="4.2" fill="#3b2619" />
+      <circle cx={cx - 22.6} cy={cy - 1.4} r="1.3" fill="#fff" /><circle cx={cx + 25.4} cy={cy - 1.4} r="1.3" fill="#fff" />
+      <ellipse cx={cx - 36} cy={cy + 12} rx="8" ry="5" fill="#f4b58a" opacity=".6" /><ellipse cx={cx + 36} cy={cy + 12} rx="8" ry="5" fill="#f4b58a" opacity=".6" />
+      <path d={`M${cx - 8} ${cy + 8}q8 9 16 0`} stroke="#3b2619" strokeWidth="2.6" fill="none" strokeLinecap="round" />
+    </g>
+  );
+  return (
+    <div className="wd-doodle" aria-hidden="true">
+      {kind === "jar" ? (
+        <svg viewBox="0 0 260 235">
+          <ellipse cx="130" cy="222" rx="78" ry="8" fill="#5a3b1e" opacity=".12" />
+          <g transform="rotate(14 205 38)"><ellipse cx="205" cy="38" rx="15" ry="15" fill="#f4c56a" stroke="#b9751c" strokeWidth="2.5" /><text x="205" y="44" textAnchor="middle" fontFamily="Playfair Display, serif" fontWeight="700" fontSize="17" fill="#8c5217">₱</text></g>
+          <path d="M66 82h128c6 0 10 4 10 10v100c0 16-12 28-28 28H84c-16 0-28-12-28-28V92c0-6 4-10 10-10z" fill="#fff7e6" stroke="#c98f4a" strokeWidth="3.5" />
+          <path d="M72 100v82" stroke="#fff" strokeWidth="6" strokeLinecap="round" opacity=".9" />
+          <g fill="#f4c56a" stroke="#b9751c" strokeWidth="2.2"><ellipse cx="100" cy="206" rx="26" ry="8" /><ellipse cx="150" cy="206" rx="26" ry="8" /><ellipse cx="124" cy="196" rx="26" ry="8" /></g>
+          <rect x="58" y="62" width="144" height="24" rx="10" fill="url(#wd-sat)" stroke="#b9751c" strokeWidth="2.5" />
+          <path d="M70 70h120" stroke="#fde3a8" strokeWidth="3" strokeLinecap="round" opacity=".7" />
+          {bow(130, 56, 0.9)}
+          {face(130, 134)}
+          {spark(34, 70, 11)}{spark(228, 120, 9)}{spark(48, 160, 7)}
+          <path d="M214 170c-6-8 4-14 8-6 4-8 14-2 8 6l-8 8z" fill="#f4b58a" opacity=".85" />
+        </svg>
+      ) : (
+        <svg viewBox="0 0 260 235">
+          <ellipse cx="130" cy="214" rx="96" ry="10" fill="#5a3b1e" opacity=".12" />
+          <ellipse cx="130" cy="204" rx="92" ry="14" fill="#fbecd0" stroke="#c98f4a" strokeWidth="3" />
+          <path d="M184 118h18c14 0 24 10 24 22s-10 22-24 22h-24" fill="none" stroke="#c98f4a" strokeWidth="9" strokeLinecap="round" />
+          <path d="M58 104h138v50c0 30-26 50-69 50s-69-20-69-50z" fill="#fff7e6" stroke="#c98f4a" strokeWidth="3.5" />
+          <ellipse cx="127" cy="104" rx="69" ry="12" fill="#a8651f" stroke="#c98f4a" strokeWidth="3" />
+          <ellipse cx="127" cy="104" rx="55" ry="7" fill="#c98a45" opacity=".7" />
+          <path d="M70 124v34" stroke="#fff" strokeWidth="6" strokeLinecap="round" opacity=".9" />
+          {face(127, 156)}
+          {bow(70, 92, 0.85)}
+          <path d="M108 76c-12-12 10-16 0-30M146 76c-12-12 10-16 0-30" stroke="#d9a548" strokeWidth="3.4" fill="none" strokeLinecap="round" opacity=".6" />
+          <path d="M127 62c-5-7 3-12 7-6 4-6 12 0 7 6l-7 8z" fill="#f4b58a" opacity=".9" transform="translate(-6 -22)" />
+          {spark(34, 90, 11)}{spark(226, 70, 9)}{spark(40, 150, 7)}
+        </svg>
+      )}
+      <p>{kind === "jar" ? "every little cafe starts with one coin" : "you earned this, treat yourself"}</p>
+    </div>
+  );
+}
+
 export default function StoreAssetsHeroCard() {
   const netIncomePin = useNetIncomePin();
   const [loading, setLoading] = useState(true);
@@ -774,6 +830,7 @@ export default function StoreAssetsHeroCard() {
                       <label className="wd-label" htmlFor="fin-withdraw-notes">A note for the books</label>
                       <textarea id="fin-withdraw-notes" className="wd-ruled" maxLength={255} placeholder="e.g. Owner 3-day audit withdrawal" value={notes} onChange={(e) => setNotes(e.target.value.replace(/\n/g, " "))} />
                     </div>
+                    <WithdrawDoodle kind="cup" />
                     </div>
                   </>
                 ) : (
@@ -800,6 +857,7 @@ export default function StoreAssetsHeroCard() {
                       <label className="wd-label" htmlFor="fin-notes">A note for the books</label>
                       <textarea id="fin-notes" className="wd-ruled" maxLength={255} placeholder="e.g. Initial store capital contribution" value={notes} onChange={(e) => setNotes(e.target.value.replace(/\n/g, " "))} />
                     </div>
+                    <WithdrawDoodle kind="jar" />
                     </div>
                   </>
                 )}
