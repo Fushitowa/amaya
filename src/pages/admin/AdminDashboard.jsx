@@ -105,6 +105,11 @@ function AdminDashboard() {
   const [reversingWaste, setReversingWaste] = useState(false);
   const [wasteStatusNote, setWasteStatusNote] = useState("");
   const [serverSummary, setServerSummary] = useState(null);
+  // One day picker drives the top tiles and the "Most bought" card. Empty means "today".
+  const [viewDate, setViewDate] = useState("");
+  const [daySummary, setDaySummary] = useState({ date: "", data: null, error: false });
+  const manilaTodayStr = getManilaDateString(new Date());
+  const isDayView = Boolean(viewDate) && viewDate !== manilaTodayStr;
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [staffPerformance, setStaffPerformance] = useState([]);
   const [selectedStaffMember, setSelectedStaffMember] = useState(null);
@@ -213,6 +218,50 @@ function AdminDashboard() {
     };
   }, [salesRange]);
 
+  useEffect(() => {
+    if (!isDayView) return undefined;
+    let active = true;
+    const loadDaySummary = () => {
+      apiRequest(`/reports/financial-summary?rangeKey=custom&from=${viewDate}&to=${viewDate}`)
+        .then((res) => {
+          if (!active || !res?.summary) return;
+          const day = Array.isArray(res.series) ? res.series.find((row) => row.date === viewDate) : null;
+          const sales = Number(res.summary.grossCollectedSales || 0);
+          const cogs = Number(day?.salesCogs ?? 0);
+          const cashRow = Array.isArray(res.payments) ? res.payments.find((row) => String(row.method).toLowerCase() === "cash") : null;
+          setDaySummary({
+            date: viewDate,
+            error: false,
+            data: {
+              sales,
+              cogs,
+              profit: sales - cogs,
+              units: Number(res.summary.unitsSold || 0),
+              paidCount: Number(res.summary.paidOrdersCount || 0),
+              cash: Number(cashRow?.sales || 0),
+            },
+          });
+        })
+        .catch(() => {
+          if (active) setDaySummary({ date: viewDate, data: null, error: true });
+        });
+    };
+    loadDaySummary();
+    window.addEventListener("amaya:stock-mutated", loadDaySummary);
+    window.addEventListener("amaya:session-changed", loadDaySummary);
+    return () => {
+      active = false;
+      window.removeEventListener("amaya:stock-mutated", loadDaySummary);
+      window.removeEventListener("amaya:session-changed", loadDaySummary);
+    };
+  }, [isDayView, viewDate]);
+
+  const handleViewDate = (next) => {
+    const value = next && next !== manilaTodayStr ? next : "";
+    setViewDate(value);
+    setTopProductsTab(value ? "date" : (current) => (current === "date" ? "today" : current));
+  };
+
   // 1. Total Sales (strictly from non-cancelled verified Paid orders)
   const paidOrders = useMemo(() => orders.filter((order) => isOrderPaid(order)), [orders]);
   const allTimeSales = useMemo(() => paidOrders.reduce((sum, order) => sum + Number(order.total || 0), 0), [paidOrders]);
@@ -262,13 +311,20 @@ function AdminDashboard() {
   }, [todaysPaidOrders]);
 
   const effectiveAllTimeSales = serverSummary?.allTimeSales ?? allTimeSales;
-  const effectiveTodaysSales = serverSummary?.todaySales ?? todaysSales;
-  const effectiveTodaysCogs = serverSummary?.todayCogs ?? todaysCogs;
-  const effectiveTodaysProfit = serverSummary?.todayGrossProfit ?? todaysProfit;
+  // With a past day picked, the "today" figures below show that day instead (zero until it loads).
+  const dayData = isDayView && daySummary.date === viewDate ? daySummary.data : null;
+  const dayLoading = isDayView && !dayData && !(daySummary.date === viewDate && daySummary.error);
+  const dayError = isDayView && daySummary.date === viewDate && daySummary.error;
+  const dayLabel = isDayView
+    ? formatManilaDate(`${viewDate}T12:00:00+08:00`, { weekday: "short", month: "short", day: "numeric", year: "numeric" })
+    : "Today";
+  const effectiveTodaysSales = isDayView ? (dayData?.sales ?? 0) : serverSummary?.todaySales ?? todaysSales;
+  const effectiveTodaysCogs = isDayView ? (dayData?.cogs ?? 0) : serverSummary?.todayCogs ?? todaysCogs;
+  const effectiveTodaysProfit = isDayView ? (dayData?.profit ?? 0) : serverSummary?.todayGrossProfit ?? todaysProfit;
   const effectiveAllTimeUnits = serverSummary?.allTimeUnitsSold ?? allTimeUnitsSold;
-  const effectiveTodaysUnits = serverSummary?.todayUnitsSold ?? todaysUnitsSold;
-  const effectiveTodaysPaidCount = serverSummary?.todayPaidOrders ?? todaysPaidOrders.length;
-  const effectiveTodaysCashCollected = serverSummary?.todayCashCollected ?? todaysCashCollected;
+  const effectiveTodaysUnits = isDayView ? (dayData?.units ?? 0) : serverSummary?.todayUnitsSold ?? todaysUnitsSold;
+  const effectiveTodaysPaidCount = isDayView ? (dayData?.paidCount ?? 0) : serverSummary?.todayPaidOrders ?? todaysPaidOrders.length;
+  const effectiveTodaysCashCollected = isDayView ? (dayData?.cash ?? 0) : serverSummary?.todayCashCollected ?? todaysCashCollected;
   const effectiveTodaysMarginPercent = effectiveTodaysSales > 0 ? (effectiveTodaysProfit / effectiveTodaysSales) * 100 : 0;
 
   const productImageByName = useMemo(() => {
@@ -393,6 +449,42 @@ function AdminDashboard() {
   }, [lowStockReport, stockFilter]);
 
   const [topProductsTab, setTopProductsTab] = useState("all");
+  const [dayProducts, setDayProducts] = useState({ date: "", items: null, error: false });
+
+  useEffect(() => {
+    if (topProductsTab !== "date" || !viewDate) return undefined;
+    let active = true;
+    const loadDay = () => {
+      apiRequest(`/reports/products?rangeKey=custom&from=${viewDate}&to=${viewDate}&limit=200`)
+        .then((data) => {
+          if (active && Array.isArray(data?.items)) setDayProducts({ date: viewDate, items: data.items, error: false });
+        })
+        .catch(() => {
+          if (active) setDayProducts({ date: viewDate, items: null, error: true });
+        });
+    };
+    loadDay();
+    window.addEventListener("amaya:stock-mutated", loadDay);
+    window.addEventListener("amaya:session-changed", loadDay);
+    return () => {
+      active = false;
+      window.removeEventListener("amaya:stock-mutated", loadDay);
+      window.removeEventListener("amaya:session-changed", loadDay);
+    };
+  }, [topProductsTab, viewDate]);
+
+  const dayRowsReady = topProductsTab === "date" && dayProducts.date === viewDate && Array.isArray(dayProducts.items);
+  const dayTotals = useMemo(() => {
+    if (!dayRowsReady) return { units: 0, sales: 0, cogs: 0 };
+    return dayProducts.items.reduce(
+      (acc, row) => ({
+        units: acc.units + Number(row.unitsSold || 0),
+        sales: acc.sales + Number(row.sales || 0),
+        cogs: acc.cogs + Number(row.cogs || 0),
+      }),
+      { units: 0, sales: 0, cogs: 0 },
+    );
+  }, [dayRowsReady, dayProducts]);
   const allTimeRankedUnits = useMemo(() => {
     if (Array.isArray(serverAllProducts)) {
       return serverAllProducts.reduce((sum, row) => sum + Number(row.unitsSold || 0), 0);
@@ -400,7 +492,8 @@ function AdminDashboard() {
     return effectiveAllTimeUnits;
   }, [serverAllProducts, effectiveAllTimeUnits]);
   const rankedProducts = useMemo(() => {
-    if (topProductsTab === "all" && Array.isArray(serverAllProducts)) {
+    const serverRows = topProductsTab === "all" ? serverAllProducts : topProductsTab === "date" ? (dayRowsReady ? dayProducts.items : null) : null;
+    if (Array.isArray(serverRows)) {
       const byKey = new Map();
       products.forEach((product) => {
         const normName = String(product.name || "").trim().toLowerCase();
@@ -423,7 +516,7 @@ function AdminDashboard() {
       });
 
       const mergedByProduct = new Map();
-      for (const row of serverAllProducts) {
+      for (const row of serverRows) {
         const key = row.productId != null ? `id:${row.productId}` : `name:${String(row.productName || "").trim().toLowerCase()}`;
         const existing = mergedByProduct.get(key) || {
           key,
@@ -477,7 +570,7 @@ function AdminDashboard() {
       }));
     }
 
-    const sourceOrders = topProductsTab === "today" ? todaysPaidOrders : paidOrders;
+    const sourceOrders = topProductsTab === "today" ? todaysPaidOrders : topProductsTab === "date" ? [] : paidOrders;
     const byKey = new Map();
     const nameToKey = new Map();
 
@@ -560,7 +653,7 @@ function AdminDashboard() {
       sharePercent: totalUnits > 0 ? (item.unitsSold / totalUnits) * 100 : 0,
       barPercent: item.unitsSold > 0 ? Math.max(6, (item.unitsSold / maxUnits) * 100) : 0,
     }));
-  }, [paidOrders, products, productImageByName, serverAllProducts, todaysPaidOrders, topProductsTab]);
+  }, [paidOrders, products, productImageByName, serverAllProducts, todaysPaidOrders, topProductsTab, dayRowsReady, dayProducts]);
   const [ordersTab, setOrdersTab] = useState("today");
   const todaysOrders = useMemo(() => orders.filter((order) => isToday(order.createdAt)), [orders]);
   const displayOrders = ordersTab === "today" ? todaysOrders : orders;
@@ -961,12 +1054,25 @@ function AdminDashboard() {
             <div className="ad-appbar-title"><span>{liveDate}</span><h1>Admin Dashboard</h1></div>
           </header>
 
-          <section className="ad-hero" aria-label="Today's sales">
-            <span className="ad-hero-label">Today&apos;s sales (paid)</span>
+          <section className="ad-hero" aria-label="Sales for the selected day">
+            <span className="ad-hero-label">{isDayView ? `${dayLabel} sales (paid)` : "Today's sales (paid)"}</span>
             <strong className="ad-hero-amount">₱{effectiveTodaysSales.toFixed(2)}</strong>
             <span className="ad-hero-pill"><TrendingUp size={14} aria-hidden="true" />₱{effectiveTodaysProfit.toFixed(2)} profit</span>
             <span className="ad-hero-sub">{effectiveTodaysPaidCount} order{effectiveTodaysPaidCount === 1 ? "" : "s"} settled · All-time ₱{effectiveAllTimeSales.toFixed(2)}</span>
           </section>
+
+          <div className="ad-dayline" style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", padding: "0 16px 8px" }}>
+            <input
+              type="date"
+              value={viewDate}
+              max={manilaTodayStr}
+              aria-label="Pick a day to see its sales"
+              onChange={(event) => handleViewDate(event.target.value)}
+            />
+            {isDayView && (
+              <button type="button" className="ad-chips-btn" onClick={() => handleViewDate("")}>Back to today</button>
+            )}
+          </div>
 
           <section className="ad-metrics" aria-label="Key metrics">
             {metrics.map(({ label, value, Icon, tone }) => (
@@ -1181,12 +1287,35 @@ function AdminDashboard() {
 
           <StoreAssetsHeroCard />
 
+          <div className="od-dayline">
+            <label className={`od-date${isDayView ? " is-on" : ""}`}>
+              <span className="od-date-label">Show day</span>
+              <input
+                type="date"
+                value={viewDate}
+                max={manilaTodayStr}
+                aria-label="Pick a day to see its sales"
+                onChange={(event) => handleViewDate(event.target.value)}
+              />
+            </label>
+            {isDayView ? (
+              <>
+                <span className="od-dayline-note">
+                  {dayError ? "Could not load that day." : dayLoading ? "Loading that day…" : `Showing ${dayLabel}`}
+                </span>
+                <button type="button" className="od-btn od-btn--ghost od-btn--sm" onClick={() => handleViewDate("")}>Back to today</button>
+              </>
+            ) : (
+              <span className="od-dayline-note">Showing today. Pick a day to look back.</span>
+            )}
+          </div>
+
           <section className="admin-stats">
             <div className="admin-stat-card stat-card-sales">
               <div className="stat-icon"><CircleDollarSign size={21} strokeWidth={1.8} /></div>
 
               <div className="stat-info">
-                <span>Today's Sales (Paid)</span>
+                <span>{isDayView ? `${dayLabel} Sales (Paid)` : "Today's Sales (Paid)"}</span>
                 <div className="stat-metric-row">
                   <h3>₱{effectiveTodaysSales.toFixed(2)}</h3>
                   <div
@@ -1199,8 +1328,8 @@ function AdminDashboard() {
                 </div>
                 <small>
                   {effectiveTodaysPaidCount
-                    ? `${effectiveTodaysPaidCount} order${effectiveTodaysPaidCount === 1 ? "" : "s"} settled today`
-                    : "0 orders settled today"}
+                    ? `${effectiveTodaysPaidCount} order${effectiveTodaysPaidCount === 1 ? "" : "s"} settled ${isDayView ? "that day" : "today"}`
+                    : `0 orders settled ${isDayView ? "that day" : "today"}`}
                   {" • "}
                   <span title="All-time sales across all sessions">All-time: ₱{effectiveAllTimeSales.toFixed(2)}</span>
                 </small>
@@ -1211,12 +1340,12 @@ function AdminDashboard() {
               <div className="stat-icon"><ShoppingBag size={21} strokeWidth={1.8} /></div>
 
               <div className="stat-info">
-                <span>Today's Products Sold</span>
+                <span>{isDayView ? `${dayLabel} Products Sold` : "Today's Products Sold"}</span>
                 <h3>{effectiveTodaysUnits} units</h3>
                 <small>
                   {effectiveTodaysUnits > 0
-                    ? `Sold across ${effectiveTodaysPaidCount} order${effectiveTodaysPaidCount === 1 ? "" : "s"} today`
-                    : "0 units sold yet today"}
+                    ? `Sold across ${effectiveTodaysPaidCount} order${effectiveTodaysPaidCount === 1 ? "" : "s"} ${isDayView ? "that day" : "today"}`
+                    : isDayView ? "0 units sold that day" : "0 units sold yet today"}
                   {" • "}
                   <span title="All-time units sold across all sessions">All-time: {effectiveAllTimeUnits} units</span>
                 </small>
@@ -1450,20 +1579,43 @@ function AdminDashboard() {
                 <div className="od-head-text">
                   <h2 id="od-top-title">Most bought menu products</h2>
                   <p>
-                    {topProductsTab === "today"
-                      ? `Today: ${todaysUnitsSold} unit${todaysUnitsSold === 1 ? "" : "s"} across ${rankedProducts.filter((p) => p.unitsSold > 0).length} items`
-                      : `All time: ${allTimeRankedUnits} unit${allTimeRankedUnits === 1 ? "" : "s"} across ${rankedProducts.length} menu items`}
+                    {topProductsTab === "date"
+                      ? !viewDate
+                        ? "Pick a day to see its sales."
+                        : dayProducts.date === viewDate && dayProducts.error
+                          ? "Could not load that day. Try again."
+                          : !dayRowsReady
+                            ? "Loading that day…"
+                            : `${formatManilaDate(`${viewDate}T12:00:00+08:00`, { weekday: "short", month: "short", day: "numeric", year: "numeric" })}: ${dayTotals.units} unit${dayTotals.units === 1 ? "" : "s"} · ₱${dayTotals.sales.toFixed(2)} sales · ₱${(dayTotals.sales - dayTotals.cogs).toFixed(2)} profit`
+                      : topProductsTab === "today"
+                        ? `Today: ${todaysUnitsSold} unit${todaysUnitsSold === 1 ? "" : "s"} across ${rankedProducts.filter((p) => p.unitsSold > 0).length} items`
+                        : `All time: ${allTimeRankedUnits} unit${allTimeRankedUnits === 1 ? "" : "s"} across ${rankedProducts.length} menu items`}
                   </p>
                 </div>
-                <Segmented
-                  label="Product ranking period"
-                  value={topProductsTab}
-                  onChange={setTopProductsTab}
-                  options={[
-                    ["all", `All time (${allTimeRankedUnits})`],
-                    ["today", `Today (${todaysUnitsSold})`],
-                  ]}
-                />
+                <div className="od-controls">
+                  <Segmented
+                    label="Product ranking period"
+                    value={topProductsTab}
+                    onChange={(key) => {
+                      if (key === "today") handleViewDate("");
+                      setTopProductsTab(key);
+                    }}
+                    options={[
+                      ["all", `All time (${allTimeRankedUnits})`],
+                      ["today", `Today (${todaysUnitsSold})`],
+                    ]}
+                  />
+                  <label className={`od-date${topProductsTab === "date" ? " is-on" : ""}`}>
+                    <span className="od-date-label">Day</span>
+                    <input
+                      type="date"
+                      value={viewDate}
+                      max={manilaTodayStr}
+                      aria-label="Pick a day to see its sales"
+                      onChange={(event) => handleViewDate(event.target.value)}
+                    />
+                  </label>
+                </div>
               </header>
 
               <ol className="od-top-list">
