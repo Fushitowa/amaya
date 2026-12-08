@@ -157,7 +157,7 @@ function AdminDashboard() {
         .catch(() => {});
       apiRequest("/reports/staff-performance?rangeKey=all")
         .then((data) => {
-          if (active && Array.isArray(data?.staff)) setStaffPerformance(data.staff);
+          if (active && Array.isArray(data?.staff)) setStaffPerformance(data.staff.filter((member) => member.role !== "admin"));
         })
         .catch(() => {});
     };
