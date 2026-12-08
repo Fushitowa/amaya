@@ -107,7 +107,10 @@
 .wd-go:disabled { opacity: .6; cursor: default; }
 
 /* Desktop: one wide page, two columns, everything in view. Only phones scroll. */
-.wd-col { display: grid; gap: 18px; align-content: start; min-width: 0; }
+.wd-col { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.wd-doodle { margin-top: 10px; display: grid; justify-items: center; gap: 2px; }
+.wd-doodle svg { width: 150px; height: auto; }
+.wd-doodle p { margin: 0; font: 600 21px/1.1 var(--wd-hand); color: #8a5f2b; text-align: center; }
 @media (min-width: 901px) {
   .wd-overlay { align-items: center; overflow: hidden; padding: 16px; }
   /* One fixed size for both tabs, matched to the taller Withdraw tab, so the page never jumps when you switch. */
@@ -119,8 +122,10 @@
   .wd-title h2 { font-size: 25px; }
   .wd-title p { font-size: 20px; }
   .wd-tabs { padding-top: 10px; }
-  .wd-body { grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: 8px 44px; padding-top: 14px; padding-bottom: 0; align-items: start; }
+  .wd-body { grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: 8px 44px; padding-top: 14px; padding-bottom: 0; align-items: stretch; }
   .wd-col { gap: 14px; }
+  .wd-doodle { margin-top: auto; padding-bottom: 6px; }
+  .wd-doodle svg { width: 210px; }
   .wd-slip { margin: 4px 0 10px; padding: 18px 22px 22px; }
   .wd-row { padding: 5px 0; }
   .wd-ruled { height: 64px; }
@@ -129,6 +134,7 @@
 @media (min-width: 901px) and (max-height: 760px) {
   .wd-binding { width: 360px; margin-bottom: -14px; }
   .wd-title p { display: none; }
+  .wd-doodle { display: none; }
   .wd-body { padding-top: 10px; }
   .wd-col { gap: 10px; }
   .wd-slip { padding: 14px 20px 18px; }
