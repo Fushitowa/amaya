@@ -73,6 +73,33 @@ function Segmented({ label, value, options, onChange }) {
   );
 }
 
+// A date field that always opens the browser's calendar popup: click anywhere on it. Typing digits is blocked.
+function DayInput({ value, max, onChange }) {
+  const openCalendar = (event) => {
+    try {
+      event.currentTarget.showPicker?.();
+    } catch {
+      /* the browser may refuse outside a click; the field still works */
+    }
+  };
+  return (
+    <input
+      type="date"
+      className="od-date-input"
+      value={value}
+      max={max}
+      aria-label="Pick a day to see its sales"
+      onClick={openCalendar}
+      onKeyDown={(event) => {
+        if (event.key === "Tab" || event.key === "Escape") return;
+        event.preventDefault();
+        if (event.key === "Enter" || event.key === " ") openCalendar(event);
+      }}
+      onChange={(event) => onChange(event.target.value)}
+    />
+  );
+}
+
 const ORDER_ROW_LIMIT = 100;
 
 function AdminDashboard() {
@@ -1062,13 +1089,7 @@ function AdminDashboard() {
           </section>
 
           <div className="ad-dayline" style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", padding: "0 16px 8px" }}>
-            <input
-              type="date"
-              value={viewDate}
-              max={manilaTodayStr}
-              aria-label="Pick a day to see its sales"
-              onChange={(event) => handleViewDate(event.target.value)}
-            />
+            <DayInput value={viewDate} max={manilaTodayStr} onChange={handleViewDate} />
             {isDayView && (
               <button type="button" className="ad-chips-btn" onClick={() => handleViewDate("")}>Back to today</button>
             )}
@@ -1290,13 +1311,7 @@ function AdminDashboard() {
           <div className="od-dayline">
             <label className={`od-date${isDayView ? " is-on" : ""}`}>
               <span className="od-date-label">Show day</span>
-              <input
-                type="date"
-                value={viewDate}
-                max={manilaTodayStr}
-                aria-label="Pick a day to see its sales"
-                onChange={(event) => handleViewDate(event.target.value)}
-              />
+              <DayInput value={viewDate} max={manilaTodayStr} onChange={handleViewDate} />
             </label>
             {isDayView ? (
               <>
@@ -1607,13 +1622,7 @@ function AdminDashboard() {
                   />
                   <label className={`od-date${topProductsTab === "date" ? " is-on" : ""}`}>
                     <span className="od-date-label">Day</span>
-                    <input
-                      type="date"
-                      value={viewDate}
-                      max={manilaTodayStr}
-                      aria-label="Pick a day to see its sales"
-                      onChange={(event) => handleViewDate(event.target.value)}
-                    />
+                    <DayInput value={viewDate} max={manilaTodayStr} onChange={handleViewDate} />
                   </label>
                 </div>
               </header>
