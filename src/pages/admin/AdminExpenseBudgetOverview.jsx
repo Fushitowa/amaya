@@ -25,7 +25,6 @@ export default function AdminExpenseBudgetOverview() {
         <div className="admin-report-content admin-finances-content expense-category-content">
           <div className="expense-budget-overview-intro">
             <Link className="expense-back-link" to="/admin/finances"><ArrowLeft size={15} aria-hidden="true" /> Financial Center</Link>
-            <p>Waste Cost is tracked under COGS and is excluded from these operating expense budgets.</p>
           </div>
           <ExpenseBudgetBoard month={month} onMonthChange={setMonth} />
         </div>

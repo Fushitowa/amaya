@@ -166,3 +166,6 @@
 :is(.dark-mode, .dark, [data-theme="dark"]) .eb-name a { color: #f2e6d8; }
 :is(.dark-mode, .dark, [data-theme="dark"]) .eb-attn, :is(.dark-mode, .dark, [data-theme="dark"]) .eb-error { background: #3d211c; color: #f1c9c0; }
 :is(.dark-mode, .dark, [data-theme="dark"]) .eb-attn button { color: #f1c9c0; }
+
+/* The sheet carries its own title, so the page's top bar is hidden on desktop. It stays on phones for the menu button. */
+@media (min-width: 901px) { .expense-budget-overview-page .admin-report-topbar { display: none; } }
