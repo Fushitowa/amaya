@@ -236,6 +236,39 @@
   color: #fff;
   box-shadow: 0 1px 2px rgba(60, 35, 15, 0.25);
 }
+.admin-dashboard:not(.is-mobile) .od-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 4px 3px 10px;
+  border: 1px solid var(--od-line);
+  border-radius: 10px;
+  background: var(--od-cream);
+  color: var(--od-ink-soft);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.admin-dashboard:not(.is-mobile) .od-date input {
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 7px;
+  background: #fff;
+  color: var(--od-ink);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.admin-dashboard:not(.is-mobile) .od-dayline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  margin-bottom: 12px;
+}
+.admin-dashboard:not(.is-mobile) .od-dayline-note { font-size: 12.5px; color: var(--od-muted); }
+.admin-dashboard:not(.is-mobile) .od-date.is-on { border-color: var(--od-brown); }
+.admin-dashboard:not(.is-mobile) .od-date.is-on .od-date-label { color: var(--od-brown); }
+.admin-dashboard:not(.is-mobile) .od-date input:focus-visible { outline: 2px solid var(--od-brown); outline-offset: 1px; }
 .admin-dashboard:not(.is-mobile) .od-link {
   display: inline-flex;
   align-items: center;
