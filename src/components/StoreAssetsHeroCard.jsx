@@ -42,7 +42,7 @@ function getManilaDateOffset(daysAgo = 0) {
 // The notebook's binding: a satin ribbon laced through three punched holes and tied in a bow.
 function WithdrawRibbon() {
   return (
-    <svg className="wd-binding" viewBox="0 0 560 100" aria-hidden="true">
+    <svg className="wd-binding" viewBox="0 0 560 100" aria-hidden="true" overflow="visible">
       <defs>
         <linearGradient id="wd-sat" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#f7cf85" /><stop offset=".45" stopColor="#e8a640" /><stop offset="1" stopColor="#bf7a22" /></linearGradient>
         <linearGradient id="wd-sat2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#f2b858" /><stop offset="1" stopColor="#b9751c" /></linearGradient>
@@ -55,10 +55,10 @@ function WithdrawRibbon() {
         <circle cx="430" cy="30" r="9" fill="url(#wd-hole)" stroke="#d3b9a9" />
       </g>
       <g filter="url(#wd-drop)">
-        <rect x="0" y="25" width="121" height="10" fill="url(#wd-sat)" />
+        <rect x="-1200" y="25" width="1321" height="10" fill="url(#wd-sat)" />
         <rect x="139" y="25" width="124" height="10" fill="url(#wd-sat)" />
         <rect x="297" y="25" width="124" height="10" fill="url(#wd-sat)" />
-        <rect x="439" y="25" width="121" height="10" fill="url(#wd-sat)" />
+        <rect x="439" y="25" width="1321" height="10" fill="url(#wd-sat)" />
         <path d="M121 25v10M139 25v10M421 25v10M439 25v10" stroke="#a8691c" strokeWidth="2" opacity=".55" />
       </g>
       <g className="wd-tails" filter="url(#wd-drop)">
@@ -702,6 +702,7 @@ export default function StoreAssetsHeroCard() {
 
                 {isWithdraw ? (
                   <>
+                    <div className="wd-col">
                     <div>
                       <span className="wd-label">Which days to look at</span>
                       <div className="wd-chips">
@@ -738,7 +739,9 @@ export default function StoreAssetsHeroCard() {
                       </div>
                       <div className="wd-avail"><span>Available in {CHANNEL_NAMES[withdrawChannel]}</span><b>{peso(selectedChannelBalance)}</b></div>
                     </div>
+                    </div>
 
+                    <div className="wd-col">
                     <div>
                       <label className="wd-line" htmlFor="fin-withdraw-channel"><span>Take it from</span>
                         <select id="fin-withdraw-channel" value={withdrawChannel} onChange={(e) => setWithdrawChannel(e.target.value)}>
@@ -771,9 +774,11 @@ export default function StoreAssetsHeroCard() {
                       <label className="wd-label" htmlFor="fin-withdraw-notes">A note for the books</label>
                       <textarea id="fin-withdraw-notes" className="wd-ruled" maxLength={255} placeholder="e.g. Owner 3-day audit withdrawal" value={notes} onChange={(e) => setNotes(e.target.value.replace(/\n/g, " "))} />
                     </div>
+                    </div>
                   </>
                 ) : (
                   <>
+                    <div className="wd-col">
                     <p className="wd-help">Enter the opening amounts in each place the shop keeps money. The total is recorded as money the owner put in.</p>
                     <div className="wd-capital">
                       {[
@@ -788,10 +793,13 @@ export default function StoreAssetsHeroCard() {
                         </label>
                       ))}
                     </div>
+                    </div>
+                    <div className="wd-col">
                     <div className="wd-put-in"><span>Money you are putting in</span><b>{peso(capitalTotal)}</b></div>
                     <div>
                       <label className="wd-label" htmlFor="fin-notes">A note for the books</label>
                       <textarea id="fin-notes" className="wd-ruled" maxLength={255} placeholder="e.g. Initial store capital contribution" value={notes} onChange={(e) => setNotes(e.target.value.replace(/\n/g, " "))} />
+                    </div>
                     </div>
                   </>
                 )}
