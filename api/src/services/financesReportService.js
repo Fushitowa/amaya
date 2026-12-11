@@ -711,6 +711,38 @@ const ACCOUNTS_AS_OF_SQL = `
             coa.report_section, coa.expense_group
    ORDER BY coa.account_code ASC`;
 
+/** YYYY-MM-DD of the day after `day` (YYYY-MM-DD). */
+export function nextDateOnly(day) {
+  const next = new Date(`${day}T00:00:00Z`);
+  next.setUTCDate(next.getUTCDate() + 1);
+  return next.toISOString().slice(0, 10);
+}
+
+/**
+ * The store's asset totals from the books, counting only journal lines dated before `endExclusive`
+ * ('YYYY-MM-DD HH:MM:SS', Manila): cash/GCash/bank/reserve, stock (1050) and net equipment.
+ * Used for a past day's opening or closing value, so later postings never leak into it.
+ */
+export async function getAssetTotalsAsOf(executor, endExclusive) {
+  const [rows] = await executor.query(
+    `SELECT coa.account_code, COALESCE(SUM(jel.debit - jel.credit), 0.00) AS net
+       FROM journal_entry_lines jel
+       JOIN journal_entries je ON je.id = jel.journal_entry_id
+       JOIN chart_of_accounts coa ON coa.id = jel.account_id
+      WHERE coa.account_code IN ('1010', '1020', '1030', '1040', '1050', '1510', '1520')
+        AND je.entry_date < ?
+      GROUP BY coa.account_code`,
+    [endExclusive],
+  );
+  const net = new Map(rows.map((row) => [String(row.account_code), Number(row.net || 0)]));
+  const pick = (code) => net.get(code) || 0;
+  const liquid = round2(pick("1010") + pick("1020") + pick("1030") + pick("1040"));
+  const inventory = round2(pick("1050"));
+  // 1520 (accumulated depreciation) is credit-normal, so its debit-minus-credit is already negative.
+  const equipment = round2(pick("1510") + pick("1520"));
+  return { liquid, inventory, equipment, total: round2(liquid + inventory + equipment) };
+}
+
 /**
  * Balance sheet today (no `asOf`) or at the end of a past Manila day (`asOf` = YYYY-MM-DD).
  * The live stock-count comparison only exists for today, so it is left out of past dates.
