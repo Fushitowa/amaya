@@ -42,6 +42,8 @@ import {
 import "../../assets/css/admin/AdminInventory.css";
 import "../../assets/css/admin/MenuNotebook.css";
 import "../../assets/css/admin/InventoryNotebook.css";
+import "../../assets/css/admin/InventoryMobileNotebook.css";
+import "../../assets/css/admin/InventoryCute.css";
 import "../../assets/css/portal-user.css";
 import "../../assets/css/sidebar.css";
 import "../../assets/css/sidebar-collapse.css";
@@ -141,6 +143,15 @@ function readInventoryAlertPreference() {
   }
 }
 
+// Washi tape color follows the category so the same category always gets the same tape.
+const TAPE_COLORS = ["sage", "butter", "peach", "rose", "lilac"];
+function tapeFor(category) {
+  const text = String(category || "");
+  let hash = 0;
+  for (let i = 0; i < text.length; i += 1) hash = (hash * 31 + text.charCodeAt(i)) % 997;
+  return TAPE_COLORS[hash % TAPE_COLORS.length];
+}
+
 const InventoryGridCard = memo(function InventoryGridCard({
   row,
   onHistory,
@@ -153,8 +164,7 @@ const InventoryGridCard = memo(function InventoryGridCard({
   const noStock = Number(row.quantity || 0) <= 0;
   return (
     <article
-      className={`nb-card nbi-card ${row.cardStatusKey}`}
-      style={{ cursor: "pointer" }}
+      className={`ic-scrap ${row.cardStatusKey}`}
       tabIndex={0}
       onClick={(e) => {
         if (e.target.closest("button, a, input, select, textarea")) return;
@@ -168,21 +178,20 @@ const InventoryGridCard = memo(function InventoryGridCard({
         }
       }}
     >
-      <span className="nb-tape" aria-hidden="true" />
-      <div className="nb-photo nbi-photo">
-        {row.image ? (
-          <img src={row.image} alt={row.item} loading="lazy" decoding="async" />
-        ) : (
-          <span className="nbi-photo-empty" aria-hidden="true"><Package size={30} strokeWidth={1.5} /></span>
-        )}
-        <span className="nbi-cat">{row.category}</span>
-        <span className={`nbi-status ${row.cardStatusKey}`}>{row.cardStatus}</span>
-        {row.addedFromMenu && <span className="nbi-recipe">Recipe</span>}
-      </div>
+      <span className={`ic-tape ic-tape-${tapeFor(row.category)}`}><b>{row.category}</b></span>
+      <div className="ic-paper">
+        <div className="ic-pic">
+          {row.image ? (
+            <img src={row.image} alt={row.item} loading="lazy" decoding="async" />
+          ) : (
+            <span className="ic-pic-empty" aria-hidden="true"><Package size={34} strokeWidth={1.5} /></span>
+          )}
+          {row.addedFromMenu && <span className="ic-recipe">Recipe</span>}
+        </div>
+        <span className={`ic-stamp ${row.cardStatusKey}`}>{row.cardStatus}</span>
 
-      <div className="nb-card-body">
-        <h3 className="nbi-name" title={row.item}>{row.item}</h3>
-        <p className="nbi-sub">
+        <h3 className="ic-name" title={row.item}>{row.item}</h3>
+        <p className="ic-price">
           <span title="Calculated unit cost">₱{formatUnitCost(row.unitCost)} / {row.unit}</span>
           {row.packageQuantity && row.contentsPerPackage ? (
             <>
@@ -192,49 +201,47 @@ const InventoryGridCard = memo(function InventoryGridCard({
           ) : null}
         </p>
 
-        <div className="nbi-stock">
-          <div className="nbi-stock-row">
-            <p className="nbi-qty">{row.quantity}<span>{row.unit}</span></p>
-            <p className="nbi-value">
-              <strong>₱{Number(row.inventoryValue || 0).toFixed(2)}</strong>
-              <small>{row.maximumStock == null ? "No max set" : `of ${row.maximumStock} ${row.unit}`}</small>
-            </p>
-          </div>
-          <div
-            className={`nbi-gauge${row.stockRatio == null ? " no-maximum" : ""} ${row.stockLevelKey}`}
-            role="progressbar"
-            aria-valuenow={row.stockRatio == null ? undefined : row.stockRatio}
-            aria-valuetext={row.stockRatio == null ? "No maximum set" : `${row.stockRatio}% of maximum stock${row.isLowStock ? ", low stock" : ""}`}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-label={`${row.item} stock level`}
-            title={row.stockRatio == null ? "Set maximum stock to track this level" : `${row.stockRatio}% of maximum stock`}
-          >
-            {row.stockRatio == null ? null : <span style={{ width: `${row.stockRatio}%` }} />}
-          </div>
+        <div className="ic-count">
+          <strong>{row.quantity}<small>{row.unit}</small></strong>
+          <em>
+            ₱{Number(row.inventoryValue || 0).toFixed(2)}
+            <small>{row.maximumStock == null ? "No max set" : `of ${row.maximumStock} ${row.unit} max`}</small>
+          </em>
+        </div>
+        <div
+          className={`ic-gauge${row.stockRatio == null ? " no-maximum" : ""} ${row.stockLevelKey}`}
+          role="progressbar"
+          aria-valuenow={row.stockRatio == null ? undefined : row.stockRatio}
+          aria-valuetext={row.stockRatio == null ? "No maximum set" : `${row.stockRatio}% of maximum stock${row.isLowStock ? ", low stock" : ""}`}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-label={`${row.item} stock level`}
+          title={row.stockRatio == null ? "Set maximum stock to track this level" : `${row.stockRatio}% of maximum stock`}
+        >
+          {row.stockRatio == null ? null : <i style={{ width: `${Math.min(100, row.stockRatio)}%` }} />}
         </div>
 
-        <div className="nbi-actions">
-          <button type="button" className="nbi-act primary" onClick={() => onRestock(row)} title={`Restock ${row.item}`}>
+        <div className="ic-acts">
+          <button type="button" className="ic-btn is-main" onClick={() => onRestock(row)} title={`Restock ${row.item}`}>
             <Warehouse aria-hidden="true" size={14} strokeWidth={2.1} /><span>Restock</span>
           </button>
-          <button type="button" className="nbi-act icon" onClick={() => onInternalUse(row)} disabled={noStock}
+          <button type="button" className="ic-ibtn" onClick={() => onInternalUse(row)} disabled={noStock}
             aria-label={`Use ${row.item}`}
             title={noStock ? `${row.item} is out of stock` : `Use: record internal store use of ${row.item}`}>
             <PackageMinus aria-hidden="true" size={15} strokeWidth={2.1} />
           </button>
-          <button type="button" className="nbi-act icon warn" onClick={() => onWaste(row)} disabled={noStock}
+          <button type="button" className="ic-ibtn warn" onClick={() => onWaste(row)} disabled={noStock}
             aria-label={`Log waste for ${row.item}`}
             title={noStock ? `${row.item} is out of stock` : `Waste: log spoilage of ${row.item}`}>
             <Trash2 aria-hidden="true" size={15} strokeWidth={2.1} />
           </button>
-          <button type="button" className="nbi-act icon" onClick={() => onHistory(row)} aria-label={`Stock history for ${row.item}`} title="History">
+          <button type="button" className="ic-ibtn" onClick={() => onHistory(row)} aria-label={`Stock history for ${row.item}`} title="History">
             <History aria-hidden="true" size={15} strokeWidth={2.1} />
           </button>
-          <button type="button" className="nbi-act icon" onClick={() => onEdit(row)} aria-label={`Edit ${row.item}`} title="Edit">
+          <button type="button" className="ic-ibtn" onClick={() => onEdit(row)} aria-label={`Edit ${row.item}`} title="Edit">
             <Pencil aria-hidden="true" size={15} strokeWidth={2.1} />
           </button>
-          <button type="button" className="nbi-act icon danger" onClick={() => onArchive(row.id)} aria-label={`Archive ${row.item}`} title="Archive">
+          <button type="button" className="ic-ibtn warn" onClick={() => onArchive(row.id)} aria-label={`Archive ${row.item}`} title="Archive">
             <Archive aria-hidden="true" size={15} strokeWidth={2.1} />
           </button>
         </div>
@@ -1196,30 +1203,28 @@ function AdminInventory() {
             <div className="nb-spiral" aria-hidden="true" />
 
             <div className="nb-page">
-              <header className="nb-head">
-                <span className="nb-crest" aria-hidden="true">
-                  <Warehouse size={20} strokeWidth={2} />
+              <header className="ic-head">
+                <span className="ic-icon-wrap" aria-hidden="true">
+                  <span className="ic-icon"><Warehouse size={26} strokeWidth={1.8} /></span>
                 </span>
-                <div className="nb-head-copy">
+                <div className="ic-head-copy">
                   <h1>Inventory management</h1>
-                  <p>
-                    Track ingredients, packaging, and supplies needed for your daily operations.
-                    <span className="nb-live"><span className="nb-live-dot" aria-hidden="true" />{inStockCount} of {totalItems} in stock</span>
-                  </p>
-                </div>
-                <div className="nb-head-actions">
+                  <p className="ic-sub">Track ingredients, packaging, and supplies needed for your daily operations.</p>
+                  <p className="ic-live"><i>{inStockCount} of {totalItems} in stock</i> ♡</p>
                   {inventoryAlertsEnabled && overMaximumCount + outOfStockCount > 0 && (
-                    <span className="nb-chip nb-chip-alert" role="status">
+                    <p className="ic-alert" role="status">
                       <AlertTriangle size={14} strokeWidth={2.2} aria-hidden="true" />
                       {outOfStockCount + overMaximumCount} need attention
                       <Link to="/admin/reports" className="nbi-chip-link">Review report</Link>
-                    </span>
+                    </p>
                   )}
-                  <Link to="/admin/archive" className="nb-btn">
+                </div>
+                <div className="ic-head-actions">
+                  <Link to="/admin/archive" className="ic-btn is-quiet">
                     <Archive size={15} strokeWidth={2.1} aria-hidden="true" />
                     View archive
                   </Link>
-                  <button type="button" className="nb-btn nb-btn-primary" onClick={handleOpenAddForm}>
+                  <button type="button" className="ic-btn is-main" onClick={handleOpenAddForm}>
                     <Plus size={16} strokeWidth={2.4} aria-hidden="true" />
                     Add inventory item
                   </button>
@@ -1243,75 +1248,56 @@ function AdminInventory() {
                 </div>
               )}
 
-              <div className="nb-toolbar">
-                <div className="nb-tabs" role="group" aria-label="View mode">
-                  <button
-                    type="button"
-                    className={`nb-tab ${viewMode === "grid" ? "is-active" : ""}`}
-                    onClick={() => setViewMode("grid")}
-                    aria-pressed={viewMode === "grid"}
-                    title="Grid view"
-                  >
-                    <LayoutGrid aria-hidden="true" size={15} strokeWidth={2.2} />
-                    Cards
-                  </button>
-                  <button
-                    type="button"
-                    className={`nb-tab ${viewMode === "list" ? "is-active" : ""}`}
-                    onClick={() => setViewMode("list")}
-                    aria-pressed={viewMode === "list"}
-                    title="List view"
-                  >
-                    <List aria-hidden="true" size={15} strokeWidth={2.2} />
-                    List
-                  </button>
-                  <Link to="/admin/categories" className="nb-tab nb-tab-manage" title="Manage categories">
-                    <Settings2 size={13} strokeWidth={2.1} aria-hidden="true" />
-                    Manage categories
-                  </Link>
+              <div className="ic-tabs" role="group" aria-label="View mode">
+                <button type="button" className={`ic-tab ${viewMode === "grid" ? "is-active" : ""}`}
+                  onClick={() => setViewMode("grid")} aria-pressed={viewMode === "grid"} title="Grid view">
+                  <LayoutGrid aria-hidden="true" size={15} strokeWidth={2.2} />
+                  Cards
+                </button>
+                <button type="button" className={`ic-tab ${viewMode === "list" ? "is-active" : ""}`}
+                  onClick={() => setViewMode("list")} aria-pressed={viewMode === "list"} title="List view">
+                  <List aria-hidden="true" size={15} strokeWidth={2.2} />
+                  List
+                </button>
+                <Link to="/admin/categories" className="ic-tab" title="Manage categories">
+                  <Settings2 size={13} strokeWidth={2.1} aria-hidden="true" />
+                  Manage categories
+                </Link>
+              </div>
+
+              <div className="ic-filters">
+                <div className="ic-blank">
+                  <label htmlFor="ic-search">looking for</label>
+                  <input
+                    id="ic-search"
+                    type="search"
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    placeholder="burger, cheese…"
+                    autoComplete="off"
+                  />
                 </div>
-                <div className="nb-tools">
-                  <label className="nb-field nb-search">
-                    <Search aria-hidden="true" size={14} strokeWidth={2.2} />
-                    <input
-                      type="text"
-                      value={search}
-                      onChange={(event) => setSearch(event.target.value)}
-                      placeholder="Search inventory items"
-                      aria-label="Search inventory"
-                    />
-                    {search && (
-                      <button type="button" className="nb-search-clear" onClick={() => setSearch("")} aria-label="Clear search">
-                        <X size={13} strokeWidth={2.2} aria-hidden="true" />
-                      </button>
-                    )}
-                  </label>
-                  <label className="nb-field nb-sort">
-                    <span className="nbi-field-label">Category</span>
-                    <select
-                      value={activeCategory}
-                      onChange={(event) => setActiveCategory(event.target.value)}
-                      aria-label="Filter inventory by category"
-                    >
-                      {categories.map((category) => {
-                        const count = categoryCounts[category] || 0;
-                        return (
-                          <option key={category} value={category}>
-                            {category === "All" ? "All categories" : category} ({count})
-                          </option>
-                        );
-                      })}
-                    </select>
-                  </label>
-                  <label className="nb-field nb-sort">
-                    <span className="nbi-field-label">Sort</span>
-                    <select value={sortBy} onChange={(event) => setSortBy(event.target.value)} aria-label="Sort inventory">
-                      <option value="name">Name A–Z</option>
-                      <option value="quantity-asc">Quantity: Low to high</option>
-                      <option value="quantity-desc">Quantity: High to low</option>
-                      <option value="status">Needs attention first</option>
-                    </select>
-                  </label>
+                <div className="ic-blank">
+                  <label htmlFor="ic-category">category</label>
+                  <select id="ic-category" value={activeCategory} onChange={(event) => setActiveCategory(event.target.value)}>
+                    {categories.map((category) => {
+                      const count = categoryCounts[category] || 0;
+                      return (
+                        <option key={category} value={category}>
+                          {category === "All" ? "All categories" : category} ({count})
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+                <div className="ic-blank">
+                  <label htmlFor="ic-sort">sorted by</label>
+                  <select id="ic-sort" value={sortBy} onChange={(event) => setSortBy(event.target.value)}>
+                    <option value="name">name A to Z</option>
+                    <option value="quantity-asc">lowest quantity first</option>
+                    <option value="quantity-desc">highest quantity first</option>
+                    <option value="status">needs attention first</option>
+                  </select>
                 </div>
               </div>
 
@@ -1362,7 +1348,7 @@ function AdminInventory() {
                     </div>
 
                     {viewMode === "grid" ? (
-                      <div className="nb-grid nbi-grid">
+                      <div className="ic-grid">
                         {rows.map((row) => (
                           <InventoryGridCard
                             key={row.id}

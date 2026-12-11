@@ -6,7 +6,6 @@ import {
   CheckCircle2,
   Clock,
   ChartNoAxesColumnIncreasing,
-  Menu,
   CircleDollarSign,
   Coins,
   Plus,
@@ -14,7 +13,6 @@ import {
   ShoppingBag,
   Trash2,
   TrendingUp,
-  Warehouse,
   UserRound,
   X,
 } from "lucide-react";
@@ -38,6 +36,7 @@ import { getStockHealth } from "../../utils/stockHealth.js";
 import { formatWasteQty, getWasteReasonMeta } from "../../utils/wasteMeasurement.js";
 import "../../assets/css/admin/AdminDashboard.css";
 import "../../assets/css/admin/AdminDashboardOffice.css";
+import "../../assets/css/admin/AdminDashboardJournal.css";
 import "../../assets/css/order-details-modal.css";
 import "../../assets/css/portal-hero.css";
 import "../../assets/css/portal-user.css";
@@ -97,6 +96,103 @@ function DayInput({ value, max, onChange }) {
       }}
       onChange={(event) => onChange(event.target.value)}
     />
+  );
+}
+
+// Journal helpers for the phone dashboard (jn- styles): hand-drawn bars, ink-stamp tones and margin doodles.
+function jnJitter(i, k) {
+  const v = Math.sin((i + 1) * 12.9898 + k * 78.233) * 43758.5453;
+  return (v - Math.floor(v) - 0.5) * 2.4;
+}
+
+function JournalBars({ buckets, max }) {
+  const W = 320;
+  const H = 168;
+  const base = 140;
+  const pad = 6;
+  const n = buckets.length || 1;
+  const gap = n > 14 ? 2 : n > 8 ? 4 : 10;
+  const bw = (W - pad * 2 - gap * (n - 1)) / n;
+  const labelEvery = Math.ceil(n / 8);
+  let topIndex = 0;
+  buckets.forEach((b, i) => { if (b.total > (buckets[topIndex]?.total || 0)) topIndex = i; });
+  const topValue = buckets[topIndex]?.total || 0;
+  const topH = Math.max(4, (topValue / (max || 1)) * (base - 34));
+  const topX = pad + topIndex * (bw + gap) + bw / 2;
+  const lx = Math.min(Math.max(topX, 28), W - 28);
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
+      <defs>
+        <pattern id="jn-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(40)">
+          <rect width="6" height="6" fill="#fbe7b4" />
+          <path d="M0 0v6" stroke="#e3a948" strokeWidth="2" />
+        </pattern>
+      </defs>
+      <path d={`M0 ${base + 1.5}h${W}`} stroke="#b8864f" strokeWidth="1.6" strokeLinecap="round" />
+      {buckets.map((b, i) => {
+        const x = pad + i * (bw + gap);
+        const h = Math.max(b.total > 0 ? 4 : 2, (b.total / (max || 1)) * (base - 34));
+        const y = base - h;
+        return (
+          <g key={`${b.label}-${i}`}>
+            <path
+              d={`M${x} ${base} L${x + jnJitter(i, 1)} ${y + jnJitter(i, 2)} L${x + bw + jnJitter(i, 3)} ${y + jnJitter(i, 4)} L${x + bw} ${base}`}
+              fill={b.total > 0 ? "url(#jn-hatch)" : "none"}
+              stroke="#a8651f"
+              strokeWidth="1.6"
+              strokeLinejoin="round"
+              strokeLinecap="round"
+            />
+            {i % labelEvery === 0 && (
+              <text x={x + bw / 2} y={base + 20} textAnchor="middle" fontFamily="Caveat, cursive" fontWeight="600" fontSize={n > 8 ? 17 : 20} fill="#7a5a3c">{b.label}</text>
+            )}
+          </g>
+        );
+      })}
+      {topValue > 0 && (
+        <g>
+          <text x={lx} y={Math.max(base - topH - 22, 14)} textAnchor="middle" fontFamily="Caveat, cursive" fontWeight="700" fontSize="20" fill="#4f8a63">best</text>
+          <path d={`M${lx} ${Math.max(base - topH - 18, 18)}c-1 6 1 10 ${topX - lx} 12`} fill="none" stroke="#4f8a63" strokeWidth="1.6" strokeLinecap="round" />
+        </g>
+      )}
+    </svg>
+  );
+}
+
+const jnStampTone = (status) => {
+  const key = String(status || "").toLowerCase();
+  if (["completed", "paid", "settled"].includes(key)) return "completed";
+  if (key === "pending") return "pending";
+  if (key === "preparing") return "preparing";
+  if (["cancelled", "canceled", "voided", "void"].includes(key)) return "cancelled";
+  return "neutral";
+};
+
+const JN_DOODLES = {
+  bag: <path d="M5 8h14l-1 12H6zM9 8V6.5a3 3 0 0 1 6 0V8" />,
+  coin: <><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="5" strokeDasharray="2 2.6" /></>,
+  shop: <path d="M3 10l9-6 9 6v10H3zM8 20v-6h8v6" />,
+  trend: <path d="M3 17l6-6 4 4 8-8M15 7h6v6" />,
+};
+
+function JnDoodle({ name }) {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#b8864f" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{JN_DOODLES[name]}</svg>
+  );
+}
+
+function JnPie({ percent }) {
+  const pct = Math.max(0, Math.min(100, Number(percent) || 0));
+  const angle = (pct / 100) * Math.PI * 2;
+  const x = 12 + 8.5 * Math.sin(angle);
+  const y = 12 - 8.5 * Math.cos(angle);
+  return (
+    <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="8.5" fill="#fffaf0" stroke="#b8864f" strokeWidth="1.7" />
+      {pct >= 99.5
+        ? <circle cx="12" cy="12" r="8.5" fill="#f8d98a" stroke="#a8651f" strokeWidth="1.4" />
+        : pct > 0 && <path d={`M12 12V3.5A8.5 8.5 0 ${pct > 50 ? 1 : 0} 1 ${x.toFixed(2)} ${y.toFixed(2)}z`} fill="#f8d98a" stroke="#a8651f" strokeWidth="1.4" strokeLinejoin="round" />}
+    </svg>
   );
 }
 
@@ -1062,12 +1158,6 @@ function AdminDashboard() {
 
   if (isMobile) {
     const ranges = [["today", "Today"], ["week", "7 days"], ["month", "30 days"], ["year", "Year"]];
-    const metrics = [
-      { label: "Units sold", value: `${effectiveTodaysUnits}`, Icon: ShoppingBag, tone: "amber" },
-      { label: "Cash today", value: `₱${effectiveTodaysCashCollected.toFixed(0)}`, Icon: Coins, tone: "green" },
-      { label: "Inventory", value: `₱${inventoryAssetValue.toFixed(0)}`, Icon: Warehouse, tone: "blue" },
-      { label: "Margin", value: `${effectiveTodaysMarginPercent.toFixed(0)}%`, Icon: TrendingUp, tone: "plum" },
-    ];
     const topList = rankedProducts.filter((x) => x.unitsSold > 0).slice(0, 8);
     const recent = displayOrders.slice(0, 15);
     return (
@@ -1075,182 +1165,156 @@ function AdminDashboard() {
         {mobileNavOpen && <div className="ad-backdrop" onClick={() => setMobileNavOpen(false)} aria-hidden="true" />}
         <Sidebar role="admin" activeTab="dashboard" orderCount={orders.length} sidebarCollapsed={false} onToggle={() => setMobileNavOpen(false)} />
 
-        <main className="ad-main">
-          <header className="ad-appbar">
-            <button type="button" className="ad-icon-btn" onClick={() => setMobileNavOpen(true)} aria-label="Open navigation menu"><Menu size={24} /></button>
-            <div className="ad-appbar-title"><span>{liveDate}</span><h1>Admin Dashboard</h1></div>
+        <main className="ad-main jn-page">
+          <svg className="jn-ribbon" viewBox="0 0 34 104" aria-hidden="true">
+            <defs><linearGradient id="jn-sat" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#e8a640" /><stop offset=".5" stopColor="#f7cf85" /><stop offset="1" stopColor="#bf7a22" /></linearGradient></defs>
+            <path d="M0 0h34v104l-17-17-17 17z" fill="url(#jn-sat)" />
+            <path d="M5 0v92M29 0v92" stroke="#a8691c" strokeWidth="1" strokeDasharray="3 3" opacity=".45" fill="none" />
+            <path d="M17 26l2.4 5 5.4.7-4 3.7 1 5.4-4.8-2.7-4.8 2.7 1-5.4-4-3.7 5.4-.7z" fill="#fff3cf" opacity=".95" />
+          </svg>
+
+          <header className="jn-bar">
+            <button type="button" className="jn-menu" onClick={() => setMobileNavOpen(true)} aria-label="Open navigation menu">
+              <svg width="20" height="16" viewBox="0 0 20 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M2 3c5-1.2 11-.8 16 0M2 8c6 .8 11 .6 16 0M2 13c4-.8 10-1 16 .2" /></svg>
+            </button>
+            <div><small>{liveDate}</small><h1>Admin Dashboard</h1></div>
           </header>
 
-          <section className="ad-hero" aria-label="Sales for the selected day">
-            <span className="ad-hero-label">{isDayView ? `${dayLabel} sales (paid)` : "Today's sales (paid)"}</span>
-            <strong className="ad-hero-amount">₱{effectiveTodaysSales.toFixed(2)}</strong>
-            <span className="ad-hero-pill"><TrendingUp size={14} aria-hidden="true" />₱{effectiveTodaysProfit.toFixed(2)} profit</span>
-            <span className="ad-hero-sub">{effectiveTodaysPaidCount} order{effectiveTodaysPaidCount === 1 ? "" : "s"} settled · All-time ₱{effectiveAllTimeSales.toFixed(2)}</span>
+          <section className="jn-hero" aria-label="Sales for the selected day">
+            <div className="jn-lead">{isDayView ? `${dayLabel} sales, paid` : "Today's sales, paid"}</div>
+            <div className="jn-amt"><span>₱{effectiveTodaysSales.toFixed(2)}</span></div>
+            <svg className="jn-under" viewBox="0 0 176 10" aria-hidden="true"><path d="M2 6c36-5 84 3 172-2" fill="none" stroke="#f0c466" strokeWidth="5" strokeLinecap="round" opacity=".85" /></svg>
+            <div className="jn-profit"><span className="jn-g"><TrendingUp size={20} color="#4f8a63" strokeWidth={2} aria-hidden="true" /></span>₱{effectiveTodaysProfit.toFixed(2)} <span>profit</span></div>
+            <div className="jn-facts">
+              <span><b>{effectiveTodaysPaidCount}</b> order{effectiveTodaysPaidCount === 1 ? "" : "s"} settled</span>
+              <span><b>₱{effectiveAllTimeSales.toFixed(2)}</b> all time</span>
+            </div>
+            <div className="jn-dayline">
+              <label className="jn-flip">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5" /><path d="M3.5 10h17M8 3v4M16 3v4" /></svg>
+                {isDayView ? dayLabel : "flip to another day"}
+                <DayInput value={viewDate} max={manilaTodayStr} onChange={handleViewDate} />
+              </label>
+              {isDayView && <button type="button" className="jn-link" onClick={() => handleViewDate("")}>back to today</button>}
+            </div>
           </section>
 
-          <div className="ad-dayline" style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", padding: "0 16px 8px" }}>
-            <DayInput value={viewDate} max={manilaTodayStr} onChange={handleViewDate} />
-            {isDayView && (
-              <button type="button" className="ad-chips-btn" onClick={() => handleViewDate("")}>Back to today</button>
-            )}
-          </div>
-
-          <section className="ad-metrics" aria-label="Key metrics">
-            {metrics.map(({ label, value, Icon, tone }) => (
-              <div key={label} className={`ad-metric ${tone}`}>
-                <span className="ad-metric-icon"><Icon size={19} aria-hidden="true" /></span>
-                <strong>{value}</strong>
-                <span>{label}</span>
-              </div>
-            ))}
+          <section className="jn-box" aria-label="Key numbers">
+            <div className="jn-row"><span className="jn-g"><JnDoodle name="bag" /></span><span className="jn-lbl">Units sold</span><i className="jn-dots" /><span className="jn-val">{effectiveTodaysUnits}</span></div>
+            <div className="jn-row"><span className="jn-g"><JnDoodle name="coin" /></span><span className="jn-lbl">Cash today</span><i className="jn-dots" /><span className="jn-val">₱{effectiveTodaysCashCollected.toFixed(0)}</span></div>
+            <div className="jn-row"><span className="jn-g"><JnDoodle name="shop" /></span><span className="jn-lbl">Inventory</span><i className="jn-dots" /><span className="jn-val">₱{inventoryAssetValue.toFixed(0)}</span></div>
+            <div className="jn-row"><span className="jn-g"><JnPie percent={effectiveTodaysMarginPercent} /></span><span className="jn-lbl">Margin</span><i className="jn-dots" /><span className="jn-val">{effectiveTodaysMarginPercent.toFixed(0)}%</span></div>
           </section>
 
-          <CostRatioTiles />
+          <div className="jn-box jn-embed"><CostRatioTiles /></div>
 
-          <section className="ad-card">
-            <div className="ad-card-head"><h2>Sales trend</h2><strong>₱{periodSales.toFixed(0)}</strong></div>
-            <div className="ad-chips" role="tablist" aria-label="Sales range">
+          <section className="jn-box" aria-label="Sales trend">
+            <h2 className="jn-h">Sales trend <em>₱{periodSales.toFixed(0)}</em></h2>
+            <div className="jn-tabs" role="tablist" aria-label="Sales range">
               {ranges.map(([key, label]) => (
-                <button key={key} type="button" role="tab" aria-selected={salesRange === key} className={salesRange === key ? "on" : ""} onClick={() => setSalesRange(key)}>{label}</button>
+                <button key={key} type="button" role="tab" aria-selected={salesRange === key} onClick={() => setSalesRange(key)}>{label}</button>
               ))}
             </div>
-            <div className="ad-chart" role="img" aria-label={`Sales for ${chartRangeLabel}`}>
-              {salesBuckets.map((b) => (
-                <div key={b.label} className="ad-bar">
-                  <i style={{ height: `${Math.max(b.total > 0 ? 6 : 2, (b.total / chartMaximum) * 100)}%` }} className={b.total > 0 ? "has" : ""} />
-                  <span>{b.label}</span>
-                </div>
-              ))}
+            <div className="jn-plot" role="img" aria-label={`Sales for ${chartRangeLabel}`}>
+              <JournalBars buckets={salesBuckets} max={chartMaximum} />
             </div>
-            <small className="ad-note">Profit for {chartRangeLabel}: ₱{periodProfit.toFixed(2)}</small>
+            <p className="jn-note">profit for {chartRangeLabel}: <b>₱{periodProfit.toFixed(2)}</b></p>
           </section>
 
-          <section className="ad-card">
-            <div className="ad-card-head">
-              <h2>Top products</h2>
-              <div className="ad-seg">
-                <button type="button" className={topProductsTab === "all" ? "on" : ""} onClick={() => setTopProductsTab("all")}>All</button>
-                <button type="button" className={topProductsTab === "today" ? "on" : ""} onClick={() => setTopProductsTab("today")}>Today</button>
-              </div>
+          <section className="jn-box" aria-label="Top products">
+            <h2 className="jn-h">Top products</h2>
+            <div className="jn-tabs" role="tablist" aria-label="Top products range">
+              <button type="button" role="tab" aria-selected={topProductsTab === "all"} onClick={() => setTopProductsTab("all")}>All time</button>
+              <button type="button" role="tab" aria-selected={topProductsTab === "today"} onClick={() => setTopProductsTab("today")}>Today</button>
             </div>
             {topList.length ? (
-              <ol className="ad-top">
+              <ol className="jn-rank">
                 {topList.map((x) => (
                   <li key={x.key}>
-                    <b className="ad-rank">{x.rank}</b>
-                    <span className="ad-top-body">
-                      <span className="ad-top-line"><strong>{x.name}</strong><em>{x.unitsSold} sold</em></span>
-                      <span className="ad-top-track"><i style={{ width: `${x.barPercent}%` }} /></span>
-                    </span>
+                    <span className="jn-g">{x.rank}</span>
+                    <div className="jn-name"><strong>{x.name}</strong><em>{x.unitsSold} sold</em></div>
+                    <div className="jn-hl" style={{ width: `${Math.max(4, x.barPercent)}%` }} />
                   </li>
                 ))}
               </ol>
-            ) : <p className="ad-empty">No paid sales yet.</p>}
+            ) : <p className="jn-empty">No paid sales yet. The first one will show up here.</p>}
           </section>
 
-          <section className="ad-card">
-            <div className="ad-card-head">
-              <h2>Orders</h2>
-              <div className="ad-seg">
-                <button type="button" className={ordersTab === "today" ? "on" : ""} onClick={() => setOrdersTab("today")}>Today</button>
-                <button type="button" className={ordersTab === "all" ? "on" : ""} onClick={() => setOrdersTab("all")}>All</button>
-              </div>
+          <section className="jn-box" aria-label="Orders">
+            <h2 className="jn-h">Orders</h2>
+            <div className="jn-tabs" role="tablist" aria-label="Orders range">
+              <button type="button" role="tab" aria-selected={ordersTab === "today"} onClick={() => setOrdersTab("today")}>Today</button>
+              <button type="button" role="tab" aria-selected={ordersTab === "all"} onClick={() => setOrdersTab("all")}>All</button>
             </div>
             {recent.length ? (
-              <ul className="ad-orders">
-                {recent.map((o) => (
-                  <li key={o.id}>
-                    <button
-                      type="button"
-                      className="ad-order-btn"
-                      onClick={(e) => openOrderModal(o, e)}
-                      aria-label={`View details for order ${o.id}`}
-                    >
-                      <span className={`ad-dot ${String(o.status).toLowerCase()}`} aria-hidden="true" />
-                      <span className="ad-order-text"><strong>#{o.id}</strong><small>{(o.items || []).reduce((n, i) => n + Number(i.quantity || 0), 0)} items · {o.type || "Counter"}</small></span>
-                      <span className="ad-order-end"><b>₱{Number(o.total || 0).toFixed(2)}</b><em className={String(o.status).toLowerCase()}>{o.status}</em></span>
-                    </button>
-                  </li>
-                ))}
+              <ul className="jn-list">
+                {recent.map((o) => {
+                  const tone = jnStampTone(o.status);
+                  return (
+                    <li key={o.id} className={tone === "cancelled" ? "is-void" : ""}>
+                      <button type="button" className="jn-tap" onClick={(e) => openOrderModal(o, e)} aria-label={`View details for order ${o.id}`}>
+                        <span className="jn-g"><i className={`jn-dot ${tone}`} /></span>
+                        <span className="jn-t"><strong>#{o.id}</strong><small>{(o.items || []).reduce((n, i) => n + Number(i.quantity || 0), 0)} items, {o.type || "Counter"}</small></span>
+                        <span className="jn-e"><b>₱{Number(o.total || 0).toFixed(2)}</b><span className={`jn-stamp ${tone}`}>{String(o.status || "").toLowerCase()}</span></span>
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
-            ) : <p className="ad-empty">No orders to show.</p>}
+            ) : <p className="jn-empty">No orders to show yet.</p>}
           </section>
 
-          <section className="ad-card" aria-label="Inventory stock watch">
-            <div className="ad-card-head">
-              <h2>Stock watchlist</h2>
-              <Link to="/admin/inventory" className="ad-card-link">Inventory <ArrowUpRight size={14} aria-hidden="true" /></Link>
-            </div>
+          <section className="jn-box" aria-label="Inventory stock watch">
+            <h2 className="jn-h">Stock watchlist</h2>
+            <div className="jn-asiderow"><p className="jn-aside">running low</p><Link to="/admin/inventory" className="jn-link">open inventory</Link></div>
             {lowStockReport.length ? (
-              <ul className="ad-orders ad-stock-list">
-                {lowStockReport.slice(0, 12).map((item) => (
-                  <li key={item.id ?? item.item}>
-                    <span className={`ad-dot ${item.healthTone}`} aria-hidden="true" />
-                    <span className="ad-order-text">
-                      <strong>{item.item}</strong>
-                      <small>{item.category} · {item.quantity.toLocaleString()} {item.unit}{item.maximumStock ? ` / ${item.maximumStock.toLocaleString()} max` : ""}</small>
-                    </span>
-                    <span className="ad-order-end">
-                      <b>{item.reportedPercent != null ? `${item.reportedPercent}%` : "0%"}</b>
-                      <em className={item.healthTone}>{item.label}</em>
-                    </span>
-                  </li>
-                ))}
+              <ul className="jn-list jn-stock">
+                {lowStockReport.slice(0, 12).map((item) => {
+                  const level = Math.max(0, Math.min(100, Number(item.reportedPercent ?? item.capacityPercent ?? 0) || 0));
+                  return (
+                    <li key={item.id ?? item.item}>
+                      <span className="jn-g"><i className={`jn-dot ${item.healthTone}`} /></span>
+                      <span className="jn-t">
+                        <strong>{item.item}</strong>
+                        <small>{item.category}, {item.quantity.toLocaleString()} {item.unit}{item.maximumStock ? ` / ${item.maximumStock.toLocaleString()} max` : ""}</small>
+                      </span>
+                      <span className="jn-e"><b>{item.reportedPercent != null ? `${item.reportedPercent}%` : "0%"}</b><span className={`jn-stamp ${item.healthTone}`}>{String(item.label || "").toLowerCase()}</span></span>
+                      <div className="jn-gauge"><i className={item.healthTone} style={{ width: `${level}%` }} /></div>
+                    </li>
+                  );
+                })}
               </ul>
-            ) : <p className="ad-empty">All inventory items are well stocked.</p>}
+            ) : <p className="jn-empty">Everything is well stocked.</p>}
           </section>
 
-          <IngredientCostFlowCard />
+          <div className="jn-box jn-embed"><IngredientCostFlowCard /></div>
 
-          <section className="ad-card ad-waste-card" aria-label="Waste and spoilage tracker">
-            <div className="ad-card-head">
-              <h2>Waste &amp; spoilage</h2>
-              <button
-                type="button"
-                className="ad-waste-log-btn"
-                onClick={() => setShowWasteModal(true)}
-              >
-                <Trash2 size={14} aria-hidden="true" />
-                Log waste
-              </button>
+          <section className="jn-box" aria-label="Waste and spoilage tracker">
+            <h2 className="jn-h">Waste and spoilage</h2>
+            <div className="jn-asiderow">
+              <p className="jn-aside">written down today</p>
+              <button type="button" className="jn-pill" onClick={() => setShowWasteModal(true)}><Trash2 size={14} aria-hidden="true" />Log waste</button>
             </div>
-            <div className="ad-waste-summary-strip">
-              <div>
-                <small>Loss today</small>
-                <strong>₱{Number(wasteSummary.totalWasteLossToday || 0).toFixed(2)}</strong>
-              </div>
-              <div>
-                <small>Events today</small>
-                <strong>{wasteSummary.totalWasteEventsToday || 0}</strong>
-              </div>
-            </div>
-            {wasteStatusNote && <p className="ad-waste-toast" role="status">{wasteStatusNote}</p>}
-            {wasteLogsError && <p className="admin-waste-error-banner" role="alert">{wasteLogsError}</p>}
+            <p className="jn-lost">₱{Number(wasteSummary.totalWasteLossToday || 0).toFixed(2)}<small>lost, {wasteSummary.totalWasteEventsToday || 0} event{Number(wasteSummary.totalWasteEventsToday || 0) === 1 ? "" : "s"}</small></p>
+            {wasteStatusNote && <p className="jn-toast" role="status">{wasteStatusNote}</p>}
+            {wasteLogsError && <p className="jn-toast is-error" role="alert">{wasteLogsError}</p>}
             {wasteLogs.length ? (
-              <ul className="ad-orders ad-waste-list">
+              <ul className="jn-list">
                 {wasteLogs.slice(0, 10).map((entry) => {
                   const reasonMeta = getWasteReasonMeta(entry.wasteReason);
                   return (
-                    <li key={entry.id} className={entry.isReversed ? "is-reversed" : ""}>
-                      <span className="ad-dot critical" aria-hidden="true" />
-                      <span className="ad-order-text">
+                    <li key={entry.id} className={entry.isReversed ? "is-rev" : ""}>
+                      <span className="jn-g"><i className={`jn-dot ${entry.isReversed ? "neutral" : "critical"}`} /></span>
+                      <span className="jn-t">
                         <strong>{entry.itemName}</strong>
-                        <small>
-                          -{formatWasteQty(entry.deductedQuantity, entry.unit)} · {reasonMeta.shortLabel} · {entry.actor}
-                        </small>
+                        <small>-{formatWasteQty(entry.deductedQuantity, entry.unit)}, {reasonMeta.shortLabel}, {entry.actor}</small>
                       </span>
-                      <span className="ad-order-end">
+                      <span className="jn-e">
                         <b>₱{Number(entry.wasteValue || 0).toFixed(2)}</b>
                         {entry.isReversed ? (
-                          <em className="neutral">Reversed</em>
+                          <span className="jn-stamp neutral">reversed</span>
                         ) : (
-                          <button
-                            type="button"
-                            className="ad-waste-rev-btn"
-                            onClick={(e) => openReverseDialog(entry, e)}
-                          >
-                            Reverse
-                          </button>
+                          <button type="button" className="jn-rev" onClick={(e) => openReverseDialog(entry, e)}>Reverse</button>
                         )}
                       </span>
                     </li>
@@ -1258,18 +1322,20 @@ function AdminDashboard() {
                 })}
               </ul>
             ) : (
-              <p className="ad-empty">
+              <p className="jn-empty">
                 {wasteLogsLoading
                   ? "Loading waste logs..."
                   : wasteLogsError
                     ? "Unable to load waste records right now."
-                    : "No waste events recorded for this scope."}
+                    : "Nothing written down for this day. Log waste when something spoils or spills."}
               </p>
             )}
           </section>
+
+          <p className="jn-sign">that's the day. see you tomorrow</p>
         </main>
 
-        <Link to="/admin/menu" className="ad-fab"><Plus size={22} strokeWidth={2.6} aria-hidden="true" />Add item</Link>
+        <Link to="/admin/menu" className="jn-add"><i><Plus size={18} strokeWidth={2.8} aria-hidden="true" /></i>Add item</Link>
         {orderModalNode}
         {staffModalNode}
         {wasteModalNode}

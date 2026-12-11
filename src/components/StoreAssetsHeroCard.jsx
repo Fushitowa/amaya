@@ -14,13 +14,14 @@ import {
   AlertCircle,
   ChevronDown,
   ArrowDownToLine,
-  Calendar,
+  LockKeyhole,
 } from "lucide-react";
 import { apiRequest } from "../utils/api.js";
 import { useNetIncomePin } from "../hooks/useNetIncomePin.js";
 import NetIncomePinModal from "./NetIncomePinModal.jsx";
 import { createClientRequestId } from "../utils/clientRequestId.js";
 import "../assets/css/admin/FinancialManagement.css";
+import "../assets/css/admin/WithdrawModal.css";
 import { dateTimeFormat, numberFormat } from "../../shared/intlCache.js";
 
 function peso(val) {
@@ -36,6 +37,98 @@ function getManilaDateOffset(daysAgo = 0) {
     month: "2-digit",
     day: "2-digit",
   }).format(d);
+}
+
+// The notebook's binding: a satin ribbon laced through three punched holes and tied in a bow.
+function WithdrawRibbon() {
+  return (
+    <svg className="wd-binding" viewBox="0 0 560 100" aria-hidden="true" overflow="visible">
+      <defs>
+        <linearGradient id="wd-sat" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#f7cf85" /><stop offset=".45" stopColor="#e8a640" /><stop offset="1" stopColor="#bf7a22" /></linearGradient>
+        <linearGradient id="wd-sat2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#f2b858" /><stop offset="1" stopColor="#b9751c" /></linearGradient>
+        <radialGradient id="wd-hole" cx=".5" cy=".4" r=".7"><stop offset="0" stopColor="#d9c2b3" /><stop offset="1" stopColor="#f0e1d6" /></radialGradient>
+        <filter id="wd-drop" x="-10%" y="-10%" width="120%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="1.6" floodColor="#5a3b1e" floodOpacity=".28" /></filter>
+      </defs>
+      <g>
+        <circle cx="130" cy="30" r="9" fill="url(#wd-hole)" stroke="#d3b9a9" />
+        <circle cx="280" cy="30" r="9" fill="url(#wd-hole)" stroke="#d3b9a9" />
+        <circle cx="430" cy="30" r="9" fill="url(#wd-hole)" stroke="#d3b9a9" />
+      </g>
+      <g filter="url(#wd-drop)">
+        <rect x="-1200" y="25" width="1321" height="10" fill="url(#wd-sat)" />
+        <rect x="139" y="25" width="124" height="10" fill="url(#wd-sat)" />
+        <rect x="297" y="25" width="124" height="10" fill="url(#wd-sat)" />
+        <rect x="439" y="25" width="1321" height="10" fill="url(#wd-sat)" />
+        <path d="M121 25v10M139 25v10M421 25v10M439 25v10" stroke="#a8691c" strokeWidth="2" opacity=".55" />
+      </g>
+      <g className="wd-tails" filter="url(#wd-drop)">
+        <path d="M278 30c-12-24-46-26-58-12-9 11 2 26 20 22 18-4 30-8 38-10z" fill="url(#wd-sat2)" />
+        <path d="M282 30c12-24 46-26 58-12 9 11-2 26-20 22-18-4-30-8-38-10z" fill="url(#wd-sat2)" />
+        <path d="M232 24c10-6 24-4 34 4M328 24c-10-6-24-4-34 4" stroke="#fde3a8" strokeWidth="2" fill="none" strokeLinecap="round" opacity=".8" />
+        <path d="M272 36 250 90l11-6 5 11 14-52z" fill="url(#wd-sat)" />
+        <path d="M288 36 310 90l-11-6-5 11-14-52z" fill="url(#wd-sat)" />
+        <path d="M262 72l8-26M298 72l-8-26" stroke="#a8691c" strokeWidth="1.4" opacity=".45" strokeLinecap="round" />
+        <rect x="269" y="22" width="22" height="18" rx="6" fill="url(#wd-sat)" />
+        <path d="M273 27h14" stroke="#fde3a8" strokeWidth="2" strokeLinecap="round" opacity=".85" />
+      </g>
+    </svg>
+  );
+}
+
+// Little mascots for the empty half of the page: a coin jar (capital) and a coffee cup (withdraw), each with a bow.
+function WithdrawDoodle({ kind }) {
+  const bow = (x, y, k = 1) => (
+    <g transform={`translate(${x} ${y}) scale(${k})`}>
+      <path d="M-2 0c-9-15-30-16-37-6-6 8 2 17 14 14 11-3 18-5 23-8z" fill="url(#wd-sat2)" />
+      <path d="M2 0c9-15 30-16 37-6 6 8-2 17-14 14-11-3-18-5-23-8z" fill="url(#wd-sat2)" />
+      <path d="M-24-9c6-4 14-3 20 2M24-9c-6-4-14-3-20 2" stroke="#fde3a8" strokeWidth="2" fill="none" strokeLinecap="round" opacity=".85" />
+      <rect x="-7" y="-9" width="14" height="14" rx="5" fill="url(#wd-sat)" />
+    </g>
+  );
+  const spark = (x, y, r) => <path d={`M${x} ${y - r}q2 ${r - 2} ${r} ${r}q-${r - 2} 2-${r} ${r}q-2-${r - 2}-${r}-${r}q${r - 2}-2 ${r}-${r}z`} fill="#f8d98a" stroke="#d9a548" strokeWidth="1" strokeLinejoin="round" />;
+  const face = (cx, cy) => (
+    <g>
+      <circle cx={cx - 24} cy={cy} r="4.2" fill="#3b2619" /><circle cx={cx + 24} cy={cy} r="4.2" fill="#3b2619" />
+      <circle cx={cx - 22.6} cy={cy - 1.4} r="1.3" fill="#fff" /><circle cx={cx + 25.4} cy={cy - 1.4} r="1.3" fill="#fff" />
+      <ellipse cx={cx - 36} cy={cy + 12} rx="8" ry="5" fill="#f4b58a" opacity=".6" /><ellipse cx={cx + 36} cy={cy + 12} rx="8" ry="5" fill="#f4b58a" opacity=".6" />
+      <path d={`M${cx - 8} ${cy + 8}q8 9 16 0`} stroke="#3b2619" strokeWidth="2.6" fill="none" strokeLinecap="round" />
+    </g>
+  );
+  return (
+    <div className="wd-doodle" aria-hidden="true">
+      {kind === "jar" ? (
+        <svg viewBox="0 0 260 235">
+          <ellipse cx="130" cy="222" rx="78" ry="8" fill="#5a3b1e" opacity=".12" />
+          <g transform="rotate(14 205 38)"><ellipse cx="205" cy="38" rx="15" ry="15" fill="#f4c56a" stroke="#b9751c" strokeWidth="2.5" /><text x="205" y="44" textAnchor="middle" fontFamily="Playfair Display, serif" fontWeight="700" fontSize="17" fill="#8c5217">₱</text></g>
+          <path d="M66 82h128c6 0 10 4 10 10v100c0 16-12 28-28 28H84c-16 0-28-12-28-28V92c0-6 4-10 10-10z" fill="#fff7e6" stroke="#c98f4a" strokeWidth="3.5" />
+          <path d="M72 100v82" stroke="#fff" strokeWidth="6" strokeLinecap="round" opacity=".9" />
+          <g fill="#f4c56a" stroke="#b9751c" strokeWidth="2.2"><ellipse cx="100" cy="206" rx="26" ry="8" /><ellipse cx="150" cy="206" rx="26" ry="8" /><ellipse cx="124" cy="196" rx="26" ry="8" /></g>
+          <rect x="58" y="62" width="144" height="24" rx="10" fill="url(#wd-sat)" stroke="#b9751c" strokeWidth="2.5" />
+          <path d="M70 70h120" stroke="#fde3a8" strokeWidth="3" strokeLinecap="round" opacity=".7" />
+          {bow(130, 56, 0.9)}
+          {face(130, 134)}
+          {spark(34, 70, 11)}{spark(228, 120, 9)}{spark(48, 160, 7)}
+          <path d="M214 170c-6-8 4-14 8-6 4-8 14-2 8 6l-8 8z" fill="#f4b58a" opacity=".85" />
+        </svg>
+      ) : (
+        <svg viewBox="0 0 260 235">
+          <ellipse cx="130" cy="214" rx="96" ry="10" fill="#5a3b1e" opacity=".12" />
+          <ellipse cx="130" cy="204" rx="92" ry="14" fill="#fbecd0" stroke="#c98f4a" strokeWidth="3" />
+          <path d="M184 118h18c14 0 24 10 24 22s-10 22-24 22h-24" fill="none" stroke="#c98f4a" strokeWidth="9" strokeLinecap="round" />
+          <path d="M58 104h138v50c0 30-26 50-69 50s-69-20-69-50z" fill="#fff7e6" stroke="#c98f4a" strokeWidth="3.5" />
+          <ellipse cx="127" cy="104" rx="69" ry="12" fill="#a8651f" stroke="#c98f4a" strokeWidth="3" />
+          <ellipse cx="127" cy="104" rx="55" ry="7" fill="#c98a45" opacity=".7" />
+          <path d="M70 124v34" stroke="#fff" strokeWidth="6" strokeLinecap="round" opacity=".9" />
+          {face(127, 156)}
+          {bow(70, 92, 0.85)}
+          <path d="M108 76c-12-12 10-16 0-30M146 76c-12-12 10-16 0-30" stroke="#d9a548" strokeWidth="3.4" fill="none" strokeLinecap="round" opacity=".6" />
+          <path d="M127 62c-5-7 3-12 7-6 4-6 12 0 7 6l-7 8z" fill="#f4b58a" opacity=".9" transform="translate(-6 -22)" />
+          {spark(34, 90, 11)}{spark(226, 70, 9)}{spark(40, 150, 7)}
+        </svg>
+      )}
+      <p>{kind === "jar" ? "every little cafe starts with one coin" : "you earned this, treat yourself"}</p>
+    </div>
+  );
 }
 
 export default function StoreAssetsHeroCard() {
@@ -300,7 +393,6 @@ export default function StoreAssetsHeroCard() {
   // the Owner PIN hides profit figures.
   const periodSafeToWithdraw = activeAuditSummary.safeToWithdraw == null ? null : Number(activeAuditSummary.safeToWithdraw);
   const periodLocked = Boolean(activeAuditSummary.profitLocked);
-  const periodPeso = (value) => (periodLocked ? "₱••••••" : peso(value));
 
   const channelBalancesMap = useMemo(() => ({
     "1010": confirmedCashDrawer,
@@ -309,6 +401,25 @@ export default function StoreAssetsHeroCard() {
     "1040": Number(summary.reserve || 0),
   }), [confirmedCashDrawer, summary.bank, summary.gcash, summary.reserve]);
   const selectedChannelBalance = channelBalancesMap[withdrawChannel] ?? 0;
+
+  const niceDay = (value) => {
+    if (!value) return "";
+    const [y, m, d] = value.split("-").map(Number);
+    return dateTimeFormat("en-PH", { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, d)));
+  };
+  const rangeLabel = withdrawFrom || withdrawTo
+    ? (withdrawFrom === withdrawTo ? niceDay(withdrawFrom) : `${niceDay(withdrawFrom) || "The start"} to ${niceDay(withdrawTo) || "today"}`)
+    : "All sessions";
+  const CHANNEL_NAMES = { "1010": "cash in the counter", "1020": "GCash wallet", "1030": "store bank", "1040": "owner reserve" };
+  const typedAmount = Number(withdrawAmount) || 0;
+  const overBalance = typedAmount > selectedChannelBalance;
+  const safeFillAmount = periodSafeToWithdraw != null ? Math.max(0, Math.min(periodSafeToWithdraw, selectedChannelBalance)) : null;
+  const maxFillAmount = Math.max(0, selectedChannelBalance);
+  const storeMoneyNow = Number(summary.totalConfirmedMoney ?? summary.totalLiquidAssets ?? 0);
+  const capitalTotal = [cashDrawer, gcash, bank, capitalReserve, equipment].reduce((sum, value) => sum + (Number(value) || 0), 0);
+  const pastSafe = netIncomePin.unlocked && periodSafeToWithdraw != null && !overBalance && typedAmount > periodSafeToWithdraw;
+  const ink = <span className="wd-ink" role="img" aria-label="Hidden until you enter your PIN" />;
+  const isWithdraw = modalType === "withdraw";
 
   const handleSubmitCapital = async (e) => {
     e.preventDefault();
@@ -624,359 +735,140 @@ export default function StoreAssetsHeroCard() {
         )}
       </section>
 
-      {/* Capital Registration & Owner Audit Withdrawal Modal */}
+      {/* Capital Registration & Owner Audit Withdrawal Modal: a notebook page tied with a ribbon */}
       {isModalOpen && (
-        <div className="fin-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="fin-modal-title">
-          <div className="fin-modal-box">
-            <div className="fin-modal-header">
-              <h3 id="fin-modal-title">
-                {modalType === "withdraw"
-                  ? "Withdraw Store Proceeds (Audit & Payout)"
-                  : "Register Initial Business Capital"}
-              </h3>
-              <button
-                type="button"
-                className="fin-modal-close-btn"
-                onClick={() => setIsModalOpen(false)}
-                aria-label="Close dialog"
-              >
-                <X size={16} />
-              </button>
-            </div>
-
+        <div className="wd-overlay" role="dialog" aria-modal="true" aria-labelledby="fin-modal-title">
+          <div className="wd-page">
+            <WithdrawRibbon />
+            <button type="button" className="wd-close" onClick={() => setIsModalOpen(false)} aria-label="Close dialog"><X size={15} /></button>
+            <header className="wd-title">
+              <h2 id="fin-modal-title">{isWithdraw ? "Withdraw store proceeds" : "Register starting capital"}</h2>
+              <p>{isWithdraw ? "check the numbers first, then take your share" : "the money you put in to open the shop"}</p>
+            </header>
             <form onSubmit={handleSubmitCapital}>
-              <div className="fin-modal-body">
-                <div className="store-assets-modal-tabs" role="tablist" aria-label="Transaction mode">
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={modalType === "opening_balance"}
-                    className={`store-assets-modal-tab ${modalType === "opening_balance" ? "is-active" : ""}`}
-                    onClick={() => handleSwitchModalTab("opening_balance")}
-                  >
-                    <PlusCircle size={14} />
-                    <span>Register Capital</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={modalType === "withdraw"}
-                    className={`store-assets-modal-tab ${modalType === "withdraw" ? "is-active" : ""}`}
-                    onClick={() => handleSwitchModalTab("withdraw")}
-                  >
-                    <ArrowDownToLine size={14} />
-                    <span>Withdraw</span>
-                  </button>
-                </div>
+              <div className="wd-tabs" role="tablist" aria-label="Transaction mode">
+                <button type="button" role="tab" aria-selected={!isWithdraw} onClick={() => handleSwitchModalTab("opening_balance")}><PlusCircle size={14} aria-hidden="true" /> Register capital</button>
+                <button type="button" role="tab" aria-selected={isWithdraw} onClick={() => handleSwitchModalTab("withdraw")}><ArrowDownToLine size={14} aria-hidden="true" /> Withdraw</button>
+              </div>
 
+              <div className="wd-body">
                 {modalFeedback && (
-                  <div
-                    style={{
-                      padding: "0.6rem 0.85rem",
-                      borderRadius: "8px",
-                      fontSize: "0.85rem",
-                      background: modalFeedback.type === "success" ? "#eef8f2" : "#fdf2f2",
-                      color: modalFeedback.type === "success" ? "#1e7047" : "#c53030",
-                      border: `1px solid ${modalFeedback.type === "success" ? "#c6ebd5" : "#fed7d7"}`,
-                    }}
-                  >
-                    {modalFeedback.text}
-                  </div>
+                  <div className={`wd-feedback is-${modalFeedback.type}`} role={modalFeedback.type === "error" ? "alert" : "status"}>{modalFeedback.text}</div>
                 )}
 
-                {modalType === "withdraw" ? (
+                {isWithdraw ? (
                   <>
-                    <div className="fin-form-group">
-                      <label>
-                        <Calendar size={13} style={{ display: "inline", verticalAlign: "middle", marginRight: "4px" }} />
-                        Audit Schedule Preset
+                    <div className="wd-col">
+                    <div>
+                      <span className="wd-label">Which days to look at</span>
+                      <div className="wd-chips">
+                        {[["3days", "Every 3 days"], ["today", "Today"], ["7days", "7 days"], ["all", "All sessions"]].map(([key, label]) => (
+                          <button key={key} type="button" className="wd-chip" aria-pressed={withdrawPreset === key} onClick={() => applyWithdrawPreset(key)}>{label}</button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="wd-dates">
+                      <label className="wd-line" htmlFor="fin-withdraw-from"><span>From</span>
+                        <input id="fin-withdraw-from" type="date" value={withdrawFrom} onChange={(e) => { setWithdrawPreset("custom"); setWithdrawFrom(e.target.value); }} />
                       </label>
-                      <div className="fin-preset-row">
-                        <button
-                          type="button"
-                          className={`fin-preset-chip ${withdrawPreset === "3days" ? "is-active" : ""}`}
-                          onClick={() => applyWithdrawPreset("3days")}
-                        >
-                          Every 3 Days
-                        </button>
-                        <button
-                          type="button"
-                          className={`fin-preset-chip ${withdrawPreset === "today" ? "is-active" : ""}`}
-                          onClick={() => applyWithdrawPreset("today")}
-                        >
-                          Today
-                        </button>
-                        <button
-                          type="button"
-                          className={`fin-preset-chip ${withdrawPreset === "7days" ? "is-active" : ""}`}
-                          onClick={() => applyWithdrawPreset("7days")}
-                        >
-                          7 Days
-                        </button>
-                        <button
-                          type="button"
-                          className={`fin-preset-chip ${withdrawPreset === "all" ? "is-active" : ""}`}
-                          onClick={() => applyWithdrawPreset("all")}
-                        >
-                          All Sessions
-                        </button>
-                      </div>
+                      <label className="wd-line" htmlFor="fin-withdraw-to"><span>To</span>
+                        <input id="fin-withdraw-to" type="date" value={withdrawTo} onChange={(e) => { setWithdrawPreset("custom"); setWithdrawTo(e.target.value); }} />
+                      </label>
                     </div>
 
-                    <div className="fin-two-col">
-                      <div className="fin-form-group">
-                        <label htmlFor="fin-withdraw-from">From Date</label>
-                        <input
-                          id="fin-withdraw-from"
-                          type="date"
-                          className="fin-form-input"
-                          value={withdrawFrom}
-                          onChange={(e) => {
-                            setWithdrawPreset("custom");
-                            setWithdrawFrom(e.target.value);
-                          }}
-                        />
+                    <div>
+                      <div className="wd-slip" aria-live="polite">
+                        <i className="wd-tape is-left" aria-hidden="true" /><i className="wd-tape is-right" aria-hidden="true" />
+                        <div className="wd-slip-head"><strong>Audit slip</strong><span>{withdrawLoading ? "Syncing…" : rangeLabel}</span></div>
+                        <div className="wd-rows">
+                          <div className="wd-row"><span>Total sales</span><i className="wd-dots" /><b>{peso(periodSales)}</b></div>
+                          <div className="wd-row"><span>Less ingredient cost<small>keep this for restocking</small></span><i className="wd-dots" />{periodLocked ? <b>{ink}</b> : <b><em>− </em>{peso(periodCogs)}</b>}</div>
+                          <div className="wd-row"><span>Profit after ingredients</span><i className="wd-dots" />{periodLocked ? <b>{ink}</b> : <b>{peso(periodGrossProfit)}</b>}</div>
+                          <div className="wd-row"><span>Less running costs, equipment wear and tax</span><i className="wd-dots" />{periodLocked ? <b>{ink}</b> : <b><em>− </em>{peso(periodOperatingExpenses + Number(activeAuditSummary.depreciation || 0) + Number(activeAuditSummary.tax || 0))}</b>}</div>
+                          <div className="wd-row is-total"><span>Net income</span><i className="wd-dots" />{netIncomePin.unlocked && periodNetIncome != null ? <b>{peso(periodNetIncome)}</b> : <b>{ink}</b>}</div>
+                          <div className="wd-row is-safe"><span title="Net income, but never more than your money minus unpaid bills, payroll owed and VAT owed.">Safe to withdraw</span><i className="wd-dots" />{netIncomePin.unlocked && periodSafeToWithdraw != null ? <b>{peso(periodSafeToWithdraw)}</b> : <b>{ink}</b>}</div>
+                        </div>
+                        <div className="wd-unlock">
+                          <button type="button" className="wd-soft" onClick={() => (netIncomePin.unlocked ? netIncomePin.lock() : netIncomePin.setModalOpen(true))}><LockKeyhole size={14} aria-hidden="true" /> {netIncomePin.unlocked ? "Hide net income" : "Show net income"}</button>
+                          {netIncomePin.unlocked && <button type="button" className="wd-link" onClick={() => netIncomePin.setModalOpen(true)}>Change PIN</button>}
+                        </div>
                       </div>
-                      <div className="fin-form-group">
-                        <label htmlFor="fin-withdraw-to">To Date</label>
-                        <input
-                          id="fin-withdraw-to"
-                          type="date"
-                          className="fin-form-input"
-                          value={withdrawTo}
-                          onChange={(e) => {
-                            setWithdrawPreset("custom");
-                            setWithdrawTo(e.target.value);
-                          }}
-                        />
-                      </div>
+                      <div className="wd-avail"><span>Available in {CHANNEL_NAMES[withdrawChannel]}</span><b>{peso(selectedChannelBalance)}</b></div>
+                    </div>
                     </div>
 
-                    <div className="store-audit-payout-card" aria-live="polite">
-                      <div className="store-audit-payout-header">
-                        <strong>Store Audit &amp; Payout Summary</strong>
-                        <span>
-                          {withdrawLoading
-                            ? "Syncing period..."
-                            : withdrawFrom || withdrawTo
-                              ? `${withdrawFrom || "Start"} → ${withdrawTo || "Today"}`
-                              : "All-Time Ledger"}
-                        </span>
-                      </div>
-                      <div className="store-audit-payout-row">
-                        <span>Total Sales (Selected Dates)</span>
-                        <strong>{peso(periodSales)}</strong>
-                      </div>
-                      <div className="store-audit-payout-row is-cogs">
-                        <span>Less ingredient cost (keep for stock refill)</span>
-                        <strong>− {periodPeso(periodCogs)}</strong>
-                      </div>
-                      <div className="store-audit-payout-row is-gross">
-                        <span>Profit after ingredients</span>
-                        <strong>{periodPeso(periodGrossProfit)}</strong>
-                      </div>
-                      <div className="store-audit-payout-row">
-                        <span>Less running expenses, equipment wear &amp; tax</span>
-                        <strong>− {periodPeso(periodOperatingExpenses + Number(activeAuditSummary.depreciation || 0) + Number(activeAuditSummary.tax || 0))}</strong>
-                      </div>
-                      <div className="store-audit-payout-row is-net-income">
-                        <span>Net Income</span>
-                        <strong>{netIncomePin.unlocked && periodNetIncome != null ? peso(periodNetIncome) : "₱••••••"}</strong>
-                      </div>
-                      <div className="store-audit-payout-row is-gross">
-                        <span title="Net income, but never more than your money minus unpaid bills, payroll owed and VAT owed.">Safe to withdraw</span>
-                        <strong>{netIncomePin.unlocked && periodSafeToWithdraw != null ? peso(periodSafeToWithdraw) : "₱••••••"}</strong>
-                      </div>
-                      <button type="button" className="net-income-gate-button" onClick={() => netIncomePin.unlocked ? netIncomePin.lock() : netIncomePin.setModalOpen(true)}>
-                        {netIncomePin.unlocked ? "🔒 Lock / Hide Net Income" : "🔒 View Net Income"}
-                      </button>
-                      {netIncomePin.unlocked && <button type="button" className="net-income-gate-button" onClick={() => netIncomePin.setModalOpen(true)}>Change PIN</button>}
-                      <div className="store-audit-payout-row is-available">
-                        <span>Available Cash in Selected Channel</span>
-                        <strong>{peso(selectedChannelBalance)}</strong>
-                      </div>
-                    </div>
-
-                    <div className="fin-form-group">
-                      <label htmlFor="fin-withdraw-channel">Withdraw From Channel</label>
-                      <select
-                        id="fin-withdraw-channel"
-                        className="fin-form-input"
-                        value={withdrawChannel}
-                        onChange={(e) => setWithdrawChannel(e.target.value)}
-                      >
-                        <option value="1010">Cash in Counter ({peso(summary.cashDrawer)})</option>
-                        <option value="1020">GCash Wallet ({peso(summary.gcash)})</option>
-                        <option value="1030">Store Bank ({peso(summary.bank)})</option>
-                        <option value="1040">Owner Reserve ({peso(summary.reserve)})</option>
-                      </select>
-                    </div>
-
-                    <div className="fin-form-group">
-                      <label>Quick Payout Fill</label>
-                      <div className="fin-preset-row">
-                        {periodSafeToWithdraw != null && (
-                          <button
-                            type="button"
-                            className="fin-preset-chip"
-                            onClick={() => setWithdrawAmount(Math.max(0, Math.min(periodSafeToWithdraw, selectedChannelBalance)).toFixed(2))}
-                          >
-                            Take safe amount ({peso(Math.max(0, Math.min(periodSafeToWithdraw, selectedChannelBalance)))})
-                          </button>
+                    <div className="wd-col">
+                    <div>
+                      <label className="wd-line" htmlFor="fin-withdraw-channel"><span>Take it from</span>
+                        <select id="fin-withdraw-channel" value={withdrawChannel} onChange={(e) => setWithdrawChannel(e.target.value)}>
+                          <option value="1010">Cash in counter ({peso(summary.cashDrawer)})</option>
+                          <option value="1020">GCash wallet ({peso(summary.gcash)})</option>
+                          <option value="1030">Store bank ({peso(summary.bank)})</option>
+                          <option value="1040">Owner reserve ({peso(summary.reserve)})</option>
+                        </select>
+                      </label>
+                      <div className="wd-chips wd-quick">
+                        {safeFillAmount != null && (
+                          <button type="button" className="wd-chip" aria-pressed={typedAmount > 0 && typedAmount === safeFillAmount} onClick={() => setWithdrawAmount(safeFillAmount.toFixed(2))}>Take the safe amount, {peso(safeFillAmount)}</button>
                         )}
-                        <button
-                          type="button"
-                          className="fin-preset-chip"
-                          onClick={() => setWithdrawAmount(Math.max(0, selectedChannelBalance).toFixed(2))}
-                        >
-                          Take Max Available ({peso(Math.max(0, selectedChannelBalance))})
-                        </button>
+                        <button type="button" className="wd-chip" aria-pressed={typedAmount > 0 && typedAmount === maxFillAmount} onClick={() => setWithdrawAmount(maxFillAmount.toFixed(2))}>Take max available, {peso(maxFillAmount)}</button>
                       </div>
                     </div>
 
-                    <div className="fin-form-group">
-                      <label htmlFor="fin-withdraw-amount">Amount to Withdraw (₱)</label>
-                      <input
-                        id="fin-withdraw-amount"
-                        type="number"
-                        step="0.01"
-                        min="0.01"
-                        placeholder="0.00"
-                        className="fin-form-input fin-input-tabular"
-                        value={withdrawAmount}
-                        onChange={(e) => setWithdrawAmount(e.target.value)}
-                      />
+                    <div>
+                      <label className="wd-label" htmlFor="fin-withdraw-amount">How much to take out</label>
+                      <div className="wd-amount">
+                        <b aria-hidden="true">₱</b>
+                        <input id="fin-withdraw-amount" type="number" step="0.01" min="0.01" placeholder="0.00" value={withdrawAmount} onChange={(e) => setWithdrawAmount(e.target.value)} />
+                      </div>
+                      {overBalance && <p className="wd-warn is-error" role="alert">That is more than the {peso(selectedChannelBalance)} in {CHANNEL_NAMES[withdrawChannel]}. Lower the amount or pick another account.</p>}
+                      {pastSafe && <p className="wd-warn is-pencil">more than the safe amount, bills or payroll may still be unpaid</p>}
+                      {!overBalance && typedAmount > 0 && <p className="wd-after">Store money after this: <b>{peso(Math.max(0, storeMoneyNow - typedAmount))}</b></p>}
                     </div>
 
-                    <div className="fin-form-group">
-                      <label htmlFor="fin-withdraw-notes">Audit / Withdrawal Note</label>
-                      <input
-                        id="fin-withdraw-notes"
-                        type="text"
-                        maxLength={255}
-                        placeholder="e.g. Owner 3-day audit withdrawal"
-                        className="fin-form-input"
-                        value={notes}
-                        onChange={(e) => setNotes(e.target.value)}
-                      />
+                    <div>
+                      <label className="wd-label" htmlFor="fin-withdraw-notes">A note for the books</label>
+                      <textarea id="fin-withdraw-notes" className="wd-ruled" maxLength={255} placeholder="e.g. Owner 3-day audit withdrawal" value={notes} onChange={(e) => setNotes(e.target.value.replace(/\n/g, " "))} />
+                    </div>
+                    <WithdrawDoodle kind="cup" />
                     </div>
                   </>
                 ) : (
                   <>
-                    <p style={{ fontSize: "0.82rem", color: "#634b35", margin: 0 }}>
-                      Enter the opening capital amounts allocated across store channels. The total is recorded
-                      automatically as <strong>money the owner put in</strong>.
-                    </p>
-
-                    <div className="fin-form-group">
-                      <label htmlFor="fin-cash-drawer">Cash on Hand / Counter Drawer (₱)</label>
-                      <input
-                        id="fin-cash-drawer"
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        placeholder="0.00"
-                        className="fin-form-input"
-                        value={cashDrawer}
-                        onChange={(e) => setCashDrawer(e.target.value)}
-                      />
+                    <div className="wd-col">
+                    <p className="wd-help">Enter the opening amounts in each place the shop keeps money. The total is recorded as money the owner put in.</p>
+                    <div className="wd-capital">
+                      {[
+                        ["fin-cash-drawer", "Cash in the counter drawer", cashDrawer, setCashDrawer, false],
+                        ["fin-gcash", "GCash wallet", gcash, setGcash, false],
+                        ["fin-bank", "Store bank", bank, setBank, false],
+                        ["fin-reserve", "Owner capital reserve", capitalReserve, setCapitalReserve, false],
+                        ["fin-equipment", "Kitchen and espresso equipment, what it is worth", equipment, setEquipment, true],
+                      ].map(([id, label, value, setValue, wide]) => (
+                        <label key={id} className={`wd-line${wide ? " is-wide" : ""}`} htmlFor={id}><span>{label}</span>
+                          <span className="wd-money"><b aria-hidden="true">₱</b><input id={id} type="number" step="0.01" min="0" placeholder="0.00" value={value} onChange={(e) => setValue(e.target.value)} /></span>
+                        </label>
+                      ))}
                     </div>
-
-                    <div className="fin-form-group">
-                      <label htmlFor="fin-gcash">GCash Wallet Balance (₱)</label>
-                      <input
-                        id="fin-gcash"
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        placeholder="0.00"
-                        className="fin-form-input"
-                        value={gcash}
-                        onChange={(e) => setGcash(e.target.value)}
-                      />
                     </div>
-
-                    <div className="fin-form-group">
-                      <label htmlFor="fin-bank">Store Bank Balance (₱)</label>
-                      <input
-                        id="fin-bank"
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        placeholder="0.00"
-                        className="fin-form-input"
-                        value={bank}
-                        onChange={(e) => setBank(e.target.value)}
-                      />
+                    <div className="wd-col">
+                    <div className="wd-put-in"><span>Money you are putting in</span><b>{peso(capitalTotal)}</b></div>
+                    <div>
+                      <label className="wd-label" htmlFor="fin-notes">A note for the books</label>
+                      <textarea id="fin-notes" className="wd-ruled" maxLength={255} placeholder="e.g. Initial store capital contribution" value={notes} onChange={(e) => setNotes(e.target.value.replace(/\n/g, " "))} />
                     </div>
-
-                    <div className="fin-form-group">
-                      <label htmlFor="fin-reserve">Owner Capital Reserve (₱)</label>
-                      <input
-                        id="fin-reserve"
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        placeholder="0.00"
-                        className="fin-form-input"
-                        value={capitalReserve}
-                        onChange={(e) => setCapitalReserve(e.target.value)}
-                      />
-                    </div>
-
-                    <div className="fin-form-group">
-                      <label htmlFor="fin-equipment">Kitchen &amp; Espresso Equipment Valuation (₱)</label>
-                      <input
-                        id="fin-equipment"
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        placeholder="0.00"
-                        className="fin-form-input"
-                        value={equipment}
-                        onChange={(e) => setEquipment(e.target.value)}
-                      />
-                    </div>
-
-                    <div className="fin-form-group">
-                      <label htmlFor="fin-notes">Audit Memo / Description</label>
-                      <input
-                        id="fin-notes"
-                        type="text"
-                        maxLength={255}
-                        placeholder="e.g. Initial store capital contribution"
-                        className="fin-form-input"
-                        value={notes}
-                        onChange={(e) => setNotes(e.target.value)}
-                      />
+                    <WithdrawDoodle kind="jar" />
                     </div>
                   </>
                 )}
               </div>
 
-              <div className="fin-modal-footer">
-                <button
-                  type="button"
-                  className="fin-modal-btn-secondary"
-                  onClick={() => {
-                    capitalRequestIdRef.current = null;
-                    setIsModalOpen(false);
-                  }}
-                  disabled={submitting}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="fin-modal-btn-primary"
-                  disabled={submitting}
-                >
-                  {submitting
-                    ? "Posting Ledger..."
-                    : modalType === "withdraw"
-                      ? "Confirm Withdrawal"
-                      : "Confirm & Post Double Entry"}
-                </button>
+              <div className="wd-foot">
+                <p className="wd-fine">{isWithdraw ? "This goes down as Owner's Drawings, not an expense." : "Counted as money the owner put in."}</p>
+                <div className="wd-acts">
+                  <button type="button" className="wd-link" onClick={() => { capitalRequestIdRef.current = null; setIsModalOpen(false); }} disabled={submitting}>Cancel</button>
+                  <button type="submit" className="wd-go" disabled={submitting}>{submitting ? "Recording…" : isWithdraw ? "Record withdrawal" : "Record capital"}</button>
+                </div>
               </div>
             </form>
           </div>

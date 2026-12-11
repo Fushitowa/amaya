@@ -16,6 +16,7 @@ const CHUNK_MOVEMENT_IDS = 20_000;
 const MAX_CHUNKS_PER_REFRESH = 50;
 const ER_NO_SUCH_TABLE = 1146;
 const ER_LOCK_WAIT_TIMEOUT = 1205;
+const ER_LOCK_NOWAIT = 3572; // a NOWAIT locking read hit a locked row
 
 /**
  * Fold finished movements into inventory_movement_day_counts. Returns { folded, foldedThrough },
@@ -36,7 +37,7 @@ export async function refreshMovementCounts({ db = pool, marginSeconds = MOVEMEN
   } catch (error) {
     const errno = Number(error?.errno);
     if (errno === ER_NO_SUCH_TABLE) return { skipped: "not-migrated", folded, foldedThrough };
-    if (errno === ER_LOCK_WAIT_TIMEOUT) return { skipped: "busy", folded, foldedThrough };
+    if (errno === ER_LOCK_WAIT_TIMEOUT || errno === ER_LOCK_NOWAIT) return { skipped: "busy", folded, foldedThrough };
     throw error;
   }
   return { folded, foldedThrough };
@@ -73,7 +74,7 @@ async function foldOneChunk(db, marginSeconds) {
          FROM inventory_movements
         WHERE id > ? AND id <= ?
         GROUP BY DATE_FORMAT(created_at, '%Y-%m-%d'), COALESCE(user_id, 0)
-        LOCK IN SHARE MODE NOWAIT`,
+        FOR UPDATE NOWAIT`,
       [from, chunkEnd],
     );
     if (counts.length) {

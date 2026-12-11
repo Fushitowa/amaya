@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertTriangle, CheckCircle2, ClipboardList, Menu, RefreshCw, Search, Trash2, Undo2, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Menu, RefreshCw, Trash2, Undo2, X } from "lucide-react";
 import Sidebar from "../../components/Sidebar.jsx";
 import LogWasteModal from "../../components/LogWasteModal.jsx";
 import { useSidebar } from "../../context/useSidebar.jsx";
@@ -8,8 +8,10 @@ import { WASTE_REASONS, formatWasteQty, getWasteReasonMeta } from "../../utils/w
 import "../../assets/css/admin/MenuNotebook.css";
 import "../../assets/css/admin/WasteNotebook.css";
 import "../../assets/css/admin/AdminWasteTracker.css";
+import "../../assets/css/admin/WasteMobileNotebook.css";
 import "../../assets/css/sidebar.css";
 import "../../assets/css/sidebar-collapse.css";
+import WasteLanyard from "../../components/admin/WasteLanyard";
 import { dateTimeFormat } from "../../../shared/intlCache.js";
 
 const WASTE_SCOPES = [
@@ -27,6 +29,69 @@ function formatWasteDateTime(value) {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(date);
+}
+
+// Torn / shredded paper edges for the phone layout. Seeded so a given entry keeps the same
+// edge on every render instead of re-rolling while the user types in the search blank.
+function seeded(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function hashSeed(value) {
+  let h = 2166136261;
+  String(value).split("").forEach((ch) => { h = Math.imul(h ^ ch.charCodeAt(0), 16777619); });
+  return h >>> 0;
+}
+function tornPolygon(rand, teeth, amp) {
+  const top = [];
+  const bottom = [];
+  for (let i = 0; i <= teeth; i += 1) top.push(`${((i / teeth) * 100).toFixed(2)}% ${(rand() * amp).toFixed(1)}px`);
+  for (let i = teeth; i >= 0; i -= 1) bottom.push(`${((i / teeth) * 100).toFixed(2)}% calc(100% - ${(rand() * amp).toFixed(1)}px)`);
+  return `polygon(${top.concat(bottom).join(",")})`;
+}
+function slipPolygon(seed, shredded) {
+  const rand = seeded(seed);
+  const n = 30;
+  const top = [];
+  const bottom = [];
+  for (let k = 0; k <= n; k += 1) top.push(`${((k / n) * 100).toFixed(2)}% ${(rand() * 4).toFixed(1)}px`);
+  if (!shredded) {
+    for (let k = n; k >= 0; k -= 1) bottom.push(`${((k / n) * 100).toFixed(2)}% calc(100% - ${(rand() * 7).toFixed(1)}px)`);
+  } else {
+    let x = 100;
+    while (x > 0) {
+      const w = 3 + rand() * 3.5;
+      const h = 4 + rand() * 20;
+      bottom.push(`${x.toFixed(2)}% calc(100% - ${h.toFixed(0)}px)`, `${Math.max(0, x - w).toFixed(2)}% calc(100% - ${(h + rand() * 3 - 1.5).toFixed(0)}px)`);
+      x -= w;
+    }
+    bottom.push("0 calc(100% - 8px)");
+  }
+  return `polygon(${top.concat(bottom).join(",")})`;
+}
+function shreddedPageEdge() {
+  const rand = seeded(7);
+  const points = ["0 -24px", "100% -24px"];
+  let x = 100;
+  while (x > 0) {
+    const w = 2 + rand() * 3.4;
+    const h = 6 + rand() * 30;
+    points.push(`${x.toFixed(2)}% calc(100% - ${h.toFixed(0)}px)`, `${Math.max(0, x - w).toFixed(2)}% calc(100% - ${(h + rand() * 3 - 1.5).toFixed(0)}px)`);
+    x -= w;
+  }
+  return `polygon(${points.join(",")})`;
+}
+const PAGE_EDGE = shreddedPageEdge();
+// Reason -> tape colour. Unknown (legacy) reasons fall back to the lilac tape.
+const REASON_TAPES = ["wm-tape-sage", "wm-tape-butter", "wm-tape-peach", "wm-tape-rose"];
+function reasonTapeClass(value) {
+  const index = WASTE_REASONS.findIndex((reason) => reason.value === value);
+  return index < 0 ? "wm-tape-lilac" : REASON_TAPES[index % REASON_TAPES.length];
 }
 
 function AdminWasteTracker() {
@@ -164,8 +229,182 @@ function AdminWasteTracker() {
     : isFiltering
       ? "Clear the search or pick another reason."
       : "Use Log waste when something is spilled, expires or gets spoiled. Staff entries show up here too.";
-  const EmptyIcon = wasteLogsError ? AlertTriangle : wasteLogsLoading ? RefreshCw : ClipboardList;
   const topItem = topWastedItems[0];
+
+  const wasteBlanks = (
+    <>
+      <div className="wm-blank wm-blank-first">
+        <label htmlFor="wm-search">looking for</label>
+        <input id="wm-search" type="text" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ingredient or person" />
+      </div>
+      <div className="wm-blank">
+        <label htmlFor="wm-reason">reason</label>
+        <select id="wm-reason" value={reasonFilter} onChange={(event) => setReasonFilter(event.target.value)}>
+          <option value="all">all reasons</option>
+          {WASTE_REASONS.map((reason) => (
+            <option key={reason.value} value={reason.value}>{reason.label}</option>
+          ))}
+        </select>
+      </div>
+    </>
+  );
+
+  // Desktop right side: a draggable pink ribbon lanyard with three sticky notes.
+  const wasteLanyard = (
+    <WasteLanyard
+      entries={activeWasteLogs.length}
+      lostTotal={totalLoss}
+      topName={topItem ? topItem.name : ""}
+      topEvents={topItem ? topItem.events : 0}
+      takenBack={reversedCount}
+    />
+  );
+
+  const wasteLogBody = filteredLogs.length === 0 ? (
+            <div className="wm-empty" role={wasteLogsError ? "alert" : "status"}>
+              <svg viewBox="0 0 84 64" aria-hidden="true">
+                <path d="M42 60V30" fill="none" stroke="#4d7a55" strokeWidth="3" strokeLinecap="round" />
+                <path d="M42 36C28 38 20 28 20 16c14-1 22 7 22 20Z" fill="#cfe2c4" stroke="#4d7a55" strokeWidth="2.4" strokeLinejoin="round" />
+                <path d="M42 30c0-12 7-20 20-20 1 12-7 21-20 20Z" fill="#e1eed6" stroke="#4d7a55" strokeWidth="2.4" strokeLinejoin="round" />
+                <path d="M26 61h32" stroke="#a8651f" strokeWidth="3" strokeLinecap="round" />
+              </svg>
+              <strong>{emptyTitle}</strong>
+              <span>{emptyHelp}</span>
+              {wasteLogsError
+                ? <button type="button" className="wm-link" onClick={refreshLogs}>Refresh</button>
+                : isFiltering
+                  ? <button type="button" className="wm-link" onClick={() => { setSearch(""); setReasonFilter("all"); }}>Clear filters</button>
+                  : <button type="button" className="wm-link" onClick={() => setShowWasteModal(true)}>Log waste</button>}
+            </div>
+          ) : (
+            <ul className="wm-entries">
+              {filteredLogs.map((entry, index) => {
+                const reason = getWasteReasonMeta(entry.wasteReason);
+                const isUndoing = undoTarget === entry.id;
+                return (
+                  <li key={entry.id} className={`wm-entry${entry.isReversed ? " is-undone" : ""}`}>
+                    <span className={`wm-reason ${reasonTapeClass(entry.wasteReason)}`}>{reason.label}</span>
+                    <div className="wm-slip" style={{ clipPath: slipPolygon(hashSeed(entry.id), index % 2 === 1) }}>
+                      <div className="wm-e1">
+                        <strong title={entry.itemName}>{entry.itemName || "Unknown ingredient"}</strong>
+                        <span className="wm-qty">{formatWasteQty(entry.deductedQuantity, entry.unit)}</span>
+                      </div>
+                      <div className="wm-e2">
+                        {entry.isReversed && <span className="wm-stamp">undone</span>}
+                        <span className="wm-cost"><small>cost</small>₱{Number(entry.wasteValue || 0).toFixed(2)}</span>
+                      </div>
+                      {entry.note && <span className="wm-note">“{entry.note}”</span>}
+                      <div className="wm-e3">
+                        <span className="wm-when">{formatWasteDateTime(entry.timestamp)} · by {entry.actor || "Staff"}</span>
+                        {!entry.isReversed && (
+                          <button
+                            type="button"
+                            className="wm-undo"
+                            onClick={() => (isUndoing ? closeUndo() : openUndo(entry))}
+                            aria-expanded={isUndoing}
+                            aria-label={`Undo waste entry for ${entry.itemName || "ingredient"}`}
+                          >
+                            <Undo2 size={13} aria-hidden="true" />Undo
+                          </button>
+                        )}
+                      </div>
+                      {isUndoing && (
+                        <form className="wm-undo-form" onSubmit={(event) => submitUndo(event, entry)}>
+                          <p>Why are you undoing this? The stock goes back in and the cost is reversed.</p>
+                          <div className="wm-blank">
+                            <input
+                              autoFocus
+                              type="text"
+                              value={undoReason}
+                              maxLength={255}
+                              onChange={(event) => setUndoReason(event.target.value)}
+                              placeholder="e.g. wrong item"
+                              aria-label="Reason for undoing"
+                            />
+                          </div>
+                          <div className="wm-undo-actions">
+                            <button type="submit" className="wm-pill" disabled={undoBusy}>{undoBusy ? "Undoing…" : "Undo entry"}</button>
+                            <button type="button" className="wm-undo wm-undo-plain" onClick={closeUndo} disabled={undoBusy}>Keep it</button>
+                          </div>
+                          {undoError && <p className="wm-undo-error" role="alert">{undoError}</p>}
+                        </form>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          );
+
+  const mobileMain = (
+    <main className="awt-main wm-main">
+      <div className="wm-sheet">
+        <div className="wm-page" style={{ clipPath: PAGE_EDGE }}>
+          <div className="wm-bar">
+            <button type="button" className="wm-icon-btn" onClick={() => setMobileNavOpen(true)} aria-label="Open navigation">
+              <Menu size={21} aria-hidden="true" />
+            </button>
+            <button type="button" className="wm-icon-btn" onClick={refreshLogs} disabled={wasteLogsLoading} aria-label="Refresh entries">
+              <RefreshCw size={20} aria-hidden="true" className={wasteLogsLoading ? "is-spinning" : ""} />
+            </button>
+          </div>
+
+          <header className="wm-title">
+            <h1>Waste and spoilage</h1>
+            <p>Everything thrown away or spoiled, and what it cost you.</p>
+            <div className="wm-live"><i aria-hidden="true" />{activeWasteLogs.length} {activeWasteLogs.length === 1 ? "entry" : "entries"} {scopeMeta.when}</div>
+          </header>
+
+          {successMessage && (
+            <div className="wm-banner is-ok" role="status">
+              <CheckCircle2 size={16} aria-hidden="true" />
+              <span>{successMessage}</span>
+              <button type="button" onClick={() => setSuccessMessage("")} aria-label="Dismiss message"><X size={15} aria-hidden="true" /></button>
+            </div>
+          )}
+          {wasteLogsError && wasteLogs.length > 0 && (
+            <div className="wm-banner is-warn" role="alert">
+              <AlertTriangle size={16} aria-hidden="true" />
+              <span>Showing the last saved list. The latest refresh failed: {wasteLogsError}</span>
+              <button type="button" onClick={refreshLogs}>Try again</button>
+            </div>
+          )}
+
+          <div className="wm-tabs" role="group" aria-label="Show entries from">
+            {WASTE_SCOPES.map((entry) => (
+              <button key={entry.key} type="button" aria-pressed={scope === entry.key} onClick={() => setScope(entry.key)}>{entry.label}</button>
+            ))}
+          </div>
+
+          {wasteBlanks}
+
+          <div className="wm-lanyard-band">
+            <WasteLanyard
+              compact
+              entries={activeWasteLogs.length}
+              lostTotal={totalLoss}
+              topName={topItem ? topItem.name : ""}
+              topEvents={topItem ? topItem.events : 0}
+              takenBack={reversedCount}
+            />
+          </div>
+
+          <div className="wm-log-head">
+            <h2>Waste log</h2>
+            <span>{filteredLogs.length} {filteredLogs.length === 1 ? "entry" : "entries"}</span>
+          </div>
+
+          {wasteLogBody}
+
+          <div className="wm-fab-row">
+            <button type="button" className="wm-fab" onClick={() => setShowWasteModal(true)}>
+              <Trash2 size={18} aria-hidden="true" />Log waste
+            </button>
+          </div>
+        </div>
+      </div>
+    </main>
+  );
 
   return (
     <div className={`admin-waste-tracker-page${sidebarCollapsed ? " sidebar-collapsed" : ""}${isMobile ? " is-mobile" : ""}${mobileNavOpen ? " mobile-nav-open" : ""}`}>
@@ -177,7 +416,8 @@ function AdminWasteTracker() {
         onToggle={() => (isMobile ? setMobileNavOpen(false) : toggleSidebar())}
       />
 
-      <main className="awt-main nb-main">
+      {isMobile ? mobileMain : (
+      <main className="awt-main nb-main wm-scope">
         <div className="nb-desk">
           <section className="nb-notebook" aria-label="Waste and spoilage log">
             <div className="nb-spiral" aria-hidden="true" />
@@ -241,145 +481,26 @@ function AdminWasteTracker() {
                     </button>
                   ))}
                 </div>
-                <div className="nb-tools">
-                  <label className="nb-field nb-search">
-                    <Search aria-hidden="true" size={14} strokeWidth={2.2} />
-                    <input
-                      type="text"
-                      value={search}
-                      onChange={(event) => setSearch(event.target.value)}
-                      placeholder="Search ingredient, person or note"
-                      aria-label="Search waste entries"
-                    />
-                    {search && (
-                      <button type="button" className="nb-search-clear" onClick={() => setSearch("")} aria-label="Clear search">
-                        <X size={13} strokeWidth={2.2} aria-hidden="true" />
-                      </button>
-                    )}
-                  </label>
-                  <label className="nb-field nb-sort">
-                    <span className="nbw-field-label">Reason</span>
-                    <select value={reasonFilter} onChange={(event) => setReasonFilter(event.target.value)} aria-label="Filter by reason">
-                      <option value="all">All reasons</option>
-                      {WASTE_REASONS.map((reason) => (
-                        <option key={reason.value} value={reason.value}>{reason.label}</option>
-                      ))}
-                    </select>
-                  </label>
-                </div>
               </div>
 
-              <div className="nb-sheet">
-                <div className="nb-sheet-title">
-                  <h2>Waste log</h2>
-                  <span className="nb-sheet-note">{filteredLogs.length} {filteredLogs.length === 1 ? "entry" : "entries"}</span>
+              <div className="nb-sheet wm-desk-sheet">
+                <div className="wm-filter-row">{wasteBlanks}</div>
+                <div className="wm-desk-grid">
+                  <section aria-label="Waste log">
+                    <div className="wm-log-head">
+                      <h2>Waste log</h2>
+                      <span>{filteredLogs.length} {filteredLogs.length === 1 ? "entry" : "entries"}</span>
+                    </div>
+                    {wasteLogBody}
+                  </section>
+                  <aside className="wm-desk-side" aria-label="Waste summary">{wasteLanyard}</aside>
                 </div>
-
-                {filteredLogs.length === 0 ? (
-                  <div className="nb-empty" role={wasteLogsError ? "alert" : "status"}>
-                    <EmptyIcon size={30} aria-hidden="true" className={wasteLogsLoading && !wasteLogsError ? "is-spinning" : ""} />
-                    <strong>{emptyTitle}</strong>
-                    <span>{emptyHelp}</span>
-                  </div>
-                ) : (
-                  <ul className="nbw-rows">
-                    {filteredLogs.map((entry) => {
-                      const reason = getWasteReasonMeta(entry.wasteReason);
-                      const isUndoing = undoTarget === entry.id;
-                      return (
-                        <li key={entry.id} className={`nbw-row${entry.isReversed ? " is-undone" : ""}`}>
-                          <div className="nbw-main">
-                            <strong className="nbw-name" title={entry.itemName}>{entry.itemName || "Unknown ingredient"}</strong>
-                            <span className="nbw-chips">
-                              <span className="nbw-chip">{reason.label}</span>
-                              {entry.isReversed && <span className="nbw-chip nbw-chip-undone">Undone</span>}
-                            </span>
-                            {entry.note && <span className="nbw-note" title={entry.note}>{entry.note}</span>}
-                          </div>
-                          <div className="nbw-qty">
-                            <strong>{formatWasteQty(entry.deductedQuantity, entry.unit)}</strong>
-                            <span>wasted</span>
-                          </div>
-                          <div className="nbw-cost">
-                            <strong>₱{Number(entry.wasteValue || 0).toFixed(2)}</strong>
-                            <span>cost</span>
-                          </div>
-                          <div className="nbw-who">
-                            <strong>{formatWasteDateTime(entry.timestamp)}</strong>
-                            <span>by {entry.actor || "Staff"}</span>
-                          </div>
-                          <div className="nbw-act">
-                            {!entry.isReversed && (
-                              <button
-                                type="button"
-                                className="nbw-undo"
-                                onClick={() => openUndo(entry)}
-                                aria-expanded={isUndoing}
-                                title="Undo this entry and put the stock back"
-                                aria-label={`Undo waste entry for ${entry.itemName || "ingredient"}`}
-                              >
-                                <Undo2 size={14} aria-hidden="true" /> Undo
-                              </button>
-                            )}
-                          </div>
-                          {isUndoing && (
-                            <form className="nbw-undo-form" onSubmit={(event) => submitUndo(event, entry)}>
-                              <label>
-                                <span>Why are you undoing this? The stock goes back in and the cost is reversed.</span>
-                                <input
-                                  autoFocus
-                                  type="text"
-                                  value={undoReason}
-                                  maxLength={255}
-                                  onChange={(event) => setUndoReason(event.target.value)}
-                                  placeholder="For example: logged the wrong item"
-                                />
-                              </label>
-                              <div className="nbw-undo-actions">
-                                <button type="submit" className="nb-btn nb-btn-primary" disabled={undoBusy}>{undoBusy ? "Undoing…" : "Undo entry"}</button>
-                                <button type="button" className="nb-btn" onClick={closeUndo} disabled={undoBusy}>Keep it</button>
-                              </div>
-                              {undoError && <p className="nbw-undo-error" role="alert">{undoError}</p>}
-                            </form>
-                          )}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
               </div>
             </div>
           </section>
-
-          <aside className="nb-notes" aria-label="Waste summary">
-            <h2 className="nb-notes-title">At a glance</h2>
-            <div className="nb-note nb-note-butter">
-              <span className="nb-pin" aria-hidden="true" />
-              <div className="nb-note-top"><ClipboardList size={15} aria-hidden="true" /> Entries logged</div>
-              <strong>{activeWasteLogs.length.toLocaleString()}</strong>
-              <small>{scope === "all" ? "Across all time" : scope === "shift" ? "During this shift" : "Today"}</small>
-            </div>
-            <div className="nb-note nb-note-rose">
-              <span className="nb-pin" aria-hidden="true" />
-              <div className="nb-note-top"><Trash2 size={15} aria-hidden="true" /> Money lost</div>
-              <strong>₱{totalLoss.toFixed(2)}</strong>
-              <small>What the wasted stock cost you</small>
-            </div>
-            <div className="nb-note nb-note-peach">
-              <span className="nb-pin" aria-hidden="true" />
-              <div className="nb-note-top"><AlertTriangle size={15} aria-hidden="true" /> Wasted most</div>
-              <strong className="nbw-note-text">{topItem?.name || "Nothing yet"}</strong>
-              <small>{topItem ? `${topItem.events} ${topItem.events === 1 ? "time" : "times"} · ${formatWasteQty(topItem.quantity, topItem.unit)}` : "Entries will rank here"}</small>
-            </div>
-            <div className="nb-note nb-note-sage">
-              <span className="nb-pin" aria-hidden="true" />
-              <div className="nb-note-top"><Undo2 size={15} aria-hidden="true" /> Undone</div>
-              <strong>{reversedCount.toLocaleString()}</strong>
-              <small>Entries taken back, stock returned</small>
-            </div>
-          </aside>
         </div>
       </main>
+      )}
 
       <LogWasteModal
         isOpen={showWasteModal}

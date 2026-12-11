@@ -87,3 +87,88 @@
   .sr-table td { padding: 3px 0; border: 0; }
   .sr-table .sr-num, .sr-actions { text-align: left; }
 }
+
+/* ---------- Roster, redesigned: people grouped by position, with a tenure ruler beside each name. Prefix st- ---------- */
+.st-tally { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 16px; flex-wrap: wrap; flex: 0 0 auto; padding: 11px 0; border-bottom: 1px solid var(--ec-line); font-size: 14px; }
+.st-tally p { margin: 0; }
+.st-tally b { font: 700 19px var(--ec-serif); font-variant-numeric: tabular-nums; }
+.st-pay { color: var(--ec-muted); font-size: 13px; }
+.st-pay b { color: var(--ec-ink); font-size: 15px; }
+
+.st-roster { flex: 1 1 auto; min-height: 0; overflow: auto; padding-bottom: 8px; }
+.st-cols, .st-person { display: grid; grid-template-columns: minmax(190px, 1.1fr) minmax(240px, 2.2fr) 128px 112px 92px; column-gap: 20px; align-items: center; }
+.st-cols { position: sticky; top: 0; z-index: 2; margin-top: 8px; padding: 9px 10px; background: #fbf5ea; border-bottom: 2px solid var(--ec-brass); color: var(--ec-muted); font: 600 12px var(--ec-sans); }
+.st-years { display: grid; grid-template-columns: repeat(var(--n), 1fr); }
+.st-years span { padding-left: 5px; border-left: 1px solid #d3c1a8; }
+.st-r { text-align: right; }
+
+.st-pos { display: flex; align-items: baseline; gap: 12px; padding: 16px 10px 6px; }
+.st-pos h3 { margin: 0; font: 700 17px var(--ec-serif); }
+.st-pos small { color: var(--ec-muted); font-size: 12px; }
+.st-pos::after { content: ""; flex: 1; border-bottom: 1px solid #d3c1a8; transform: translateY(-4px); }
+
+.st-person { padding: 10px; border-bottom: 1px solid var(--ec-line-soft); cursor: pointer; transition: background .15s; }
+.st-person:hover { background: #fcf7ef; }
+.st-person.is-open { background: #fbf5ea; border-bottom-color: transparent; }
+.st-person.is-archived { opacity: .62; }
+.st-who { min-width: 0; }
+.st-name { display: block; max-width: 100%; padding: 0; border: 0; background: transparent; color: var(--ec-ink); font: 700 14.5px var(--ec-sans); text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-who small { display: block; margin-top: 2px; font-size: 11.5px; color: var(--ec-muted); }
+
+.st-rule { position: relative; height: 36px; background: linear-gradient(to right, var(--ec-line-soft) 1px, transparent 1px) 0 0 / calc(100% / var(--n)) 100%; }
+.st-rule::after { content: ""; position: absolute; left: 0; right: 0; top: 74%; border-top: 1px dotted #e4d8c4; }
+.st-span { position: absolute; top: 74%; height: 3px; margin-top: -1.5px; background: var(--ec-brown); transform-origin: left; animation: st-draw .7s cubic-bezier(.2, .7, .2, 1) both; }
+.st-span.is-gone { background: #a99a8c; }
+.st-span.is-archived { height: 2px; background: repeating-linear-gradient(90deg, #a99a8c 0 5px, transparent 5px 9px); }
+.st-dot { position: absolute; top: 74%; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; background: var(--ec-brass); }
+.st-end { position: absolute; top: 74%; width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; color: var(--ec-over); }
+.st-tenure { position: absolute; top: 0; font: 700 17px/1 "Caveat", "Segoe Print", cursive; color: #7a5a3c; white-space: nowrap; }
+@keyframes st-draw { from { transform: scaleX(0); } }
+
+.st-basis { font-size: 13px; color: var(--ec-muted); }
+.st-rate { text-align: right; font-weight: 700; font-size: 13.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.st-rate small { font-weight: 500; font-size: 12px; color: var(--ec-muted); }
+/* A hidden pay rate is a rough ink strike; clicking it asks for the Owner PIN */
+.st-ink { display: inline-block; width: 74px; height: 14px; padding: 0; border: 0; background: var(--ec-deep); opacity: .9; vertical-align: middle; cursor: pointer; clip-path: polygon(0 12%, 3% 0, 97% 8%, 100% 0, 100% 90%, 96% 100%, 4% 94%, 0 100%); }
+.st-ink:hover { opacity: 1; background: var(--ec-brown); }
+.st-state { text-align: right; font-size: 12px; font-weight: 700; color: var(--ec-ok); white-space: nowrap; }
+.st-state i { display: inline-block; width: 7px; height: 7px; margin-right: 6px; background: currentColor; }
+.st-state.is-resigned { color: #b86f1d; }
+.st-state.is-archived { color: var(--ec-muted); }
+
+/* The personnel form, opened in place: handwritten values on ruled lines */
+.st-sheet { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 34px; padding: 16px 10px 16px 24px; background: #fbf5ea; border-bottom: 1px solid var(--ec-line); border-left: 3px solid var(--ec-brass); animation: st-open .25s ease both; }
+@keyframes st-open { from { opacity: 0; transform: translateY(-4px); } }
+.st-field { min-width: 0; }
+.st-field span { display: block; color: var(--ec-muted); font: 600 11.5px var(--ec-sans); }
+.st-field b { display: block; min-height: 30px; padding-top: 2px; border-bottom: 1px solid #cdb999; color: #2f4d7a; font: 600 22px/1.2 "Caveat", "Segoe Print", cursive; overflow-wrap: anywhere; }
+.st-field.is-plain b { padding-top: 7px; color: var(--ec-ink); font: 600 14px var(--ec-sans); }
+.st-field .st-ink { margin-top: 8px; width: 96px; }
+.st-actions { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; padding-top: 4px; }
+.st-spacer { flex: 1; }
+.st-link { padding: 4px 2px; border: 0; background: transparent; color: var(--ec-brown); font: 600 12.5px var(--ec-sans); text-underline-offset: 3px; cursor: pointer; }
+.st-link:hover { text-decoration: underline; }
+.st-link.is-warn { color: var(--ec-over); }
+
+.st-empty { display: grid; justify-items: center; gap: 8px; padding: 52px 20px 40px; text-align: center; color: var(--ec-muted); }
+.st-empty svg { width: 170px; height: 120px; color: var(--ec-brass); }
+.st-empty strong { color: var(--ec-ink); font: 700 20px var(--ec-serif); }
+.st-empty p { max-width: 380px; margin: 0 0 6px; font-size: 13px; line-height: 1.5; }
+
+.st-foot { flex: 0 0 auto; display: flex; justify-content: space-between; gap: 6px 16px; flex-wrap: wrap; padding: 9px 0 6px; border-top: 3px double var(--ec-brass); color: var(--ec-muted); font-size: 11.5px; }
+.st-key { display: flex; align-items: center; gap: 4px 18px; flex-wrap: wrap; }
+.st-key i { display: inline-block; margin-right: 6px; vertical-align: middle; }
+.st-key .k1 { width: 22px; height: 3px; background: var(--ec-brown); }
+.st-key .k2 { width: 22px; height: 3px; background: #a99a8c; }
+.st-key .k3 { width: 22px; height: 0; border-top: 2px dashed #a99a8c; }
+
+@media (prefers-reduced-motion: reduce) { .st-span, .st-sheet { animation: none; } .st-person { transition: none; } }
+@media (max-width: 980px) {
+  .st-cols, .st-person { grid-template-columns: minmax(0, 1fr) auto; row-gap: 4px; }
+  .st-cols > :nth-child(2), .st-cols > :nth-child(3), .st-cols > :nth-child(4), .st-rule { display: none; }
+  .st-basis { grid-column: 1; }
+  .st-rate { grid-column: 2; grid-row: 1; }
+  .st-state { grid-column: 2; }
+  .st-sheet { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 560px) { .st-sheet { grid-template-columns: 1fr; } }

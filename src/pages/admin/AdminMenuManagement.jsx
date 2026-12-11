@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 
 import Sidebar from "../../components/Sidebar.jsx";
 import ErrorBoundary from "../../components/ErrorBoundary.jsx";
-import { Menu, Pencil, AlertTriangle, ChevronLeft, Archive, ArrowUpDown, Beaker, Check, CheckCircle2, ChevronRight, Clock, Coffee, ExternalLink, FolderOpen, ImagePlus, Package, Plus, Search, Settings2, Sparkles, Star, Trash2, Utensils, X } from "lucide-react";
+import { Menu, Pencil, AlertTriangle, ChevronLeft, Archive, Beaker, Check, CheckCircle2, ChevronRight, Clock, Coffee, ExternalLink, FolderOpen, ImagePlus, Package, Plus, Search, Settings2, Trash2, Utensils, X } from "lucide-react";
 import { useSidebar } from "../../context/useSidebar.jsx";
 import { useMenu } from "../../context/MenuContext.jsx";
 import { useInventory } from "../../context/InventoryContext.jsx";
@@ -33,6 +33,8 @@ import { shrinkImageToDataUri } from "../../utils/imageResize.js";
 import "../../assets/css/admin/AdminMenuManagement.css";
 import "../../assets/css/admin/MenuItemBuilder.css";
 import "../../assets/css/admin/MenuNotebook.css";
+import "../../assets/css/admin/MenuJournal.css";
+import "../../assets/css/admin/MenuSizesJournal.css";
 import "../../assets/css/portal-user.css";
 import "../../assets/css/sidebar.css";
 import "../../assets/css/sidebar-collapse.css";
@@ -42,6 +44,8 @@ import { numberFormat } from "../../../shared/intlCache.js";
 
 const ACCEPTED_IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp"];
 const MENU_PAGE_SIZE = 16;
+const MENU_TAPES = ["#cfe2c0", "#f5dc8c", "#f5c9a6", "#eebdc2", "#d9cdee"];
+const menuTapeFor = (label) => MENU_TAPES[[...String(label || "")].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % MENU_TAPES.length];
 const getInvItemName = safeItemName;
 const amountAttachedToUnit = (unit) => /^\s*\d+(?:\.\d+)?\s*[a-z]/i.test(String(unit || ""));
 
@@ -145,6 +149,9 @@ function AdminMenuManagement() {
 	const [currentPage, setCurrentPage] = useState(1);
 	const [showForm, setShowForm] = useState(false);
 	const [builderChapter, setBuilderChapter] = useState("identity");
+	// Per-size "how do I want to enter the price" helper on the Sizes step (price | profit | margin).
+	// UI only: the saved value is always the price. Keyed by size index.
+	const [sizeEntry, setSizeEntry] = useState({});
 	const [editingProduct, setEditingProduct] = useState(null);
 	const [itemToDelete, setItemToDelete] = useState(null);
 	const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -309,6 +316,7 @@ function AdminMenuManagement() {
 		setRecipeError("");
 		setAddonDraft({ label: "", price: "", quantityUsed: "1", unit: "pcs", stockUnit: "pcs" });
 		setImageError("");
+		setSizeEntry({});
 		setBuilderChapter("identity");
 		setShowForm(true);
 	};
@@ -471,6 +479,7 @@ function AdminMenuManagement() {
 	};
 
 	const handleClearVariations = () => {
+		setSizeEntry({});
 		setFormValues((current) => ({
 			...current,
 			sizes: [],
@@ -650,6 +659,12 @@ function AdminMenuManagement() {
 		}));
 	};
 
+	// Profit / margin helper: the owner types what they want to keep, we work out the price
+	// (rounded up to the next peso) and save that price like any other.
+	const setSizeEntryMode = (index, mode) => {
+		setSizeEntry((prev) => ({ ...prev, [index]: { mode, target: "" } }));
+	};
+
 	const updateBasePrice = (value) =>
 		setFormValues((current) => ({
 			...current,
@@ -657,6 +672,15 @@ function AdminMenuManagement() {
 		}));
 
 	const removeSize = (index) => {
+		setSizeEntry((prev) => {
+			const next = {};
+			Object.keys(prev).forEach((key) => {
+				const k = Number(key);
+				if (k < index) next[k] = prev[k];
+				else if (k > index) next[k - 1] = prev[k];
+			});
+			return next;
+		});
 		if (editingSizeIndex === index) {
 			setEditingSizeIndex(null);
 		} else if (editingSizeIndex !== null && editingSizeIndex > index) {
@@ -938,6 +962,7 @@ function AdminMenuManagement() {
 		setRecipeError("");
 		setAddonDraft({ label: "", price: "", quantityUsed: "1", unit: "pcs", stockUnit: "pcs" });
 		setImageError("");
+		setSizeEntry({});
 		setBuilderChapter("identity");
 	};
 
@@ -1104,6 +1129,7 @@ function AdminMenuManagement() {
 		setRecipeError("");
 		setAddonDraft({ label: "", price: "", quantityUsed: "1", unit: "pcs", stockUnit: "pcs" });
 		setImageError("");
+		setSizeEntry({});
 		setBuilderChapter("identity");
 		setShowForm(true);
 	};
@@ -1344,6 +1370,29 @@ function AdminMenuManagement() {
 		});
 	}, [effectiveTargetCostRatio, formValues.costPrice, formValues.ingredients, formValues.price, formValues.sizes, inventory]);
 
+	// Profit / margin helper: the owner types what they want to keep, we work out the price
+	// (rounded up to the next peso) and save that price like any other.
+	const updateSizeTarget = (index, value) => {
+		const mode = sizeEntry[index]?.mode || "price";
+		setSizeEntry((prev) => ({ ...prev, [index]: { mode, target: value } }));
+		const target = Number(value);
+		const cost = Number(sizeCostingsByIndex[index]?.cost) || 0;
+		if (value === "" || !Number.isFinite(target) || target < 0 || cost <= 0) return;
+		if (mode === "profit") updateSizePrice(index, String(Math.ceil(cost + target)));
+		if (mode === "margin" && target < 95) updateSizePrice(index, String(Math.ceil(cost / (1 - target / 100))));
+	};
+
+	// What the owner keeps on one serving of this size (price minus cost to make).
+	const sizeProfitInfo = (index) => {
+		const cost = Number(sizeCostingsByIndex[index]?.cost) || 0;
+		const raw = formValues.sizes?.[index]?.price;
+		const price = raw !== "" && raw != null && !Number.isNaN(Number(raw)) ? Number(raw) : Number(formValues.price) || 0;
+		const profit = price - cost;
+		const margin = price > 0 ? profit / price : 0;
+		const state = cost <= 0 ? "empty" : price <= cost ? "loss" : margin < 0.3 ? "thin" : "good";
+		return { cost, price, profit, margin, state };
+	};
+
 	const singleItemCosting = useMemo(() => {
 		const rawPrice = formValues.price;
 		const numericPrice = rawPrice !== "" && rawPrice !== null && rawPrice !== undefined && !Number.isNaN(Number(rawPrice))
@@ -1579,250 +1628,218 @@ function AdminMenuManagement() {
 						<div className="nb-spiral" aria-hidden="true" />
 
 						<div className="nb-page">
-							<header className="nb-head">
-								<span className="nb-crest" aria-hidden="true">
-									<Utensils size={20} strokeWidth={2} />
+							<header className="mj-head">
+								<span className="mj-icon-wrap" aria-hidden="true">
+									<span className="mj-icon"><Utensils size={22} strokeWidth={2} /></span>
 								</span>
-								<div className="nb-head-copy">
+								<div className="mj-head-copy">
 									<h1>Menu Management</h1>
-									<p>
-										Organize counter items, plated pricing, and live recipe availability.
-										<span className="nb-live"><span className="nb-live-dot" aria-hidden="true" />{availableCount} of {products.length} live</span>
-									</p>
+									<p className="mj-sub">Organize counter items, plated pricing, and live recipe availability.</p>
+									<p className="mj-live"><i>{availableCount} of {products.length} live</i> ♡</p>
 								</div>
-								<div className="nb-head-actions">
+								<div className="mj-head-actions">
 									{outOfStockCount > 0 ? (
-										<span className="nb-chip nb-chip-alert" role="status">
-											<AlertTriangle size={14} strokeWidth={2.2} aria-hidden="true" />
+										<span className="mj-btn is-alert" role="status">
+											<AlertTriangle size={15} strokeWidth={2.2} aria-hidden="true" />
 											{outOfStockCount} out of stock
 										</span>
 									) : lowStockCount > 0 ? (
-										<span className="nb-chip nb-chip-warn" role="status">
-											<Clock size={14} strokeWidth={2.2} aria-hidden="true" />
+										<span className="mj-btn is-warn" role="status">
+											<Clock size={15} strokeWidth={2.2} aria-hidden="true" />
 											{lowStockCount} low stock
 										</span>
 									) : (
-										<span className="nb-chip nb-chip-ok" role="status">
-											<CheckCircle2 size={14} strokeWidth={2.2} aria-hidden="true" />
+										<span className="mj-btn is-ok" role="status">
+											<CheckCircle2 size={15} strokeWidth={2.2} aria-hidden="true" />
 											Menu ready
 										</span>
 									)}
-									<Link to="/admin/archive" className="nb-btn">
+									<Link to="/admin/archive" className="mj-btn is-quiet">
 										<Archive size={15} strokeWidth={2.1} aria-hidden="true" />
 										View archive
 									</Link>
-									<button type="button" className="nb-btn nb-btn-primary" onClick={openAddForm}>
+									<button type="button" className="mj-btn is-main" onClick={openAddForm}>
 										<Plus size={16} strokeWidth={2.4} aria-hidden="true" />
 										Add new item
 									</button>
 								</div>
 							</header>
 
-							<div className="nb-toolbar">
-								<div className="nb-tabs" role="tablist" aria-label="Menu categories">
-									{categories.map((category) => (
-										<button
-											type="button"
-											role="tab"
-											aria-selected={activeCategory === category}
-											key={category}
-											className={`nb-tab ${activeCategory === category ? "is-active" : ""}`}
-											onClick={() => { setActiveCategory(category); setCurrentPage(1); }}
-										>
-											{category}
-											<span className="nb-tab-count">{categoryCounts.get(category) || 0}</span>
-										</button>
-									))}
-									<Link to="/admin/categories" className="nb-tab nb-tab-manage" title="Manage categories">
-										<Settings2 size={13} strokeWidth={2.1} aria-hidden="true" />
-										Manage
-									</Link>
-								</div>
-								<div className="nb-tools">
-									<label className="nb-field nb-search">
-										<Search size={14} strokeWidth={2.1} aria-hidden="true" />
-										<input
-											value={search}
-											onChange={(event) => { setSearch(event.target.value); setCurrentPage(1); }}
-											placeholder="Search menu items"
-											aria-label="Search menu items"
-										/>
-										{search && (
-											<button
-												type="button"
-												className="nb-search-clear"
-												onClick={() => { setSearch(""); setCurrentPage(1); }}
-												aria-label="Clear search"
-											>
-												<X size={13} strokeWidth={2.2} aria-hidden="true" />
-											</button>
-										)}
-									</label>
-									<label className="nb-field nb-sort">
-										<ArrowUpDown size={13} strokeWidth={2.1} aria-hidden="true" />
-										<select aria-label="Sort menu items" value={sortBy} onChange={(event) => { setSortBy(event.target.value); setCurrentPage(1); }}>
-											<option value="popular">Sort: Featured first</option>
-											<option value="name">Sort: Name A–Z</option>
-											<option value="price">Sort: Price low to high</option>
-										</select>
-									</label>
-								</div>
+							<div className="mj-tabs" role="tablist" aria-label="Menu categories">
+								{categories.map((category) => (
+									<button
+										type="button"
+										role="tab"
+										aria-selected={activeCategory === category}
+										key={category}
+										className={`mj-tab ${activeCategory === category ? "is-active" : ""}`}
+										onClick={() => { setActiveCategory(category); setCurrentPage(1); }}
+									>
+										{category}
+										<em>{categoryCounts.get(category) || 0}</em>
+									</button>
+								))}
+								<Link to="/admin/categories" className="mj-tab mj-tab-manage" title="Manage categories">
+									<Settings2 size={14} strokeWidth={2.1} aria-hidden="true" />
+									Manage
+								</Link>
 							</div>
 
+							<form className="mj-filters" onSubmit={(event) => event.preventDefault()}>
+								<div className="mj-blank">
+									<label htmlFor="mj-search">looking for</label>
+									<input
+										id="mj-search"
+										type="search"
+										value={search}
+										onChange={(event) => { setSearch(event.target.value); setCurrentPage(1); }}
+										placeholder="burger, float…"
+										autoComplete="off"
+									/>
+								</div>
+								<div className="mj-blank">
+									<label htmlFor="mj-sort">sorted by</label>
+									<select id="mj-sort" value={sortBy} onChange={(event) => { setSortBy(event.target.value); setCurrentPage(1); }}>
+										<option value="popular">featured first</option>
+										<option value="name">name A to Z</option>
+										<option value="price">price low to high</option>
+									</select>
+								</div>
+							</form>
+
 							<div className="nb-sheet">
-								<div className="nb-sheet-title">
-									<h2>{activeCategory}</h2>
-									<span className="nb-sheet-note">
-										{search.trim() ? `${visibleProducts.length} found` : `${visibleProducts.length} ${visibleProducts.length === 1 ? "listing" : "listings"}`}
+								<div className="mj-sec">
+									<h2><span>{activeCategory}</span></h2>
+									<p>
+										{search.trim() ? `${visibleProducts.length} found` : `${visibleProducts.length} ${visibleProducts.length === 1 ? "listing" : "listings"} pinned`}
 										{" · "}
 										{visibleProducts.filter((item) => item?.available).length} live in store
-									</span>
+									</p>
 								</div>
 
 								{menuActionError && (
-									<div className="nb-error" role="alert">
+									<div className="mj-error" role="alert">
 										<span>{menuActionError}</span>
 										<button type="button" onClick={() => setMenuActionError("")} aria-label="Dismiss error">×</button>
 									</div>
 								)}
 
-								<div className="nb-grid" key={`${activeCategory}-${safePage}-${sortBy}`}>
-									{pageProducts.map((product) => (
-										<article className={`nb-card ${!product.available ? "is-hidden" : ""}`} key={product.id}>
-											<span className="nb-tape" aria-hidden="true" />
-											<div
-												className={`nb-photo ${!product.image ? "no-image" : ""}`}
-												onClick={() => openEditForm(product)}
-												role="button"
-												tabIndex={0}
-												onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openEditForm(product); } }}
-												title={`Edit ${product.name}`}
-											>
-												{product.image && (
-													<img
-														src={product.image}
-														alt={product.name}
-														loading="lazy"
-														onError={(event) => {
-															event.currentTarget.style.display = "none";
-															event.currentTarget.parentElement.classList.add("no-image");
-														}}
-													/>
-												)}
-												<span className="nb-photo-fallback" aria-hidden="true">
-													<Coffee size={26} strokeWidth={1.6} />
-												</span>
-												{product.featured && (
-													<span className="nb-featured">
-														<Star size={10} fill="currentColor" strokeWidth={2.2} aria-hidden="true" />
-														Featured
-													</span>
-												)}
-												{!product.available && <span className="nb-stamp">Hidden</span>}
-												<button
-													type="button"
-													className="nb-edit"
-													aria-label={`Edit ${product.name}`}
-													onClick={(e) => { e.stopPropagation(); openEditForm(product); }}
-												>
-													<Pencil size={13} strokeWidth={2.1} aria-hidden="true" />
-												</button>
-											</div>
-											<div className="nb-card-body">
-												<div className="nb-meta">
-													<span>{product.category}</span>
-													{Array.isArray(product.sizes) && product.sizes.length > 0 && (
-														<small>{product.sizes.length} {product.sizes.length === 1 ? "size" : "sizes"}</small>
-													)}
-												</div>
-												<div className="nb-line">
-													<h3 title={product.name}>{product.name}</h3>
-													<strong className="nb-price">{product.price}</strong>
-												</div>
-												<div className="nb-card-foot">
-													<span className={`nb-stock ${product.stock === 0 ? "out" : product.stock <= 7 ? "low" : ""}`}>
-														{product.stock === 0 ? "Out of stock" : `${product.stock} in stock`}
-													</span>
-													<label className="nb-switch">
-														<input type="checkbox" checked={product.available} disabled={togglingProductId === product.id} onChange={() => toggleAvailability(product.id)} />
-														<span aria-hidden="true" />
-														<em>{product.available ? "Available" : "Hidden"}</em>
-													</label>
+								<div className="mj-grid" key={`${activeCategory}-${safePage}-${sortBy}`}>
+									{pageProducts.map((product) => {
+										const stockState = product.stock === 0 ? "out" : product.stock <= 7 ? "low" : "ok";
+										const sizeCount = Array.isArray(product.sizes) ? product.sizes.length : 0;
+										return (
+											<article className={`mj-scrap ${!product.available ? "is-hidden" : ""}`} key={product.id}>
+												<span className="mj-tape" style={{ "--tc": menuTapeFor(product.category) }}><b>{product.category}</b></span>
+												<div className="mj-paper">
 													<button
 														type="button"
-														className="nb-trash"
-														onClick={() => handleDelete(product)}
-														aria-label={`Delete ${product.name}`}
-														title={`Delete ${product.name}`}
+														className={`mj-pic ${!product.image ? "no-image" : ""}`}
+														onClick={() => openEditForm(product)}
+														aria-label={`Edit ${product.name}`}
+														title={`Edit ${product.name}`}
 													>
-														<Trash2 size={13} strokeWidth={2.1} aria-hidden="true" />
+														{product.image && (
+															<img
+																src={product.image}
+																alt=""
+																loading="lazy"
+																onError={(event) => {
+																	event.currentTarget.style.display = "none";
+																	event.currentTarget.parentElement.classList.add("no-image");
+																}}
+															/>
+														)}
+														<span className="mj-pic-fallback" aria-hidden="true"><Coffee size={30} strokeWidth={1.6} /></span>
 													</button>
+													{product.featured && <span className="mj-stamp feat">featured</span>}
+													{!product.available ? (
+														<span className="mj-stamp off">hidden</span>
+													) : stockState === "out" ? (
+														<span className="mj-stamp out">sold out</span>
+													) : stockState === "low" ? (
+														<span className="mj-stamp low">low stock</span>
+													) : null}
+													<h3 className="mj-name" title={product.name}>{product.name}</h3>
+													<div className="mj-line">
+														<strong className="mj-price">{product.price}</strong>
+														{sizeCount > 0 && <span className="mj-size">{sizeCount} {sizeCount === 1 ? "size" : "sizes"}</span>}
+													</div>
+													<p className={`mj-stock ${stockState}`}>
+														{stockState === "out" ? "none left" : stockState === "low" ? `only ${product.stock} left` : `${product.stock} in stock`}
+													</p>
+													<div className="mj-pick" role="radiogroup" aria-label={`Menu status of ${product.name}`}>
+														<button type="button" role="radio" aria-checked={product.available} disabled={togglingProductId === product.id} onClick={() => !product.available && toggleAvailability(product.id)}>available</button>
+														<button type="button" role="radio" aria-checked={!product.available} disabled={togglingProductId === product.id} onClick={() => product.available && toggleAvailability(product.id)}>hidden</button>
+													</div>
+													<div className="mj-acts">
+														<button type="button" className="mj-btn is-main" onClick={() => openEditForm(product)}>
+															<Pencil size={14} strokeWidth={2.2} aria-hidden="true" />
+															Edit
+														</button>
+														<button
+															type="button"
+															className="mj-ibtn"
+															onClick={() => handleDelete(product)}
+															aria-label={`Delete ${product.name}`}
+															title={`Delete ${product.name}`}
+														>
+															<Trash2 size={16} strokeWidth={2.1} aria-hidden="true" />
+														</button>
+													</div>
 												</div>
-											</div>
-										</article>
-									))}
+											</article>
+										);
+									})}
 									{!visibleProducts.length && (
-										<div className="nb-empty" role={menuError ? "alert" : undefined}>
-											<Coffee size={28} strokeWidth={1.7} aria-hidden="true" />
-											<strong>{menuError ? "Could not load menu items" : "No menu items found"}</strong>
-											<span>{menuError || "Try another category or search term."}</span>
+										<div className="mj-empty" role={menuError ? "alert" : undefined}>
+											{menuError ? "could not load the menu" : "nothing here yet. Try another word or category ✿"}
+											{menuError && <small>{menuError}</small>}
 										</div>
 									)}
 								</div>
 							</div>
 
 							{visibleProducts.length > 0 && (
-								<nav className="nb-pager" aria-label="Menu catalog pages">
+								<nav className="mj-foot" aria-label="Menu catalog pages">
 									<span>Showing {(safePage - 1) * MENU_PAGE_SIZE + 1}–{Math.min(safePage * MENU_PAGE_SIZE, visibleProducts.length)} of {visibleProducts.length} items</span>
-									<div>
-										<button type="button" onClick={() => setCurrentPage(Math.max(1, safePage - 1))} disabled={safePage === 1}>Previous</button>
+									<div className="mj-pager">
+										<button type="button" className="mj-btn is-quiet" onClick={() => setCurrentPage(Math.max(1, safePage - 1))} disabled={safePage === 1}>Previous</button>
 										<span>Page {safePage} of {pageCount}</span>
-										<button type="button" onClick={() => setCurrentPage(Math.min(pageCount, safePage + 1))} disabled={safePage === pageCount}>Next</button>
+										<button type="button" className="mj-btn is-quiet" onClick={() => setCurrentPage(Math.min(pageCount, safePage + 1))} disabled={safePage === pageCount}>Next</button>
 									</div>
 								</nav>
 							)}
 						</div>
 					</section>
 
-					<aside className="nb-notes" aria-label="Menu overview">
-						<h2 className="nb-notes-title">Menu overview</h2>
-						<article className="nb-note nb-note-butter">
-							<span className="nb-pin" aria-hidden="true" />
-							<div className="nb-note-top">
-								<Package size={16} strokeWidth={1.9} aria-hidden="true" />
-								<span>Total items</span>
-							</div>
-							<strong>{products.length}</strong>
-							<small>Across {categories.length - 1} categories</small>
-						</article>
-						<article className="nb-note nb-note-sage">
-							<span className="nb-pin" aria-hidden="true" />
-							<div className="nb-note-top">
-								<CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />
-								<span>Available now</span>
-							</div>
-							<strong>{availableCount}</strong>
-							<small>Ready to order</small>
-						</article>
-						<article className="nb-note nb-note-peach">
-							<span className="nb-pin" aria-hidden="true" />
-							<div className="nb-note-top">
-								<Clock size={16} strokeWidth={2} aria-hidden="true" />
-								<span>Low stock</span>
-							</div>
-							<strong>{lowStockCount}</strong>
-							<small>Needs restocking</small>
-						</article>
-						<article className="nb-note nb-note-rose">
-							<span className="nb-pin" aria-hidden="true" />
-							<div className="nb-note-top">
-								<Sparkles size={16} strokeWidth={2} aria-hidden="true" />
-								<span>Featured items</span>
-							</div>
-							<strong>{featuredCount}</strong>
-							<small>Shown on homepage</small>
-						</article>
-					</aside>
+						<aside className="nb-notes" aria-label="Menu overview">
+							<h2 className="nb-notes-title">Menu overview</h2>
+							<article className="mj-note butter">
+								<span className="mj-pin" aria-hidden="true" />
+								<small>Total items</small>
+								<strong><span>{products.length}</span></strong>
+								<em>across {categories.length - 1} categories</em>
+							</article>
+							<article className="mj-note sage">
+								<span className="mj-pin" aria-hidden="true" />
+								<small>Available now</small>
+								<strong><span>{availableCount}</span></strong>
+								<em>ready to order</em>
+							</article>
+							<article className="mj-note peach">
+								<span className="mj-pin" aria-hidden="true" />
+								<small>Low stock</small>
+								<strong><span>{lowStockCount}</span></strong>
+								<em>needs restocking</em>
+							</article>
+							<article className="mj-note rose">
+								<span className="mj-pin" aria-hidden="true" />
+								<small>Featured items</small>
+								<strong><span>{featuredCount}</span></strong>
+								<em>shown on homepage</em>
+							</article>
+						</aside>
 				</div>
 			</main>
 			)}
@@ -2192,51 +2209,73 @@ function AdminMenuManagement() {
 												</div>
 											)}
 
-											{formValues.sizes.length > 0 && (
-												<div className="mb-table-wrap">
-													<table className="mb-table">
-														<thead>
-															<tr>
-																<th>Size name</th>
-																<th>Price</th>
-																{builderIsDrink && <th>Cup</th>}
-																<th title="How big this size is compared with the first one. 1 is the same, 1.5 is half again as much.">Portion ×</th>
-																<th><span className="sr-only">Remove</span></th>
-															</tr>
-														</thead>
-														<tbody>
-															{formValues.sizes.map((size, index) => (
-																<tr key={index}>
-																	<td>
+											{formValues.sizes.map((size, index) => {
+												const info = sizeProfitInfo(index);
+												const entry = sizeEntry[index] || { mode: "price", target: "" };
+												const sizeName = size?.label || `Size ${index + 1}`;
+												const stampText = info.state === "good" ? "healthy" : info.state === "thin" ? "thin" : info.state === "loss" ? "losing money" : "";
+												const sayText = info.state === "empty"
+													? "Add ingredients to see your real profit."
+													: info.state === "loss"
+														? `You lose ₱${safeToFixed(-info.profit, 2)} on every one you sell.`
+														: `About ${Math.round(info.margin * 100)} out of every 100 pesos is yours.`;
+												return (
+													<div className="ms-size" key={index}>
+														<div className="ms-left">
+															<div className={`ms-fields${builderIsDrink ? " has-cup" : ""}`}>
+																<div className="ms-f">
+																	<label htmlFor={`ms-name-${index}`}>Size name</label>
+																	<div className="ms-tin"><span className="ms-paper" />
 																		<input
+																			id={`ms-name-${index}`}
 																			type="text"
 																			value={size?.label || ""}
 																			placeholder="e.g. Large"
 																			onChange={(e) => updateSizeLabel(index, e.target.value)}
-																			aria-label={`Size ${index + 1} name`}
 																			autoFocus={editingSizeIndex === index}
 																		/>
-																	</td>
-																	<td>
-																		<span className="mb-money">
-																			<i aria-hidden="true">₱</i>
+																	</div>
+																</div>
+																<div className="ms-f">
+																	<label htmlFor={`ms-price-${index}`}>{entry.mode === "profit" ? "Profit you want" : entry.mode === "margin" ? "Margin you want" : "Price"}</label>
+																	<div className={`ms-tin${entry.mode === "price" ? "" : " is-derived"}`}><span className="ms-paper" />
+																		<span className="ms-unit" aria-hidden="true">{entry.mode === "margin" ? "%" : "₱"}</span>
+																		{entry.mode === "price" ? (
 																			<input
+																				id={`ms-price-${index}`}
 																				type="number"
 																				min="0"
 																				step="0.01"
 																				value={size?.price ?? ""}
 																				placeholder={formValues.price || "0.00"}
 																				onChange={(e) => updateSizePrice(index, e.target.value)}
-																				aria-label={`${size?.label || "Size"} price`}
 																			/>
-																		</span>
-																	</td>
-																	{builderIsDrink && (
-																		<td>
+																		) : (
+																			<input
+																				id={`ms-price-${index}`}
+																				type="number"
+																				min="0"
+																				step={entry.mode === "profit" ? "0.5" : "1"}
+																				value={entry.target}
+																				placeholder={entry.mode === "profit" ? "e.g. 65" : "e.g. 60"}
+																				onChange={(e) => updateSizeTarget(index, e.target.value)}
+																			/>
+																		)}
+																	</div>
+																	{entry.mode !== "price" && (
+																		<div className="ms-priceout" aria-live="polite">
+																			{info.state === "empty" && entry.target !== "" ? "add ingredients first" : `price will be ₱${safeToFixed(info.price, 2)}`}
+																		</div>
+																	)}
+																</div>
+																{builderIsDrink && (
+																	<div className="ms-f">
+																		<label htmlFor={`ms-cup-${index}`}>Cup</label>
+																		<div className="ms-tin"><span className="ms-paper" />
 																			<select
+																				id={`ms-cup-${index}`}
 																				value={size?.cupId || ""}
 																				onChange={(e) => assignCupToSize(index, e.target.value)}
-																				aria-label={`Cup for ${size?.label || "this size"}`}
 																				className={size?.cupId ? "" : "is-missing"}
 																			>
 																				<option value="">Choose a cup</option>
@@ -2246,34 +2285,61 @@ function AdminMenuManagement() {
 																					</option>
 																				))}
 																			</select>
-																		</td>
-																	)}
-																	<td>
+																		</div>
+																	</div>
+																)}
+																<div className="ms-f">
+																	<label htmlFor={`ms-factor-${index}`} title="How big this size is compared with the first one. 1 is the same, 1.5 is half again as much.">Portion ×</label>
+																	<div className="ms-tin"><span className="ms-paper" />
 																		<input
+																			id={`ms-factor-${index}`}
 																			type="number"
 																			min="0.1"
 																			max="10"
 																			step="0.05"
-																			className="mb-narrow"
 																			value={size?.factor ?? defaultSizeFactor(size?.factor, index)}
 																			onChange={(e) => updateSizeFactor(index, e.target.value)}
-																			aria-label={`${size?.label || "Size"} portion compared with the first size`}
 																		/>
-																	</td>
-																	<td className="mb-cell-end">
-																		<button type="button" className="mb-icon-btn" onClick={() => removeSize(index)} aria-label={`Remove ${size?.label || "size"}`} title="Remove size">
-																			<X size={16} strokeWidth={2.2} aria-hidden="true" />
-																		</button>
-																	</td>
-																</tr>
-															))}
-														</tbody>
-													</table>
-												</div>
-											)}
+																	</div>
+																</div>
+															</div>
+
+															<div className="ms-mode">
+																<span className="ms-mlabel" id={`ms-mode-${index}`}>I want to enter my</span>
+																<div className="ms-pick" role="group" aria-labelledby={`ms-mode-${index}`}>
+																	{["price", "profit", "margin"].map((m) => (
+																		<button key={m} type="button" aria-pressed={entry.mode === m} onClick={() => setSizeEntryMode(index, m)}>{m}</button>
+																	))}
+																</div>
+															</div>
+
+															<button type="button" className="ms-remove" onClick={() => removeSize(index)} aria-label={`Remove ${sizeName}`}>
+																<span className="ms-x" aria-hidden="true">×</span>remove this size
+															</button>
+														</div>
+
+														<div className="ms-sticky-col">
+															<div className={`ms-sticky is-${info.state}`}>
+																<span className="ms-pin" aria-hidden="true" />
+																<div className="ms-note">
+																	<div className="ms-note-top">
+																		<span className="ms-cost">costs ₱{safeToFixed(info.cost, 2)}</span>
+																		{stampText && <span className="ms-stamp" key={info.state}>{stampText}</span>}
+																	</div>
+																	<span className="ms-keep-l">{info.state === "loss" ? "you lose" : "you keep"}</span>
+																	<span className="ms-keep">₱{safeToFixed(Math.abs(info.profit), 2)}</span>
+																	<div className="ms-say" aria-live="polite">{sayText}</div>
+																	<div className="ms-gauge" aria-hidden="true"><b style={{ width: `${Math.max(0, Math.min(100, info.margin * 100))}%` }} /></div>
+																	<div className="ms-gauge-l" aria-hidden="true"><span>₱0</span><span>price ₱{safeToFixed(info.price, 2)}</span></div>
+																</div>
+															</div>
+														</div>
+													</div>
+												);
+											})}
 
 											{formValues.sizes.length > 0 && (
-												<p className="mb-help">Portion × sets how much bigger a size is than the first one. It fills in ingredient amounts for you on the next step, and you can still change them there.</p>
+												<p className="mb-help">Portion × sets how much bigger a size is than the first one. It fills in ingredient amounts for you on the next step, and you can still change them there. Prices from profit or margin round up to the next peso.</p>
 											)}
 										</section>
 									)}

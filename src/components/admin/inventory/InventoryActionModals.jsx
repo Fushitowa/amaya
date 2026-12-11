@@ -1,3 +1,5 @@
+import { useState } from "react";
+import "../../../assets/css/admin/RestockJournal.css";
 import { formatUnitCost } from "../../../utils/inventoryFormatting.js";
 import { getWasteReasonMeta } from "../../../utils/wasteMeasurement.js";
 import { formatManilaDateTime } from "../../../../shared/manilaDate.js";
@@ -149,7 +151,45 @@ export function InventoryMovementHistoryModal({
   );
 }
 
-export function InventoryRestockModal({
+// Torn / shredded paper edges, generated once per open so every page looks a little different.
+function tornPath(teeth, amp) {
+  const top = [];
+  const bottom = [];
+  for (let i = 0; i <= teeth; i += 1) top.push(`${((i / teeth) * 100).toFixed(2)}% ${(Math.random() * amp).toFixed(1)}px`);
+  for (let i = teeth; i >= 0; i -= 1) bottom.push(`${((i / teeth) * 100).toFixed(2)}% calc(100% - ${(Math.random() * amp).toFixed(1)}px)`);
+  return `polygon(${top.concat(bottom).join(",")})`;
+}
+
+function shredPath() {
+  const points = ["0 -24px", "100% -24px"];
+  let x = 100;
+  while (x > 0) {
+    const width = 2 + Math.random() * 3.2;
+    const height = 6 + Math.random() * 30;
+    points.push(`${x.toFixed(2)}% calc(100% - ${height.toFixed(0)}px)`, `${Math.max(0, x - width).toFixed(2)}% calc(100% - ${(height + Math.random() * 3 - 1.5).toFixed(0)}px)`);
+    x -= width;
+  }
+  return `polygon(${points.join(",")})`;
+}
+
+function PackBagIcon() {
+  return (
+    <svg viewBox="0 0 26 30" aria-hidden="true">
+      <path d="M5 9 L21 9 L23 27 Q13 29.5 3 27 Z" fill="#f8d98a" stroke="#a8651f" strokeWidth="1.6" strokeLinejoin="round" />
+      <path d="M5 9 Q13 5 21 9" fill="none" stroke="#a8651f" strokeWidth="1.6" strokeLinecap="round" />
+      <path d="M9 17 q4 3 8 0" fill="none" stroke="#c9726a" strokeWidth="1.8" strokeLinecap="round" />
+      <path d="M11 4 l2-3 2 3" fill="none" stroke="#e8a9a0" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function InventoryRestockModal(props) {
+  if (!props.restockItem) return null;
+  // Keyed so the pack/unit switcher starts fresh each time the modal opens.
+  return <InventoryRestockForm key={props.restockItem.id} {...props} />;
+}
+
+function InventoryRestockForm({
   restockItem,
   closeRestockModal,
   handleRestock,
@@ -168,116 +208,197 @@ export function InventoryRestockModal({
   actionError,
   isSaving,
 }) {
-  if (!restockItem) return null;
+  const packSize = Number(restockItem.contentsPerPackage);
+  const hasPack = Number.isFinite(packSize) && packSize > 1;
+  const packLabel = String(restockItem.packageUnit || "pack");
+  const packLabelPlural = /(s|x|ch|sh)$/i.test(packLabel) ? `${packLabel}es` : `${packLabel}s`;
+  const [mode, setMode] = useState(hasPack ? "pack" : "unit");
+  // Opening the modal may prefill the grams needed to reach the maximum; show that as packs.
+  const [packCount, setPackCount] = useState(() => (
+    hasPack && Number(restockQuantity) > 0 ? String(Math.round((Number(restockQuantity) / packSize) * 100) / 100) : ""
+  ));
+  const isPackMode = hasPack && mode === "pack";
+  const addQty = Number(restockQuantity);
+  const currentQty = Number(restockItem.quantity || 0);
+  const newTotal = currentQty + (Number.isFinite(addQty) ? addQty : 0);
+  const maxStock = restockItem.maximumStock == null ? null : Number(restockItem.maximumStock);
+  const overMax = maxStock != null && Number.isFinite(maxStock) && addQty > 0 && newTotal > maxStock;
+  const fmt = (n) => Number(n).toLocaleString(undefined, { maximumFractionDigits: 2 });
+
+  const switchMode = (next) => {
+    setMode(next);
+    setPackCount("");
+    setRestockQuantity("");
+  };
+  const handlePackCountChange = (value) => {
+    setPackCount(value);
+    const count = Number(value);
+    setRestockQuantity(value === "" || !Number.isFinite(count) ? "" : String(Math.round(count * packSize * 100) / 100));
+  };
+
+  const [pageClip] = useState(() => shredPath());
+  const [scrapClip] = useState(() => tornPath(46, 5));
+  const paid = restockBatchCost === "" ? null : Number(restockBatchCost);
+  const hasMax = maxStock != null && Number.isFinite(maxStock) && maxStock > 0;
+  const havePct = hasMax ? Math.min((currentQty / maxStock) * 100, 100) : 0;
+  const addPct = hasMax && addQty > 0 ? Math.max(Math.min((addQty / maxStock) * 100, 100 - havePct), 0) : 0;
+  const stepSize = isPackMode ? 1 : (restockItem.unit === "g" || restockItem.unit === "ml" ? 50 : 1);
+  const bumpAmount = (direction) => {
+    const base = Number(isPackMode ? packCount : restockQuantity) || 0;
+    const next = Math.round((base + direction * stepSize) * 100) / 100;
+    const text = next > 0 ? String(next) : "";
+    if (isPackMode) handlePackCountChange(text);
+    else setRestockQuantity(text);
+  };
+  const wholePacks = isPackMode ? Math.floor(Number(packCount) || 0) : 0;
+  const partialPack = isPackMode && (Number(packCount) || 0) % 1 > 0;
+  const showCostPreview = addQty > 0 && paid != null && (paid > 0 || (paid === 0 && restockDiluteZeroCost));
+  const newAvgCost = showCostPreview && currentQty + addQty > 0
+    ? ((Math.max(0, currentQty) * Number(restockItem.unitCost || 0)) + paid) / (Math.max(0, currentQty) + addQty)
+    : null;
+  const today = new Date().toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+
   return (
-    <div className="admin-inventory-modal-backdrop" role="presentation" onClick={closeRestockModal}>
-      <form className="admin-inventory-modal inventory-action-modal" onSubmit={handleRestock} role="dialog" aria-modal="true" aria-labelledby="restock-dialog-title" onClick={(event) => event.stopPropagation()}>
-        <div className="admin-inventory-modal-header">
-          <div>
-            <span className="admin-inventory-eyebrow">STOCK MOVEMENT</span>
-            <h3 id="restock-dialog-title">Restock {restockItem.item}</h3>
-            <p>Current: {restockItem.quantity} {restockItem.unit} · Maximum: {restockItem.maximumStock == null ? "Not set" : `${restockItem.maximumStock} ${restockItem.unit}`}</p>
-          </div>
-          <button type="button" onClick={closeRestockModal} disabled={isSaving} aria-label="Close restock form">×</button>
-        </div>
-        <label className="inventory-restock-field">
-          Quantity to add ({restockItem.unit})
-          <input autoFocus type="number" min="0.01" step="any" value={restockQuantity} onChange={(event) => setRestockQuantity(event.target.value)} required />
-          <small>This amount will be added to the current stock and recorded as a restock.</small>
-        </label>
-        <label className="inventory-restock-field" style={{ marginTop: "0.75rem" }}>
-          Total paid for this batch (₱) — Optional
-          <input
-            type="number"
-            min="0"
-            step="0.01"
-            value={restockBatchCost}
-            onChange={(event) => setRestockBatchCost(event.target.value)}
-            placeholder="Leave blank to keep current unit cost"
-          />
-          <small>Enter total batch cost to recalculate weighted-average unit cost.</small>
-        </label>
-        {restockBatchCost !== "" && Number(restockBatchCost) > 0 && (
-          <label className="inventory-restock-field" style={{ marginTop: "0.75rem" }}>
-            Payment / Funding Source
-            <select
-              value={restockCreditAccountCode}
-              onChange={(event) => setRestockCreditAccountCode(event.target.value)}
-            >
-              <option value="1010">Cash drawer</option>
-              <option value="1020">GCash wallet</option>
-              <option value="1030">Store bank</option>
-              <option value="1040">Owner reserve</option>
-              <option value="2010">Pay the supplier later (unpaid bill)</option>
-              <option value="3010">Owner puts in new money</option>
-            </select>
-            <small>The money comes out of the option you pick, and the stock is added to your inventory value.</small>
-          </label>
-        )}
-        {restockBatchCost !== "" && Number(restockBatchCost) === 0 && (
-          <label className="inventory-restock-checkbox" style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginTop: "0.75rem", fontSize: "0.84rem" }}>
-            <input
-              type="checkbox"
-              checked={restockDiluteZeroCost}
-              onChange={(event) => setRestockDiluteZeroCost(event.target.checked)}
-            />
-            <span>Dilute weighted-average unit cost with ₱0 free/bonus batch</span>
-          </label>
-        )}
-        <div className="inventory-restock-meta-grid" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem", marginTop: "0.75rem" }}>
-          <label className="inventory-restock-field">
-            Supplier Name — Optional
-            <input
-              type="text"
-              maxLength={120}
-              value={restockSupplierName}
-              onChange={(event) => setRestockSupplierName(event.target.value)}
-              placeholder="e.g. Bukidnon Dairy"
-            />
-          </label>
-          <label className="inventory-restock-field">
-            Reference / Receipt No. — Optional
-            <input
-              type="text"
-              maxLength={80}
-              value={restockReferenceNo}
-              onChange={(event) => setRestockReferenceNo(event.target.value)}
-              placeholder="e.g. INV-2026-041"
-            />
-          </label>
-        </div>
-        {(Number(restockBatchCost) > 0 || (restockBatchCost !== "" && Number(restockBatchCost) === 0 && restockDiluteZeroCost)) && Number(restockQuantity) > 0 && (
-          <div className="inventory-costing-preview-box" style={{ marginTop: "0.75rem" }}>
-            <div className="costing-preview-header">
-              <span className="costing-preview-title">Weighted-Average Cost Preview</span>
-              <span className="costing-preview-badge">
-                ₱{formatUnitCost(((Math.max(0, Number(restockItem.quantity || 0)) * Number(restockItem.unitCost || 0)) + Number(restockBatchCost || 0)) / (Math.max(0, Number(restockItem.quantity || 0)) + Number(restockQuantity)))} / {restockItem.unit}
+    <div className="rj-backdrop" role="presentation" onClick={closeRestockModal}>
+      <div className="rj-sheet" onClick={(event) => event.stopPropagation()}>
+        <form className="rj-page" style={{ clipPath: pageClip }} onSubmit={handleRestock} role="dialog" aria-modal="true" aria-labelledby="restock-dialog-title" autoComplete="off">
+          <span className="rj-washi" aria-hidden="true" />
+          <div className="rj-holes" aria-hidden="true"><i /><i /><i /><i /></div>
+          <button type="button" className="rj-close" onClick={closeRestockModal} disabled={isSaving} aria-label="Close restock form">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" /></svg>
+          </button>
+
+          <header className="rj-head">
+            <h3 id="restock-dialog-title">Restock</h3>
+            <span className="rj-item">
+              {restockItem.item}
+              <svg viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true"><path d="M1 5 C 15 1, 30 8, 48 4 S 80 2, 99 5" /></svg>
+            </span>
+          </header>
+
+          <div className="rj-content">
+            <div className="rj-shelf">
+              <div className="rj-shelf-line">
+                <span>On the shelf <b>{fmt(currentQty)} {restockItem.unit}</b></span>
+                <span>{hasMax ? <>room for <b>{fmt(Math.max(maxStock - currentQty, 0))} {restockItem.unit}</b> more</> : "no maximum set"}</span>
+              </div>
+              {hasMax && (
+                <div className="rj-gauge" aria-hidden="true">
+                  <div className="rj-have" style={{ width: `${havePct}%` }} />
+                  <div className={`rj-add${overMax ? " is-over" : ""}`} style={{ left: `${havePct}%`, width: `${addPct}%` }} />
+                  <div className="rj-max" />
+                </div>
+              )}
+            </div>
+
+            {hasPack && (
+              <p className="rj-ask">
+                <span>Add stock by</span>
+                <span className="rj-modes" role="radiogroup" aria-label="Add stock by">
+                  <button type="button" role="radio" aria-checked={isPackMode} onClick={() => switchMode("pack")}>{packLabelPlural}</button>
+                  <button type="button" role="radio" aria-checked={!isPackMode} onClick={() => switchMode("unit")}>{restockItem.unit}</button>
+                </span>
+              </p>
+            )}
+
+            <div className="rj-amount">
+              <button type="button" className="rj-step" onClick={() => bumpAmount(-1)} aria-label="Less">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10" /></svg>
+              </button>
+              <input
+                className="rj-num"
+                autoFocus
+                type="number"
+                inputMode="decimal"
+                min="0.01"
+                step="any"
+                placeholder="0"
+                value={isPackMode ? packCount : restockQuantity}
+                onChange={(event) => (isPackMode ? handlePackCountChange(event.target.value) : setRestockQuantity(event.target.value))}
+                aria-label={isPackMode ? `How many ${packLabelPlural}` : `Amount to add in ${restockItem.unit}`}
+                required
+              />
+              <button type="button" className="rj-step" onClick={() => bumpAmount(1)} aria-label="More">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
+              </button>
+              <span className="rj-times">
+                {isPackMode ? <><b>{packLabelPlural}</b> × {fmt(packSize)} {restockItem.unit}</> : <><b>{restockItem.unit}</b> to add</>}
               </span>
             </div>
-            <div className="costing-preview-metrics">
-              <div>
-                <small>Current Unit Cost</small>
-                <strong>₱{formatUnitCost(restockItem.unitCost)} / {restockItem.unit}</strong>
+            {isPackMode && addQty > 0 && (
+              <div className="rj-tally" aria-hidden="true">
+                {Array.from({ length: Math.min(wholePacks, 10) }, (_, index) => <PackBagIcon key={index} />)}
+                {partialPack && <span className="rj-more">+ a bit</span>}
+                {wholePacks > 10 && <span className="rj-more">+{wholePacks - 10}</span>}
               </div>
-              <div>
-                <small>Batch Unit Cost</small>
-                <strong>₱{formatUnitCost(Number(restockBatchCost || 0) / Number(restockQuantity))} / {restockItem.unit}</strong>
+            )}
+
+            <div className="rj-blank rj-blank-first">
+              <label htmlFor="restock-paid">Paid</label>
+              <span className="rj-peso">₱</span>
+              <input id="restock-paid" type="number" min="0" step="0.01" inputMode="decimal" value={restockBatchCost} onChange={(event) => setRestockBatchCost(event.target.value)} placeholder="total for this batch (optional)" />
+            </div>
+            {paid != null && paid > 0 && addQty > 0 && (
+              <p className="rj-note-hand">that's about ₱{formatUnitCost(paid / addQty)} per {restockItem.unit}</p>
+            )}
+            {paid != null && paid > 0 && (
+              <div className="rj-blank">
+                <label htmlFor="restock-source">paid from</label>
+                <select id="restock-source" value={restockCreditAccountCode} onChange={(event) => setRestockCreditAccountCode(event.target.value)}>
+                  <option value="1010">Cash drawer</option>
+                  <option value="1020">GCash wallet</option>
+                  <option value="1030">Store bank</option>
+                  <option value="1040">Owner reserve</option>
+                  <option value="2010">Pay the supplier later (unpaid bill)</option>
+                  <option value="3010">Owner puts in new money</option>
+                </select>
               </div>
-              <div>
-                <small>New Weighted-Average Cost</small>
-                <strong>
-                  ₱{formatUnitCost(((Math.max(0, Number(restockItem.quantity || 0)) * Number(restockItem.unitCost || 0)) + Number(restockBatchCost || 0)) / (Math.max(0, Number(restockItem.quantity || 0)) + Number(restockQuantity)))} / {restockItem.unit}
-                </strong>
+            )}
+            {paid === 0 && (
+              <label className="rj-check">
+                <input type="checkbox" checked={restockDiluteZeroCost} onChange={(event) => setRestockDiluteZeroCost(event.target.checked)} />
+                <span>Free or bonus batch: lower the average unit cost</span>
+              </label>
+            )}
+            <div className="rj-blank">
+              <div className="rj-grow"><label htmlFor="restock-supplier">from</label><input id="restock-supplier" type="text" maxLength={120} value={restockSupplierName} onChange={(event) => setRestockSupplierName(event.target.value)} placeholder="supplier" /></div>
+              <div className="rj-grow"><label htmlFor="restock-ref">receipt no.</label><input id="restock-ref" type="text" maxLength={80} value={restockReferenceNo} onChange={(event) => setRestockReferenceNo(event.target.value)} placeholder="INV-2026-041" /></div>
+            </div>
+
+            <div className="rj-scrap-wrap">
+              <span className="rj-tape" aria-hidden="true" />
+              <div className={`rj-scrap${overMax ? " is-over" : ""}`} style={{ clipPath: scrapClip }} aria-live="polite">
+                <div className="rj-scrap-top"><strong>Log entry</strong><span>{today}</span></div>
+                {addQty > 0 ? (
+                  <>
+                    <div className="rj-entry">
+                      <span className="rj-plus">+ {fmt(addQty)}<em>{restockItem.unit}</em></span>
+                      <span className="rj-after">{fmt(currentQty)} → <b>{fmt(newTotal)}</b> {restockItem.unit}</span>
+                    </div>
+                    <p className="rj-scrap-note">
+                      {overMax
+                        ? `${fmt(newTotal - maxStock)} ${restockItem.unit} over the max. You can still save it.`
+                        : hasMax && newTotal === maxStock ? "Shelf will be exactly full."
+                        : hasMax ? `${fmt(maxStock - newTotal)} ${restockItem.unit} of room left.` : "Added to your current stock."}
+                    </p>
+                    {newAvgCost != null && (
+                      <p className="rj-scrap-cost">New average cost: ₱{formatUnitCost(newAvgCost)} / {restockItem.unit} (was ₱{formatUnitCost(restockItem.unitCost)})</p>
+                    )}
+                  </>
+                ) : (
+                  <p className="rj-scrap-empty">Nothing written yet. Pick an amount and the new stock shows up here.</p>
+                )}
               </div>
             </div>
+            {actionError && <p className="rj-error" role="alert">{actionError}</p>}
           </div>
-        )}
-        {actionError && <p className="inventory-form-error" role="alert">{actionError}</p>}
-        <div className="admin-inventory-modal-actions">
-          <button type="button" className="modal-cancel" onClick={closeRestockModal} disabled={isSaving}>Cancel</button>
-          <button type="submit" className="modal-save" disabled={isSaving}>{isSaving ? "Adding stock…" : "Confirm restock"}</button>
-        </div>
-      </form>
+
+          <div className="rj-actions">
+            <button type="button" className="rj-cancel" onClick={closeRestockModal} disabled={isSaving}>Cancel</button>
+            <button type="submit" className="rj-confirm" disabled={isSaving || !(addQty > 0)}>{isSaving ? "Adding stock…" : "Confirm restock"}</button>
+          </div>
+        </form>
+      </div>
     </div>
   );
 }

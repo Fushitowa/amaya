@@ -1,0 +1,234 @@
+/* ==========================================================================
+   Inventory on phones: the same notebook as desktop (InventoryNotebook.css).
+   Applies only under .admin-inventory-page.is-mobile (<= 800px), so it must load
+   AFTER AdminInventory.css, which holds the old Material look it overrides.
+   Same tokens as .nb-main: paper #fffaf2, desk #f3ebe3, cocoa #3b2619, Playfair + Caveat.
+   ========================================================================== */
+
+.admin-inventory-page.is-mobile {
+  --m-desk: #f3ebe3; --m-paper: #fffaf2; --m-edge: #efe2d0; --m-rule: rgba(139, 94, 60, .15); --m-margin: #e0a99a;
+  --m-ink: #2d1f1a; --m-muted: #7d6e63; --m-cocoa: #3b2619; --m-accent: #8b5e3c; --m-dash: #d9c3a6; --m-tape: rgba(214, 170, 112, .62);
+  --m-serif: "Playfair Display", Georgia, serif; --m-sans: "DM Sans", system-ui, sans-serif; --m-hand: "Caveat", "Segoe Print", cursive;
+  background: var(--m-desk);
+}
+
+/* ----- The page: ruled paper, red margin line, spiral holes down the left edge ----- */
+.admin-inventory-page.is-mobile .ai-main {
+  padding: 0 12px calc(92px + env(safe-area-inset-bottom, 0px)) 36px;
+  color: var(--m-ink); font-family: var(--m-sans);
+  background-color: var(--m-paper);
+  background-image:
+    radial-gradient(circle at 9px 15px, #4a3426 0 4px, transparent 4.6px),
+    linear-gradient(90deg, #ecdfcd, #f6ecdd),
+    linear-gradient(90deg, transparent 27px, var(--m-margin) 27px, var(--m-margin) 28px, transparent 28px),
+    repeating-linear-gradient(transparent 0 29px, var(--m-rule) 29px 30px);
+  background-size: 18px 30px, 18px 100%, 100% 100%, 100% 30px;
+  background-repeat: repeat-y, no-repeat, no-repeat, repeat;
+  background-attachment: local;
+}
+
+/* ----- Top bar ----- */
+.admin-inventory-page.is-mobile .ai-appbar {
+  margin: 0 -12px 2px -18px; padding: 6px 6px 6px 4px; min-height: 56px;
+  background: rgba(255, 250, 242, .96); backdrop-filter: blur(4px);
+  border-bottom: 2px solid var(--m-cocoa);
+}
+.admin-inventory-page.is-mobile .ai-icon-btn { color: var(--m-cocoa); }
+.admin-inventory-page.is-mobile .ai-title h1 { font: 700 22px/1.1 var(--m-serif); letter-spacing: -.3px; color: var(--m-ink); }
+.admin-inventory-page.is-mobile .ai-title span { font: 600 18px/1 var(--m-hand); color: #4d7a55; }
+.admin-inventory-page.is-mobile .ai-search { border-radius: 10px; background: #fffefa; border: 1px solid #dfcfba; box-shadow: none; height: 42px; }
+.admin-inventory-page.is-mobile .ai-search input { font-family: var(--m-sans); }
+
+.admin-inventory-page.is-mobile .ai-snack { margin-top: 10px; border-radius: 10px; background: #e6f0dc; color: #3b6a45; border: 1px solid #c9dcb9; font-weight: 500; }
+.admin-inventory-page.is-mobile .ai-snack button { color: #3b6a45; }
+
+/* ----- Asset value: a receipt slip taped to the page ----- */
+.admin-inventory-page.is-mobile .ai-summary {
+  position: relative; margin-top: 18px; padding: 12px 14px 12px; border-radius: 4px 4px 10px 10px;
+  background: #fffefa; color: var(--m-ink); border: 1px solid #ecdcc6; transform: rotate(-.5deg);
+  box-shadow: 0 10px 18px -12px rgba(59, 38, 25, .45), 0 1px 2px rgba(59, 38, 25, .08);
+}
+.admin-inventory-page.is-mobile .ai-summary::before {
+  content: ""; position: absolute; top: -10px; left: 50%; width: 64px; height: 20px; transform: translateX(-50%) rotate(-2deg);
+  background: var(--m-tape); box-shadow: 0 1px 2px rgba(59, 38, 25, .12);
+  clip-path: polygon(0 8%, 4% 0, 8% 10%, 12% 0, 100% 0, 96% 50%, 100% 100%, 8% 100%, 4% 88%, 0 100%, 3% 50%);
+}
+.admin-inventory-page.is-mobile .ai-summary-main span { font: 600 19px/1 var(--m-hand); color: var(--m-accent); opacity: 1; }
+.admin-inventory-page.is-mobile .ai-summary-main strong { font: 700 26px/1.1 var(--m-serif); letter-spacing: -.3px; color: var(--m-cocoa); font-variant-numeric: tabular-nums; }
+.admin-inventory-page.is-mobile .ai-summary-row { width: 100%; padding-top: 8px; border-top: 1px dashed var(--m-dash); gap: 6px; }
+.admin-inventory-page.is-mobile .ai-summary-row span { padding: 2px 9px; background: #f3e6d3; color: #5a3b1e; font-weight: 600; font-size: 11.5px; }
+
+/* ----- Categories: index tabs on a cocoa rule ----- */
+.admin-inventory-page.is-mobile .ai-chips { gap: 4px; padding: 18px 0 0; border-bottom: 2px solid var(--m-cocoa); align-items: flex-end; }
+.admin-inventory-page.is-mobile .ai-chips button {
+  height: auto; gap: 7px; padding: 8px 13px 7px; border: 1px solid #dfcfba; border-bottom: 0; border-radius: 10px 10px 0 0;
+  background: #f2e5d2; color: var(--m-muted); font: 600 13px var(--m-sans);
+}
+.admin-inventory-page.is-mobile .ai-chips button b { min-width: 18px; height: auto; padding: 1px 6px; background: rgba(139, 94, 60, .14); font-size: 10.5px; }
+.admin-inventory-page.is-mobile .ai-chips button.on { background: var(--m-cocoa); border-color: var(--m-cocoa); color: #fdf1de; padding-bottom: 9px; margin-bottom: -2px; }
+.admin-inventory-page.is-mobile .ai-chips button.on b { background: rgba(255, 241, 222, .2); }
+
+/* ----- Sort + view toggle ----- */
+.admin-inventory-page.is-mobile .ai-sortbar { margin: 14px 2px 14px; color: var(--m-muted); font: 600 17px/1 var(--m-hand); }
+.admin-inventory-page.is-mobile .ai-sortbar label { font: 600 12px var(--m-sans); }
+.admin-inventory-page.is-mobile .ai-sortbar select { border: 1px solid #dfcfba; border-radius: 8px; background: #fffefa; color: var(--m-ink); font: 600 12.5px var(--m-sans); }
+.admin-inventory-page.is-mobile .ai-viewtoggle { padding: 2px; border: 1px solid #dfcfba; border-radius: 10px; background: #f2e5d2; box-shadow: none; }
+.admin-inventory-page.is-mobile .ai-viewtoggle button { border-radius: 8px; color: var(--m-muted); background: transparent; box-shadow: none; font-family: var(--m-sans); }
+.admin-inventory-page.is-mobile .ai-viewtoggle button.active { background: var(--m-cocoa); color: #fdf1de; box-shadow: none; }
+
+/* ----- Grid: taped index cards, a little crooked like desktop ----- */
+.admin-inventory-page.is-mobile .ai-list.is-grid { gap: 22px 12px; padding-top: 8px; }
+.admin-inventory-page.is-mobile .ai-item.ai-grid-card {
+  position: relative; overflow: visible; padding: 8px 8px 10px; border: 1px solid #ecdcc6; border-radius: 4px 4px 10px 10px; background: #fffefa;
+  box-shadow: 0 10px 18px -12px rgba(59, 38, 25, .45), 0 1px 2px rgba(59, 38, 25, .08);
+}
+.admin-inventory-page.is-mobile .ai-item.ai-grid-card:nth-child(4n + 1) { transform: rotate(-.6deg); }
+.admin-inventory-page.is-mobile .ai-item.ai-grid-card:nth-child(4n + 2) { transform: rotate(.5deg); }
+.admin-inventory-page.is-mobile .ai-item.ai-grid-card:nth-child(4n + 3) { transform: rotate(.3deg); }
+.admin-inventory-page.is-mobile .ai-item.ai-grid-card:nth-child(4n) { transform: rotate(-.4deg); }
+.admin-inventory-page.is-mobile .ai-item.ai-grid-card::before {
+  content: ""; position: absolute; top: -10px; left: 50%; width: 56px; height: 18px; transform: translateX(-50%) rotate(-2deg); z-index: 3;
+  background: var(--m-tape); box-shadow: 0 1px 2px rgba(59, 38, 25, .12);
+  clip-path: polygon(0 8%, 4% 0, 8% 10%, 12% 0, 100% 0, 96% 50%, 100% 100%, 8% 100%, 4% 88%, 0 100%, 3% 50%);
+}
+.admin-inventory-page.is-mobile .ai-card-media { height: auto; aspect-ratio: 3 / 2; border: 0; border-radius: 3px; background: #f1e4d2; }
+.admin-inventory-page.is-mobile .ai-card-placeholder { background: #f1e4d2; color: #b59a7c; }
+.admin-inventory-page.is-mobile .ai-card-media-overlay { top: 6px; left: 6px; right: 6px; }
+.admin-inventory-page.is-mobile .ai-card-cat-pill {
+  max-width: 62%; padding: 2px 8px; background: rgba(255, 250, 242, .94); border: 0; backdrop-filter: none;
+  color: var(--m-ink); font: 700 10.5px var(--m-sans); letter-spacing: 0; text-transform: none;
+}
+.admin-inventory-page.is-mobile .ai-more-glass { border: 0; background: rgba(255, 250, 242, .94); backdrop-filter: none; color: var(--m-cocoa); }
+
+/* status pills: same colours as the desktop .nbi-status */
+.admin-inventory-page.is-mobile .ai-badge { border-radius: 999px; background: #e1eed6; color: #3b6a45; font-family: var(--m-sans); }
+.admin-inventory-page.is-mobile .ai-badge.low-stock { background: #fbe7b8; color: #7e5210; }
+.admin-inventory-page.is-mobile .ai-badge.out-of-stock { background: #f6cfc6; color: #8f3322; }
+.admin-inventory-page.is-mobile .ai-badge.over-maximum { background: #e4dcf2; color: #5a4488; }
+.admin-inventory-page.is-mobile .ai-card-status-float { right: 6px; bottom: 6px; padding: 2px 8px !important; font-size: 10px !important; box-shadow: none; }
+
+.admin-inventory-page.is-mobile .ai-card-body { padding: 8px 2px 0; gap: 4px; }
+.admin-inventory-page.is-mobile .ai-card-title { font: 700 14.5px/1.3 var(--m-serif); color: var(--m-ink); }
+.admin-inventory-page.is-mobile .ai-card-submeta { margin-top: 0; font: 500 11.5px var(--m-sans); color: var(--m-muted); }
+.admin-inventory-page.is-mobile .ai-card-stock-box { margin-top: 4px; padding: 6px 8px 8px; border: 1px dashed var(--m-dash); border-radius: 8px; background: #fffaf0; }
+.admin-inventory-page.is-mobile .ai-item .ai-qty { font: 600 11px var(--m-sans); color: var(--m-muted); }
+.admin-inventory-page.is-mobile .ai-item .ai-qty b { font: 700 20px/1.1 var(--m-serif); color: var(--m-ink); font-variant-numeric: tabular-nums; }
+.admin-inventory-page.is-mobile .ai-val-tag { font: 700 12px var(--m-sans); color: var(--m-cocoa); font-variant-numeric: tabular-nums; }
+.admin-inventory-page.is-mobile .ai-meter { height: 6px; background: #eadfcd; }
+.admin-inventory-page.is-mobile .ai-meter i { background: #4f9a63; }
+.admin-inventory-page.is-mobile .ai-meter i.health-moderate { background: #b8a24a; }
+.admin-inventory-page.is-mobile .ai-meter i.health-low { background: #d98b3a; }
+.admin-inventory-page.is-mobile .ai-meter i.health-critical { background: #c4523f; }
+.admin-inventory-page.is-mobile .ai-meter i.health-over { background: #7e63b8; }
+.admin-inventory-page.is-mobile .ai-meter.none { background: repeating-linear-gradient(135deg, #eadfcd 0 6px, #f4ead9 6px 12px); }
+.admin-inventory-page.is-mobile .ai-max { font: 600 15px/1.1 var(--m-hand); color: var(--m-muted); }
+
+/* Restock: the same cocoa primary button as desktop */
+.admin-inventory-page.is-mobile .ai-restock {
+  border: 1px solid var(--m-cocoa); border-radius: 8px; background: var(--m-cocoa); color: #fdf1de; font: 600 12.5px var(--m-sans); min-height: 36px;
+}
+.admin-inventory-page.is-mobile .ai-restock:active { background: #523421; transform: scale(.97); }
+
+/* ----- List view: one entry per ruled line ----- */
+.admin-inventory-page.is-mobile .ai-list.is-bars { gap: 0; border-top: 2px solid var(--m-cocoa); }
+.admin-inventory-page.is-mobile .ai-bar-item { padding: 10px 2px 12px; border: 0; border-bottom: 1px dashed var(--m-dash); border-radius: 0; background: transparent; box-shadow: none; }
+.admin-inventory-page.is-mobile .ai-bar-item:active { background: rgba(246, 217, 138, .18); }
+.admin-inventory-page.is-mobile .ai-bar-thumb { border: 3px solid #fffefa; border-radius: 6px; background: #f1e4d2; color: #b59a7c; box-shadow: 0 2px 6px rgba(59, 38, 25, .25); transform: rotate(-2deg); overflow: hidden; }
+.admin-inventory-page.is-mobile .ai-bar-title-row strong { font: 700 15px/1.25 var(--m-serif); color: var(--m-ink); }
+.admin-inventory-page.is-mobile .ai-bar-meta-row { color: var(--m-muted); font-family: var(--m-sans); }
+.admin-inventory-page.is-mobile .ai-bar-val { color: var(--m-cocoa); font-weight: 700; }
+.admin-inventory-page.is-mobile .ai-bar-qty { font-family: var(--m-sans); color: var(--m-muted); }
+.admin-inventory-page.is-mobile .ai-bar-qty b { font: 700 18px var(--m-serif); color: var(--m-ink); }
+.admin-inventory-page.is-mobile .ai-bar-cat { color: var(--m-muted); text-transform: none; letter-spacing: 0; font: 600 11px var(--m-sans); }
+.admin-inventory-page.is-mobile .ai-bar-bottom { border-top: 0; padding-top: 4px; }
+.admin-inventory-page.is-mobile .ai-bar-stock-col { padding: 6px 10px 8px; border: 1px dashed var(--m-dash); border-radius: 8px; background: #fffaf0; }
+.admin-inventory-page.is-mobile .ai-more { color: var(--m-cocoa); }
+
+.admin-inventory-page.is-mobile .ai-empty { border-radius: 10px; border: 1px dashed var(--m-dash); background: #fffaf0; color: var(--m-muted); }
+.admin-inventory-page.is-mobile .ai-empty strong { font: 700 17px var(--m-serif); color: var(--m-ink); }
+
+/* ----- Add button + bottom sheet ----- */
+.admin-inventory-page.is-mobile .ai-fab { border-radius: 999px; background: var(--m-cocoa); color: #fdf1de; font: 700 15px var(--m-sans); box-shadow: 0 3px 0 #1f130b, 0 12px 18px -8px rgba(59, 38, 25, .6); }
+.admin-inventory-page.is-mobile .ai-fab:active { transform: translateY(3px); box-shadow: 0 0 0 #1f130b; }
+.admin-inventory-page.is-mobile .ai-sheet {
+  border-radius: 14px 14px 0 0; background: var(--m-paper); border-top: 2px solid var(--m-cocoa);
+  background-image: repeating-linear-gradient(transparent 0 47px, var(--m-rule) 47px 48px);
+}
+.admin-inventory-page.is-mobile .ai-sheet-handle { width: 64px; height: 18px; margin: -17px auto 10px; border-radius: 0; background: var(--m-tape); transform: rotate(-2deg);
+  clip-path: polygon(0 8%, 4% 0, 8% 10%, 12% 0, 100% 0, 96% 50%, 100% 100%, 8% 100%, 4% 88%, 0 100%, 3% 50%); }
+.admin-inventory-page.is-mobile .ai-sheet h2 { font: 700 19px var(--m-serif); color: var(--m-ink); }
+.admin-inventory-page.is-mobile .ai-sheet button { border-radius: 8px; font: 600 15px var(--m-sans); color: var(--m-ink); }
+.admin-inventory-page.is-mobile .ai-sheet button:active { background: rgba(246, 217, 138, .3); }
+.admin-inventory-page.is-mobile .ai-sheet button.danger { color: #a23d2c; }
+
+.admin-inventory-page.is-mobile :focus-visible { outline: 3px solid var(--m-accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .admin-inventory-page.is-mobile .ai-item.ai-grid-card, .admin-inventory-page.is-mobile .ai-summary { transform: none; }
+}
+
+/* ==========================================================================
+   Square torn-paper pieces (no circles, pills or rounded boxes). Same technique as the Waste page:
+   the element carries filter: drop-shadow, a pseudo-element is the paper cut with clip-path.
+   ========================================================================== */
+.admin-inventory-page.is-mobile {
+  --m-tear-a: polygon(0 3px, 6% 0, 12% 3px, 19% 1px, 27% 4px, 34% 0, 42% 3px, 51% 1px, 59% 4px, 67% 0, 75% 3px, 83% 1px, 91% 4px, 100% 1px, 100% calc(100% - 2px), 94% 100%, 87% calc(100% - 3px), 79% calc(100% - 1px), 70% 100%, 62% calc(100% - 3px), 53% calc(100% - 1px), 44% 100%, 36% calc(100% - 3px), 27% calc(100% - 1px), 19% 100%, 11% calc(100% - 3px), 5% calc(100% - 1px), 0 calc(100% - 2px));
+  --m-tear-b: polygon(0 1px, 8% 4px, 15% 0, 24% 3px, 33% 1px, 41% 4px, 50% 0, 58% 3px, 68% 1px, 77% 4px, 86% 0, 93% 3px, 100% 0, 100% calc(100% - 3px), 92% calc(100% - 1px), 84% 100%, 75% calc(100% - 3px), 66% calc(100% - 1px), 57% 100%, 49% calc(100% - 2px), 40% 100%, 31% calc(100% - 3px), 22% calc(100% - 1px), 13% 100%, 6% calc(100% - 3px), 0 calc(100% - 1px));
+  --m-tear-top: polygon(0 5px, 7% 1px, 14% 4px, 23% 0, 32% 4px, 41% 1px, 50% 5px, 59% 0, 68% 4px, 77% 1px, 86% 4px, 94% 0, 100% 3px, 100% 100%, 0 100%);
+  --m-tag: polygon(0 12%, 4% 0, 8% 14%, 12% 0, 100% 0, 96% 50%, 100% 100%, 10% 100%, 6% 88%, 0 100%, 3% 50%);
+}
+
+/* icon buttons, search, notices */
+.admin-inventory-page.is-mobile .ai-icon-btn, .admin-inventory-page.is-mobile .ai-more, .admin-inventory-page.is-mobile .ai-more-glass { border-radius: 0; }
+.admin-inventory-page.is-mobile .ai-search { border-radius: 0; background: transparent; border: 0; border-bottom: 2px dashed #d9a35c; }
+.admin-inventory-page.is-mobile .ai-search button { border-radius: 0; }
+.admin-inventory-page.is-mobile .ai-snack { border-radius: 0; background: transparent; border: 0; border-bottom: 2px dashed currentColor; }
+
+/* asset value: a torn scrap (paper layer is ::after; ::before stays the tape) */
+.admin-inventory-page.is-mobile .ai-summary { isolation: isolate; border: 0; border-radius: 0; background: transparent; box-shadow: none; filter: drop-shadow(0 7px 5px rgba(59, 38, 25, .22)); padding-bottom: 16px; }
+.admin-inventory-page.is-mobile .ai-summary::after { content: ""; position: absolute; inset: 0; z-index: -1; background: #fffefb; clip-path: var(--m-tear-b); }
+.admin-inventory-page.is-mobile .ai-summary-row span { border-radius: 0; padding: 3px 10px; clip-path: var(--m-tag); }
+
+/* category tabs: square, torn top */
+.admin-inventory-page.is-mobile .ai-chips button { position: relative; isolation: isolate; border: 0; border-radius: 0; background: transparent; padding: 10px 14px 8px; font-weight: 700; }
+.admin-inventory-page.is-mobile .ai-chips button::before { content: ""; position: absolute; inset: 0; z-index: -1; background: #f2e5d2; clip-path: var(--m-tear-top); }
+.admin-inventory-page.is-mobile .ai-chips button b { border-radius: 0; }
+.admin-inventory-page.is-mobile .ai-chips button.on { background: transparent; border: 0; padding-bottom: 10px; }
+.admin-inventory-page.is-mobile .ai-chips button.on::before { background: var(--m-cocoa); }
+
+/* sort + view toggle */
+.admin-inventory-page.is-mobile .ai-sortbar select { border-radius: 0; border: 0; border-bottom: 2px dashed #d9a35c; background: transparent; }
+.admin-inventory-page.is-mobile .ai-viewtoggle { padding: 0; border: 0; border-radius: 0; background: transparent; gap: 4px; }
+.admin-inventory-page.is-mobile .ai-viewtoggle button { position: relative; isolation: isolate; border-radius: 0; border: 0; padding: 0 12px; min-height: 34px; }
+.admin-inventory-page.is-mobile .ai-viewtoggle button::before { content: ""; position: absolute; inset: 0; z-index: -1; background: #f2e5d2; clip-path: var(--m-tear-a); }
+.admin-inventory-page.is-mobile .ai-viewtoggle button.active { background: transparent; }
+.admin-inventory-page.is-mobile .ai-viewtoggle button.active::before { background: var(--m-cocoa); }
+
+/* item cards: torn paper (paper layer is ::after; ::before stays the tape) */
+.admin-inventory-page.is-mobile .ai-item.ai-grid-card { isolation: isolate; border: 0; border-radius: 0; background: transparent; box-shadow: none; padding-bottom: 14px; filter: drop-shadow(0 7px 5px rgba(59, 38, 25, .22)); }
+.admin-inventory-page.is-mobile .ai-item.ai-grid-card::after { content: ""; position: absolute; inset: 0; z-index: -1; background: #fffefb; clip-path: var(--m-tear-a); }
+.admin-inventory-page.is-mobile .ai-item.ai-grid-card:nth-child(even)::after { clip-path: var(--m-tear-b); }
+.admin-inventory-page.is-mobile .ai-card-media, .admin-inventory-page.is-mobile .ai-card-stock-box, .admin-inventory-page.is-mobile .ai-bar-stock-col { border-radius: 0; }
+
+/* tags on the photo: category and status become little taped labels */
+.admin-inventory-page.is-mobile .ai-card-cat-pill, .admin-inventory-page.is-mobile .ai-badge { border-radius: 0 !important; clip-path: var(--m-tag); padding: 3px 11px !important; }
+.admin-inventory-page.is-mobile .ai-badge { box-shadow: none; }
+.admin-inventory-page.is-mobile .ai-more-glass { border: 0; }
+
+/* gauges: square bars */
+.admin-inventory-page.is-mobile .ai-meter, .admin-inventory-page.is-mobile .ai-meter i { border-radius: 0; }
+
+/* Restock and Add: torn cocoa scraps */
+.admin-inventory-page.is-mobile .ai-restock, .admin-inventory-page.is-mobile .ai-fab {
+  isolation: isolate; border: 0; border-radius: 0; background: transparent; box-shadow: none;
+  filter: drop-shadow(0 3px 2px rgba(59, 38, 25, .35));
+}
+.admin-inventory-page.is-mobile .ai-restock { position: relative; margin-top: 8px; }   /* the Add button stays position: fixed */
+.admin-inventory-page.is-mobile .ai-restock::before, .admin-inventory-page.is-mobile .ai-fab::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--m-cocoa); clip-path: var(--m-tear-b); }
+.admin-inventory-page.is-mobile .ai-restock:active { background: transparent; transform: translateY(2px); filter: drop-shadow(0 1px 1px rgba(59, 38, 25, .35)); }
+.admin-inventory-page.is-mobile .ai-fab:active { transform: translateY(2px); box-shadow: none; }
+
+/* list view + empty + bottom sheet */
+.admin-inventory-page.is-mobile .ai-bar-thumb { border-radius: 0; }
+.admin-inventory-page.is-mobile .ai-empty { border-radius: 0; }
+.admin-inventory-page.is-mobile .ai-sheet { border-radius: 0; padding-top: 18px; clip-path: polygon(0 6px, 6% 1px, 13% 5px, 21% 0, 30% 5px, 39% 1px, 48% 6px, 57% 1px, 66% 5px, 75% 0, 84% 5px, 93% 1px, 100% 4px, 100% 100%, 0 100%); border-top: 0; }
+.admin-inventory-page.is-mobile .ai-sheet button { border-radius: 0; }

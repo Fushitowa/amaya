@@ -1,0 +1,265 @@
+/* ==========================================================================
+   Inventory (desktop): cute journal version. Spec: docs/DESIGN_STYLE_JOURNAL.md
+   Prototype: docs/prototypes/inventory-desktop-prototype.html
+   Every class starts with ic- and is scoped to .admin-inventory-main so it
+   cannot leak. Loaded after InventoryNotebook.css. Phone layout is untouched.
+   ========================================================================== */
+
+.admin-inventory-main {
+  --ic-paper: #fffaf2;
+  --ic-scrap: #fffefb;
+  --ic-cocoa: #3b2619;
+  --ic-brown: #5a3b1e;
+  --ic-amber: #a8651f;
+  --ic-honey: #f8d98a;
+  --ic-margin: #e0a99a;
+  --ic-rose: #c9726a;
+  --ic-sage: #4d7a55;
+  --ic-danger: #b4452f;
+  --ic-rule: rgba(139, 94, 60, 0.15);
+  --ic-dash: #d9c3a6;
+  --ic-muted: #7d6e63;
+  --ic-hand: "Caveat", "Segoe Print", cursive;
+  --ic-serif: "Playfair Display", Georgia, serif;
+  --ic-sans: "DM Sans", system-ui, sans-serif;
+  --ic-tear-a: polygon(0 5px, 5% 0, 13% 5px, 22% 1px, 32% 6px, 43% 0, 54% 5px, 65% 1px, 76% 6px, 87% 0, 100% 5px, 100% calc(100% - 5px), 94% 100%, 85% calc(100% - 6px), 73% 100%, 62% calc(100% - 4px), 51% 100%, 39% calc(100% - 6px), 28% 100%, 16% calc(100% - 4px), 7% 100%, 0 calc(100% - 6px));
+  --ic-tear-b: polygon(0 3px, 8% 6px, 17% 0, 29% 5px, 40% 1px, 52% 6px, 63% 0, 74% 5px, 86% 1px, 100% 6px, 100% calc(100% - 6px), 91% 100%, 80% calc(100% - 5px), 69% 100%, 58% calc(100% - 6px), 46% 100%, 35% calc(100% - 4px), 23% 100%, 12% calc(100% - 6px), 0 calc(100% - 2px));
+  --ic-tear-c: polygon(0 6px, 10% 1px, 21% 6px, 33% 0, 45% 5px, 58% 1px, 69% 6px, 81% 0, 100% 4px, 100% calc(100% - 3px), 90% 100%, 78% calc(100% - 6px), 66% 100%, 55% calc(100% - 4px), 42% 100%, 30% calc(100% - 6px), 18% 100%, 8% calc(100% - 5px), 0 calc(100% - 1px));
+}
+
+.admin-inventory-main .nb-page { padding-bottom: 40px; }
+
+/* ---------- Row 1: title ---------- */
+.admin-inventory-main .ic-head { display: flex; align-items: flex-start; gap: 14px; flex-wrap: wrap; padding: 14px 30px 0 48px; }
+.ic-icon-wrap { position: relative; flex: none; margin-top: 2px; filter: drop-shadow(0 3px 2px rgba(59, 38, 25, 0.25)); }
+.ic-icon-wrap::after {
+  content: ""; position: absolute; top: -8px; left: 14px; width: 30px; height: 13px; transform: rotate(6deg);
+  background: repeating-linear-gradient(135deg, rgba(232, 169, 160, 0.92) 0 5px, rgba(246, 205, 200, 0.92) 5px 10px);
+}
+.ic-icon { width: 44px; height: 44px; display: grid; place-items: center; background: var(--ic-honey); clip-path: var(--ic-tear-b); transform: rotate(-4deg); color: var(--ic-cocoa); }
+.ic-head-copy { flex: 1 1 320px; min-width: 0; }
+.ic-head-copy h1 { margin: 0; font: 700 29px/1.1 var(--ic-serif); color: var(--ic-cocoa); letter-spacing: -0.4px; }
+.ic-sub { display: inline; margin: 0; font: 400 13px/1.4 var(--ic-sans); color: var(--ic-muted); }
+.ic-live { display: inline; margin: 0 0 0 12px; font: 700 20px var(--ic-hand); color: var(--ic-sage); }
+.ic-live i { font-style: normal; padding: 0 4px; background: linear-gradient(transparent 55%, #dcebc9 55%, #dcebc9 92%, transparent 92%); }
+.ic-alert { margin: 4px 0 0; display: flex; align-items: center; gap: 6px; font: 600 13px var(--ic-sans); color: var(--ic-danger); }
+.ic-head-actions { display: flex; gap: 12px; padding-top: 0; flex-wrap: wrap; }
+
+/* Torn paper buttons: paper is a pseudo-element so the drop shadow follows the tear */
+.ic-btn {
+  position: relative; isolation: isolate; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 38px; padding: 8px 18px; border: 0; background: none; color: var(--ic-cocoa); text-decoration: none;
+  font: 700 14px var(--ic-sans); cursor: pointer; filter: drop-shadow(0 2px 1.5px rgba(59, 38, 25, 0.32)); transition: transform 0.12s;
+}
+.ic-btn::before { content: ""; position: absolute; inset: 0; z-index: -1; background: #fff4e0; clip-path: var(--ic-tear-a); }
+.ic-btn.is-main { color: #fdf0dc; }
+.ic-btn.is-main::before { background: var(--ic-cocoa); }
+.ic-btn.is-quiet::before { background: #fff6e7; clip-path: var(--ic-tear-c); }
+.ic-btn:active { transform: translateY(2px); }
+
+/* ---------- Row 2: index tabs ---------- */
+.ic-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 30px 0 48px; border-bottom: 2px solid var(--ic-cocoa); }
+.ic-tab {
+  position: relative; isolation: isolate; display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 7px 16px 6px;
+  border: 0; background: none; color: var(--ic-brown); text-decoration: none; font: 600 14px var(--ic-sans); cursor: pointer;
+}
+.ic-tab::before { content: ""; position: absolute; inset: 0; z-index: -1; background: #f6ecdc; clip-path: polygon(0 5px, 12% 0, 26% 4px, 41% 0, 58% 5px, 74% 1px, 90% 4px, 100% 0, 100% 100%, 0 100%); }
+.ic-tab:hover::before { background: #f1dfc2; }
+.ic-tab.is-active { color: #fdf0dc; }
+.ic-tab.is-active::before { background: var(--ic-cocoa); }
+
+/* ---------- Row 3: fill-in-the-blank filters ---------- */
+.ic-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 34px; margin: 6px 30px 4px 48px; }
+.ic-blank { display: flex; align-items: baseline; gap: 10px; }
+.ic-blank label { font: 600 19px var(--ic-hand); color: var(--ic-amber); white-space: nowrap; }
+.ic-blank input, .ic-blank select {
+  min-height: 32px; padding: 2px 4px 1px; border: 0; border-bottom: 2px dashed var(--ic-amber); border-radius: 0; background-color: transparent;
+  font: 700 19px var(--ic-hand); color: var(--ic-cocoa); transition: background-color 0.15s, border-color 0.15s;
+}
+.ic-blank input { width: 250px; }
+.ic-blank select {
+  width: 240px; appearance: none; padding-right: 24px; background-repeat: no-repeat; background-size: 5px 5px; background-position: calc(100% - 12px) 55%, calc(100% - 7px) 55%;
+  background-image: linear-gradient(45deg, transparent 50%, var(--ic-amber) 50%), linear-gradient(135deg, var(--ic-amber) 50%, transparent 50%);
+}
+.ic-blank input:focus, .ic-blank select:focus { outline: 0; border-bottom: 2px solid var(--ic-rose); background-color: rgba(248, 217, 138, 0.35); }
+.ic-blank input::placeholder { color: #c8aa86; font-weight: 600; }
+
+/* Sheet heading */
+.admin-inventory-main .nb-sheet-title h2 span, .admin-inventory-main .nb-sheet-title h2 { font-family: var(--ic-serif); }
+
+/* ---------- The memorable thing: taped scraps ---------- */
+.ic-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(236px, 1fr)); gap: 40px 30px; padding: 22px 8px 20px; }
+.admin-inventory-main .nb-sheet-title { padding-top: 8px; margin-bottom: 4px; }
+.admin-inventory-main .nb-sheet-title h2 { font-size: 22px; }
+.ic-scrap { position: relative; transform: rotate(var(--ic-tilt, -1deg)); filter: drop-shadow(0 6px 5px rgba(59, 38, 25, 0.2)); transition: transform 0.2s; cursor: pointer; }
+.ic-scrap:nth-child(3n + 2) { margin-top: 16px; --ic-tilt: 1.1deg; }
+.ic-scrap:nth-child(3n) { margin-top: 6px; --ic-tilt: -0.5deg; }
+.ic-scrap:nth-child(4n + 1) { --ic-tilt: -1.4deg; }
+.ic-scrap:hover, .ic-scrap:focus-visible, .ic-scrap:focus-within { transform: rotate(0) translateY(-4px); z-index: 2; }
+.ic-scrap:focus-visible { outline: 2px dashed var(--ic-rose); outline-offset: 6px; }
+.ic-paper { position: relative; padding: 16px 14px 20px; background: var(--ic-scrap); clip-path: var(--ic-tear-a); }
+.ic-scrap:nth-child(3n + 2) .ic-paper { clip-path: var(--ic-tear-b); }
+.ic-scrap:nth-child(3n) .ic-paper { clip-path: var(--ic-tear-c); }
+
+.ic-tape {
+  position: absolute; top: -12px; left: 50%; z-index: 3; min-width: 92px; max-width: 80%; height: 24px; padding: 0 14px;
+  translate: -50% 0; transform: rotate(-3deg); background: #f5dc8c; opacity: 0.92;
+  clip-path: polygon(0 0, 100% 0, 97% 25%, 100% 50%, 97% 75%, 100% 100%, 0 100%, 3% 75%, 0 50%, 3% 25%);
+}
+.ic-scrap:nth-child(even) .ic-tape { transform: rotate(4deg); }
+.ic-tape b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; font: 700 16px/24px var(--ic-hand); color: rgba(59, 38, 25, 0.78); }
+.ic-tape-sage { background: #cfe2c0; } .ic-tape-butter { background: #f5dc8c; } .ic-tape-peach { background: #f5c9a6; }
+.ic-tape-rose { background: #eebdc2; } .ic-tape-lilac { background: #d9cdee; }
+
+.ic-pic { position: relative; height: 118px; overflow: hidden; background: #f6e6c6; clip-path: var(--ic-tear-c); }
+.ic-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ic-pic-empty { position: absolute; inset: 0; display: grid; place-items: center; color: #b59a7c; }
+.ic-recipe { position: absolute; left: 6px; bottom: 8px; padding: 1px 7px; background: var(--ic-cocoa); color: #fdf1de; font: 600 11px var(--ic-sans); }
+
+.ic-stamp {
+  position: absolute; top: 108px; right: 8px; z-index: 2; transform: rotate(-5deg); padding: 1px 9px;
+  border: 2px solid currentColor; background: rgba(255, 254, 251, 0.92); color: var(--ic-sage); font: 700 19px/1.2 var(--ic-hand);
+}
+.ic-stamp.low-stock, .ic-stamp.out-of-stock { color: var(--ic-danger); }
+.ic-stamp.over-maximum { color: #6b4fa0; }
+
+.ic-name { margin: 18px 2px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 20px/1.25 var(--ic-serif); color: var(--ic-cocoa); }
+.ic-price { margin: 4px 2px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 12.5px var(--ic-sans); color: var(--ic-muted); }
+
+.ic-count { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 14px 2px 0; }
+.ic-count strong { font: 700 38px/1 var(--ic-hand); color: var(--ic-cocoa); font-variant-numeric: tabular-nums; }
+.ic-count strong small { margin-left: 4px; font: 600 20px var(--ic-hand); color: var(--ic-amber); }
+.ic-count em { font: 600 20px/1 var(--ic-hand); font-style: normal; color: var(--ic-amber); text-align: right; }
+.ic-count em small { display: block; margin-top: 3px; font: 500 12px var(--ic-sans); color: var(--ic-muted); }
+
+.ic-gauge { position: relative; height: 11px; margin: 8px 2px 0; border: 1.5px dashed var(--ic-dash); background: rgba(255, 250, 242, 0.9); }
+.ic-gauge i { position: absolute; inset: 0 auto 0 0; background: var(--ic-sage); transition: width 0.3s ease; }
+.ic-gauge.health-moderate i { background: #9aa04a; }
+.ic-gauge.health-low i { background: repeating-linear-gradient(135deg, var(--ic-honey) 0 4px, #efb866 4px 8px); }
+.ic-gauge.health-critical i { background: repeating-linear-gradient(135deg, var(--ic-margin) 0 4px, var(--ic-rose) 4px 8px); }
+.ic-gauge.health-over i { background: repeating-linear-gradient(135deg, #d9cdee 0 4px, #9a82cc 4px 8px); }
+.ic-gauge.no-maximum { background: repeating-linear-gradient(135deg, #eadfcd 0 6px, #f4ead9 6px 12px); }
+
+.ic-acts { display: flex; align-items: center; gap: 6px; margin-top: 14px; }
+.ic-acts .ic-btn.is-main { flex: 1 1 auto; padding: 10px 10px; min-height: 40px; }
+.ic-ibtn {
+  position: relative; isolation: isolate; flex: none; width: 34px; height: 34px; display: grid; place-items: center; border: 0; background: none;
+  color: var(--ic-brown); cursor: pointer; filter: drop-shadow(0 1.5px 1px rgba(59, 38, 25, 0.28));
+}
+.ic-ibtn::before { content: ""; position: absolute; inset: 0; z-index: -1; background: #fbeed6; clip-path: var(--ic-tear-b); }
+.ic-ibtn:hover:not(:disabled)::before { background: var(--ic-honey); }
+.ic-ibtn:active:not(:disabled) { transform: translateY(1.5px); }
+.ic-ibtn.warn { color: var(--ic-danger); }
+.ic-ibtn:disabled { opacity: 0.4; cursor: not-allowed; }
+.ic-btn:focus-visible, .ic-ibtn:focus-visible, .ic-tab:focus-visible { outline: 2px dashed var(--ic-rose); outline-offset: 3px; }
+
+/* ---------- Sticky notes: original colors and center pin, with a shredded bottom edge ----------
+   The paper is a ::before layer so clip-path can shred it without cutting off the pin.
+   The note carries a drop-shadow, which follows the shredded shape. */
+.admin-inventory-main .nb-note {
+  isolation: isolate;
+  padding-bottom: 30px;
+  background: transparent;
+  border-radius: 0;
+  box-shadow: none;
+  filter: drop-shadow(0 8px 5px rgba(59, 38, 25, 0.3));
+}
+.admin-inventory-main .nb-note::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--ic-sticky, #f7e6ad);
+  clip-path: polygon(0 0, 100% 0,
+    100% calc(100% - 8px), 91% calc(100% - 8px), 91% calc(100% - 22px), 82% calc(100% - 22px), 82% calc(100% - 12px), 70% calc(100% - 12px),
+    70% calc(100% - 28px), 61% calc(100% - 28px), 61% calc(100% - 5px), 52% calc(100% - 5px), 52% calc(100% - 20px), 43% calc(100% - 20px),
+    43% calc(100% - 10px), 33% calc(100% - 10px), 33% calc(100% - 26px), 24% calc(100% - 26px), 24% calc(100% - 14px), 13% calc(100% - 14px),
+    13% calc(100% - 4px), 0 calc(100% - 4px));
+}
+.admin-inventory-main .nb-note:nth-of-type(even)::before {
+  clip-path: polygon(0 0, 100% 0,
+    100% calc(100% - 20px), 90% calc(100% - 20px), 90% calc(100% - 6px), 79% calc(100% - 6px), 79% calc(100% - 24px), 68% calc(100% - 24px),
+    68% calc(100% - 12px), 58% calc(100% - 12px), 58% calc(100% - 28px), 47% calc(100% - 28px), 47% calc(100% - 8px), 36% calc(100% - 8px),
+    36% calc(100% - 18px), 26% calc(100% - 18px), 26% calc(100% - 4px), 14% calc(100% - 4px), 14% calc(100% - 22px), 0 calc(100% - 22px));
+}
+.admin-inventory-main .nb-note-butter { --ic-sticky: #f7e6ad; background: transparent; }
+.admin-inventory-main .nb-note-sage { --ic-sticky: #dfe9cf; background: transparent; }
+.admin-inventory-main .nb-note-peach { --ic-sticky: #f7d8c0; background: transparent; }
+.admin-inventory-main .nb-note-rose { --ic-sticky: #efd3d3; background: transparent; }
+
+/* ---------- A little life for the scraps (transform / opacity only, so it stays light) ---------- */
+
+/* Fit all six buttons in one row (Archive was getting clipped) */
+.ic-acts { gap: 4px; }
+.ic-acts .ic-btn.is-main { padding: 8px 8px; gap: 5px; font-size: 13px; }
+.ic-ibtn { width: 29px; height: 32px; }
+
+/* Paper: soft gradient, faint speckle, and a curled bottom-right corner */
+.ic-paper {
+  background:
+    radial-gradient(rgba(139, 94, 60, 0.05) 1px, transparent 1.4px) 0 0 / 9px 9px,
+    linear-gradient(165deg, #fffefb 0%, #fff8ec 100%);
+}
+.ic-paper::after {
+  content: ""; position: absolute; right: 0; bottom: 0; width: 34px; height: 34px; pointer-events: none;
+  background: linear-gradient(135deg, transparent 50%, rgba(139, 94, 60, 0.13) 50%, rgba(255, 255, 255, 0.7) 100%);
+}
+
+/* Photo: glossy corner shine and a soft vignette, like a printed snapshot */
+.ic-pic::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background:
+    linear-gradient(125deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0) 38%),
+    radial-gradient(ellipse at center, transparent 58%, rgba(59, 38, 25, 0.2) 100%);
+}
+
+/* Tape: a glossy stripe so it reads as shiny washi */
+.ic-tape { background-image: linear-gradient(100deg, transparent 20%, rgba(255, 255, 255, 0.4) 34%, transparent 48%); }
+
+/* Quantity gets a honey highlighter swipe */
+.ic-count strong { background: linear-gradient(transparent 62%, rgba(248, 217, 138, 0.7) 62%, rgba(248, 217, 138, 0.7) 90%, transparent 90%); padding: 0 4px; margin-left: -4px; }
+
+/* Gauge: a lighter top edge on the fill and a small round tip */
+.ic-gauge i { box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.28); }
+.ic-gauge i::after { content: ""; position: absolute; right: -3px; top: -3px; bottom: -3px; width: 3px; background: var(--ic-cocoa); opacity: 0.55; }
+
+/* Stamp thumps down when the scrap is hovered */
+.ic-stamp { transition: transform 0.18s ease; box-shadow: 1px 1px 0 rgba(59, 38, 25, 0.12); }
+.ic-scrap:hover .ic-stamp, .ic-scrap:focus-within .ic-stamp { transform: rotate(-8deg) scale(1.08); }
+
+/* Hover: a deeper paper shadow and a tape that sways */
+.ic-scrap:hover, .ic-scrap:focus-within { filter: drop-shadow(0 12px 9px rgba(59, 38, 25, 0.26)); }
+.ic-tape { transition: transform 0.25s ease; }
+.ic-scrap:hover .ic-tape { transform: rotate(1deg) translateY(-1px); }
+
+/* Buttons wiggle a little */
+.ic-btn:hover, .ic-ibtn:hover:not(:disabled) { transform: rotate(-1.5deg) translateY(-1px); }
+.ic-btn:active, .ic-ibtn:active:not(:disabled) { transform: translateY(2px); }
+.ic-ibtn { transition: transform 0.12s; }
+
+/* One entrance: scraps settle onto the page, one after another (first 8 only) */
+@keyframes ic-settle {
+  from { opacity: 0; transform: translateY(-14px) rotate(calc(var(--ic-tilt, -1deg) + 4deg)) scale(1.03); }
+  to { opacity: 1; transform: translateY(0) rotate(var(--ic-tilt, -1deg)) scale(1); }
+}
+.ic-scrap { animation: ic-settle 0.5s cubic-bezier(0.22, 1.2, 0.36, 1) backwards; }
+.ic-scrap:nth-child(2) { animation-delay: 0.05s; } .ic-scrap:nth-child(3) { animation-delay: 0.1s; }
+.ic-scrap:nth-child(4) { animation-delay: 0.15s; } .ic-scrap:nth-child(5) { animation-delay: 0.2s; }
+.ic-scrap:nth-child(6) { animation-delay: 0.25s; } .ic-scrap:nth-child(7) { animation-delay: 0.3s; }
+.ic-scrap:nth-child(n + 8) { animation-delay: 0.35s; }
+@media (prefers-reduced-motion: reduce) {
+  .ic-scrap { animation: none; }
+  .ic-tape, .ic-stamp, .ic-ibtn { transition: none; }
+  .ic-scrap:hover .ic-stamp, .ic-scrap:hover .ic-tape, .ic-btn:hover, .ic-ibtn:hover:not(:disabled) { transform: none; }
+}
+
+/* ---------- Narrow desktops ---------- */
+@media (max-width: 700px) {
+  .ic-filters, .ic-tabs, .admin-inventory-main .ic-head { margin-left: 36px; padding-left: 0; }
+  .ic-blank input, .ic-blank select { width: 100%; }
+  .ic-blank { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ic-scrap { transform: none !important; transition: none; }
+  .ic-btn, .ic-gauge i { transition: none; }
+}
