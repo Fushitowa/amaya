@@ -6,6 +6,7 @@ import { useAuth } from "../context/AuthContext.jsx";
 import { apiRequest } from "../utils/api.js";
 import { formatDateTime, peso } from "../utils/staffActivityFormatters.js";
 import { usePrefersReducedMotion } from "../utils/usePrefersReducedMotion.js";
+import { staleShiftDays, staleShiftMessage } from "../utils/staleShift.js";
 
 import "../assets/css/staff/staff-operations.css";
 
@@ -339,6 +340,12 @@ function StaffOperationsBar({ variant = "compact", darkMode = false }) {
             </span>
           </div>
 
+          {staleShiftDays(session) > 0 && (
+            <div className="sop-stale-warning" role="alert">
+              {staleShiftMessage(session)}
+            </div>
+          )}
+
           {notice && (
             <div style={{ padding: "8px 12px", borderRadius: "9px", background: "#f0fdf4", border: "1px solid #bbf7d0", color: "#166534", fontSize: "0.79rem", fontWeight: 600 }} role="status">
               {notice}
@@ -401,9 +408,9 @@ function StaffOperationsBar({ variant = "compact", darkMode = false }) {
         <div className="sop-compact">
           <button
             type="button"
-            className={`sop-chip-btn ${session ? "is-open" : "is-closed"}`}
+            className={`sop-chip-btn ${session ? (staleShiftDays(session) > 0 ? "is-stale" : "is-open") : "is-closed"}`}
             onClick={(e) => openModal(session ? "close-shift" : "open-shift", e)}
-            title={session ? `Shift #${session.id} (${session.terminalLabel}) open — click to close & count` : "Open cashier shift drawer"}
+            title={session ? (staleShiftDays(session) > 0 ? staleShiftMessage(session) : `Shift #${session.id} (${session.terminalLabel}) open — click to close & count`) : "Open cashier shift drawer"}
           >
             <span className="sop-dot" aria-hidden="true" />
             {session ? `Shift #${session.id}` : "Open Shift"}

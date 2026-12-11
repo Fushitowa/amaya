@@ -11,6 +11,7 @@ import {
 } from "../utils/ledgerService.js";
 import { parseStrictFiniteNumber } from "../utils/wasteMeasurement.js";
 import { computeExpectedCash, DRAWER_SPEND_FILTER_SQL, SESSION_DRAWER_SPEND_JOIN_SQL } from "../utils/drawerCash.js";
+import { assetsAsOfEndOfDay, isLateClose } from "../utils/shiftClosingFigures.js";
 import { DRAWER_DEFAULTS, normalizeDrawerThresholds } from "../../../shared/drawerThresholds.js";
 
 const router = Router();
@@ -467,13 +468,23 @@ router.post("/:id/close", requireAuth, requireRole("admin", "staff"), async (req
           WHERE coa.is_active = TRUE`
       );
       const accMap = new Map(coaRows.map((r) => [r.account_code, Number(r.balance || 0)]));
-      const liquid = round2((accMap.get("1010") || 0) + (accMap.get("1020") || 0) + (accMap.get("1030") || 0) + (accMap.get("1040") || 0));
-      const equipment = round2((accMap.get("1510") || 0) - (accMap.get("1520") || 0));
+      let liquid = round2((accMap.get("1010") || 0) + (accMap.get("1020") || 0) + (accMap.get("1030") || 0) + (accMap.get("1040") || 0));
+      let equipment = round2((accMap.get("1510") || 0) - (accMap.get("1520") || 0));
 
       const [[invRow]] = await connection.query(
         "SELECT COALESCE(SUM(quantity * unit_cost), 0.00) AS inv_val FROM inventory_items WHERE is_archived = FALSE"
       );
-      const inventoryVal = round2(invRow?.inv_val || 0);
+      let inventoryVal = round2(invRow?.inv_val || 0);
+
+      // A shift closed on a LATER day (forgotten overnight, or for days) must not take that later day's cash and
+      // stock as its closing: those belong to later trading. Record the figures as they stood at the end of the
+      // shift's own day instead.
+      if (isLateClose(sessionBusinessDate, getManilaDateString())) {
+        const asOf = await assetsAsOfEndOfDay(connection, sessionBusinessDate);
+        liquid = asOf.liquid;
+        equipment = asOf.equipment;
+        inventoryVal = asOf.inventory;
+      }
       const totalClosingAssets = round2(liquid + inventoryVal + equipment);
       const openingTotal = Number(existingSnapshot.opening_total_assets || 0);
       const delta = round2(totalClosingAssets - openingTotal);

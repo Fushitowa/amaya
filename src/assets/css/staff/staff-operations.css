@@ -32,6 +32,22 @@
   color: #166534;
 }
 
+.sop-chip-btn.is-stale {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #991b1b;
+}
+
+.sop-stale-warning {
+  padding: 8px 12px;
+  border-radius: 9px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+  font-size: 0.79rem;
+  font-weight: 700;
+}
+
 .sop-chip-btn.is-closed {
   background: #fffbeb;
   border-color: #fde68a;
