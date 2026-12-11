@@ -1,31 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { figuresFromLedgerBalances, isLateClose, stockValueAsOf } from "../api/src/utils/shiftClosingFigures.js";
 import { staleShiftDays, staleShiftMessage } from "../src/utils/staleShift.js";
-
-describe("Late shift close keeps its own day's figures", () => {
-  it("only a later Manila day counts as a late close", () => {
-    assert.equal(isLateClose("2026-12-02", "2026-12-11"), true);
-    assert.equal(isLateClose("2026-12-11", "2026-12-11"), false);
-    assert.equal(isLateClose("", "2026-12-11"), false);
-  });
-
-  it("walks stock back through the movements recorded after that day", () => {
-    const items = [
-      { id: 1, quantity: 20, unit_cost: 2.5 }, // 20 now, 12 were used since: 32 then
-      { id: 2, quantity: 0, unit_cost: 10 }, // 5 were added since: -5 clamps to 0
-      { id: 3, quantity: 4, unit_cost: 1 }, // no later movements
-    ];
-    const later = new Map([[1, -12], [2, 5]]);
-    assert.equal(stockValueAsOf(items, later), 84); // 32*2.5 + 0 + 4
-  });
-
-  it("adds up cash accounts and treats the contra equipment account as negative", () => {
-    const balances = new Map([["1010", 1005], ["1020", 90], ["1510", 5000], ["1520", -250]]);
-    assert.deepEqual(figuresFromLedgerBalances(balances), { liquid: 1095, equipment: 4750 });
-    assert.deepEqual(figuresFromLedgerBalances(new Map()), { liquid: 0, equipment: 0 });
-  });
-});
 
 describe("Stale open-shift warning", () => {
   const now = new Date("2026-12-11T08:00:00Z"); // 4 PM Dec 11, Manila

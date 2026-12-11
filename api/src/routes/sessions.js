@@ -11,8 +11,8 @@ import {
 } from "../utils/ledgerService.js";
 import { parseStrictFiniteNumber } from "../utils/wasteMeasurement.js";
 import { computeExpectedCash, DRAWER_SPEND_FILTER_SQL, SESSION_DRAWER_SPEND_JOIN_SQL } from "../utils/drawerCash.js";
-import { assetsAsOfEndOfDay, isLateClose } from "../utils/shiftClosingFigures.js";
 import { DRAWER_DEFAULTS, normalizeDrawerThresholds } from "../../../shared/drawerThresholds.js";
+import { getAssetTotalsAsOf, nextDateOnly } from "../services/financesReportService.js";
 
 const router = Router();
 
@@ -461,29 +461,32 @@ router.post("/:id/close", requireAuth, requireRole("admin", "staff"), async (req
       );
       const nextSnapStatus = Number(openSiblings?.open_count || 0) === 0 ? "closed" : "open";
 
-      const [coaRows] = await connection.query(
-        `SELECT coa.account_code, COALESCE(v.current_balance, 0.00) AS balance
-           FROM chart_of_accounts coa
-           LEFT JOIN view_account_balances v ON v.id = coa.id
-          WHERE coa.is_active = TRUE`
-      );
-      const accMap = new Map(coaRows.map((r) => [r.account_code, Number(r.balance || 0)]));
-      let liquid = round2((accMap.get("1010") || 0) + (accMap.get("1020") || 0) + (accMap.get("1030") || 0) + (accMap.get("1040") || 0));
-      let equipment = round2((accMap.get("1510") || 0) - (accMap.get("1520") || 0));
-
-      const [[invRow]] = await connection.query(
-        "SELECT COALESCE(SUM(quantity * unit_cost), 0.00) AS inv_val FROM inventory_items WHERE is_archived = FALSE"
-      );
-      let inventoryVal = round2(invRow?.inv_val || 0);
-
-      // A shift closed on a LATER day (forgotten overnight, or for days) must not take that later day's cash and
-      // stock as its closing: those belong to later trading. Record the figures as they stood at the end of the
-      // shift's own day instead.
-      if (isLateClose(sessionBusinessDate, getManilaDateString())) {
-        const asOf = await assetsAsOfEndOfDay(connection, sessionBusinessDate);
+      let liquid;
+      let equipment;
+      let inventoryVal;
+      if (sessionBusinessDate < getManilaDateString()) {
+        // The shift is closed on a later day than it opened. Today's live balances would carry every
+        // later restock, top-up and sale into that day's closing value, so read the books as they
+        // stood at the end of the shift's own day instead (1050 follows the Inventory page).
+        const asOf = await getAssetTotalsAsOf(connection, `${nextDateOnly(sessionBusinessDate)} 00:00:00`);
         liquid = asOf.liquid;
         equipment = asOf.equipment;
         inventoryVal = asOf.inventory;
+      } else {
+        const [coaRows] = await connection.query(
+          `SELECT coa.account_code, COALESCE(v.current_balance, 0.00) AS balance
+             FROM chart_of_accounts coa
+             LEFT JOIN view_account_balances v ON v.id = coa.id
+            WHERE coa.is_active = TRUE`
+        );
+        const accMap = new Map(coaRows.map((r) => [r.account_code, Number(r.balance || 0)]));
+        liquid = round2((accMap.get("1010") || 0) + (accMap.get("1020") || 0) + (accMap.get("1030") || 0) + (accMap.get("1040") || 0));
+        equipment = round2((accMap.get("1510") || 0) - (accMap.get("1520") || 0));
+
+        const [[invRow]] = await connection.query(
+          "SELECT COALESCE(SUM(quantity * unit_cost), 0.00) AS inv_val FROM inventory_items WHERE is_archived = FALSE"
+        );
+        inventoryVal = round2(invRow?.inv_val || 0);
       }
       const totalClosingAssets = round2(liquid + inventoryVal + equipment);
       const openingTotal = Number(existingSnapshot.opening_total_assets || 0);
