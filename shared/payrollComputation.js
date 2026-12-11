@@ -109,9 +109,13 @@ export function withholdingSemiMonthly(taxable, rates) {
  * @param {number} [input.hoursWorked]    hourly staff
  * @param {number} [input.daysAbsent]     monthly staff: unpaid absences in the cut-off
  * @param {number} [input.otHours]        hours beyond 8 a day
- * @param {"per_cutoff"|"monthly"} [input.contributionSplit]
+ * @param {"per_cutoff"|"monthly"|"none"} [input.contributionSplit]
  *        per_cutoff (default): half of each monthly contribution every cut-off.
  *        monthly: nothing in the 1st cut-off; the whole month in the 2nd, on both cut-offs' pay.
+ *        none: no SSS / PhilHealth / Pag-IBIG at all (owner has deductions switched off).
+ * @param {boolean} [input.hasSss] @param {boolean} [input.hasPhilhealth] @param {boolean} [input.hasPagibig]
+ *        false when the employee has no such ID on file: that contribution is skipped.
+ * @param {boolean} [input.accrueThirteenthMonth] false = no 13th month accrual (default true).
  * @param {object} [input.firstCutoff] monthly split, 2nd cut-off: the same employee's 1st cut-off line
  *        ({ grossPay, sssEe, philhealthEe, pagibigEe, sssEr, ecEr, philhealthEr, pagibigEr }). The 2nd
  *        cut-off takes the month's total less whatever the 1st cut-off already took.
@@ -161,16 +165,21 @@ export function computePayrollLine(input) {
   // then half is deducted now (the other half in the other cut-off of the month).
   // monthly: the 1st cut-off deducts nothing; the 2nd deducts the month's total, worked out on the
   // month's actual pay (both cut-offs), less anything the 1st cut-off already deducted.
-  const split = input.contributionSplit === "monthly" ? "monthly" : "per_cutoff";
+  // "none": the owner turned contribution deductions off, so nothing is taken from pay or owed by the employer.
+  const split = input.contributionSplit === "monthly" ? "monthly" : input.contributionSplit === "none" ? "none" : "per_cutoff";
   const isSecondCutoff = Number(String(input.periodStart).slice(8, 10)) > 15;
   const first = input.firstCutoff || {};
   const monthlyCompensation = split === "monthly"
     ? grossPay + Math.max(0, Number(first.grossPay || 0))
     : grossPay * 2;
-  const sss = sssMonthly(monthlyCompensation, rates);
-  const philhealth = philhealthMonthly(monthlyCompensation, rates);
-  const pagibig = pagibigMonthly(monthlyCompensation, rates);
+  // A contribution is only taken when the owner has them switched on AND the employee has that ID on file
+  // (hasSss / hasPhilhealth / hasPagibig default to true when the caller does not say).
+  const applies = (flag) => split !== "none" && flag !== false;
+  const sss = applies(input.hasSss) ? sssMonthly(monthlyCompensation, rates) : { ee: 0, er: 0, ec: 0 };
+  const philhealth = applies(input.hasPhilhealth) ? philhealthMonthly(monthlyCompensation, rates) : { ee: 0, er: 0 };
+  const pagibig = applies(input.hasPagibig) ? pagibigMonthly(monthlyCompensation, rates) : { ee: 0, er: 0 };
   const share = (monthly, key) => {
+    if (split === "none") return 0;
     if (split === "per_cutoff") return round2(monthly / 2);
     if (!isSecondCutoff) return 0;
     return Math.max(0, round2(monthly - Number(first[key] || 0)));
@@ -207,7 +216,8 @@ export function computePayrollLine(input) {
     pagibigEr,
     employerContributions: round2(sssEr + ecEr + philhealthEr + pagibigEr),
     // 13th month (PD 851) = basic pay earned ÷ 12; overtime is not included.
-    thirteenthMonthAccrual: round2(basicPay / 12),
+    // Optional: the owner can switch the accrual off (accrueThirteenthMonth: false).
+    thirteenthMonthAccrual: input.accrueThirteenthMonth === false ? 0 : round2(basicPay / 12),
     prorationNote,
   };
 }

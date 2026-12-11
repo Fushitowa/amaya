@@ -279,7 +279,7 @@ function RunDetail({ runId, headers, onBack, onDeleted }) {
           <div className="ec-hero-copy">
             <h2>Payroll {periodLabel(run)}</h2>
             <p>{draft ? "Check each person's days and hours, then approve." : approved ? "Approved and posted. Pay your staff below." : run.status === "paid" ? "Everyone is paid." : `Voided: ${run.voidReason || ""}`}</p>
-            <p className="ec-note"><span className={`pr-status tone-${STATUS[run.status].tone}`}>{STATUS[run.status].label}</span> Pay date {niceDate(run.payDate)}{run.rateTableYear ? ` · ${run.rateTableYear} contribution tables` : ""}{run.contributionSplit === "monthly" ? " · contributions deducted monthly (2nd cut-off)" : " · contributions split half per cut-off"}{run.approvedBy ? ` · approved by ${run.approvedBy}` : ""}</p>
+            <p className="ec-note"><span className={`pr-status tone-${STATUS[run.status].tone}`}>{STATUS[run.status].label}</span> Pay date {niceDate(run.payDate)}{run.rateTableYear ? ` · ${run.rateTableYear} contribution tables` : ""}{run.contributionSplit === "none" ? " · no SSS / PhilHealth / Pag-IBIG deducted" : run.contributionSplit === "monthly" ? " · contributions deducted monthly (2nd cut-off)" : " · contributions split half per cut-off"}{run.approvedBy ? ` · approved by ${run.approvedBy}` : ""}</p>
           </div>
           <div className="sr-hero-actions">
             {draft && <button type="button" className="ec-btn" disabled={busy} onClick={() => act("/refresh-attendance")}><CalendarCheck size={14} aria-hidden="true" /> Refresh days from attendance</button>}

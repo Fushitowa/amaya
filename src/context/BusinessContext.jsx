@@ -79,6 +79,7 @@ function normalizeBusinessSettings(saved, isAdmin = false) {
     // Labor / utilities / occupancy targets and payroll options are owner-only.
     ...Object.fromEntries(Object.keys(COST_TARGETS).map((key) => [key, isAdmin ? normalizeCostTarget(key, source[key]) : null])),
     contributionSplit: isAdmin ? normalizeContributionSplit(source.contributionSplit) : null,
+    accrueThirteenthMonth: isAdmin ? source.accrueThirteenthMonth !== false : null,
     lowStockThresholdPercent: normalizeInt(source.lowStockThresholdPercent, defaultBusinessSettings.lowStockThresholdPercent, 5, 90),
     criticalStockThresholdPercent: normalizeInt(source.criticalStockThresholdPercent, defaultBusinessSettings.criticalStockThresholdPercent, 1, 85),
     inactivityAlertDays: normalizeInt(source.inactivityAlertDays, defaultBusinessSettings.inactivityAlertDays, 1, 365),

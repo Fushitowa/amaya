@@ -63,7 +63,9 @@ describe("Payroll runs post to the ledger (payroll plan P2.2–P2.8)", () => {
   const api = (path, options = {}) => server.requestJson(`/api/payroll${path}`, { token: admin.token, headers: pin(), ...options });
 
   async function addEmployee(body) {
-    const res = await api("/employees", { method: "POST", body: { position: "Crew", employmentStatus: "regular", dailyDivisor: 313, ...body, fullName: makeUniqueTag(body.fullName) } });
+    const res = await api("/employees", { method: "POST", body: { position: "Crew", employmentStatus: "regular", dailyDivisor: 313,
+      // Contributions are only deducted for staff with the ID on file, so give the test staff their numbers.
+      governmentIds: { sss: "3412345678", philhealth: "123456789012", pagibig: "123456789012" }, ...body, fullName: makeUniqueTag(body.fullName) } });
     assert.equal(res.status, 201, JSON.stringify(res.data));
     employeeIds.push(res.data.employee.id);
     return res.data.employee;

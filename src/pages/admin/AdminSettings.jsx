@@ -393,6 +393,7 @@ function AdminSettings() {
 				...settingsWithoutDrafts,
 				...costTargetPayload,
 				contributionSplit: normalizeContributionSplit(settings.contributionSplit),
+				accrueThirteenthMonth: settings.accrueThirteenthMonth !== false,
 				targetFoodCost: normalizedFoodCost,
 				isTemporarilyClosed: Boolean(settings.isTemporarilyClosed),
 				lowStockThresholdPercent: lowThreshold,
@@ -841,12 +842,19 @@ function AdminSettings() {
 
 										<div className="st-group">
 											<h3>Payroll</h3>
-											<SettingRow id="settings-contribution-split" label="SSS, PhilHealth and Pag-IBIG deduction" description="When each month's employee share is taken from pay. Applies to new and draft payroll runs only.">
+											<SettingRow id="settings-contribution-split" label="SSS, PhilHealth and Pag-IBIG deduction" description="When each month's employee share is taken from pay, or turn it off if staff are not enrolled yet. A contribution is also skipped for any employee with no ID number on file. Applies to new and draft payroll runs only.">
 												<select id="settings-contribution-split" className="st-select" value={normalizeContributionSplit(settings.contributionSplit)} onChange={(e) => setRuleField("contributionSplit", e.target.value)}>
 													<option value="per_cutoff">Half each cut-off (1–15 and 16–end)</option>
 													<option value="monthly">Whole month in the 2nd cut-off</option>
+													<option value="none">Don't deduct (not enrolled yet)</option>
 												</select>
 											</SettingRow>
+											<SettingToggle
+												label="Accrue 13th month pay"
+												description="Sets aside one twelfth of basic pay each cut-off. Turn off if you do not want it added to payroll yet. Applies to new and draft payroll runs only."
+												enabled={settings.accrueThirteenthMonth !== false}
+												onToggle={() => setRuleField("accrueThirteenthMonth", settings.accrueThirteenthMonth === false)}
+											/>
 										</div>
 
 										<div className="st-group">

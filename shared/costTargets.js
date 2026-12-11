@@ -12,7 +12,7 @@ export const COST_TARGETS = Object.freeze({
 // Prime cost (COGS + labor) at or under 60% of sales leaves room for profit (Toast / NRA).
 export const PRIME_COST_GOAL = 0.60;
 
-export const CONTRIBUTION_SPLITS = Object.freeze(["per_cutoff", "monthly"]);
+export const CONTRIBUTION_SPLITS = Object.freeze(["per_cutoff", "monthly", "none"]);
 
 /** Ratio within the target's bounds, or the fallback when missing or out of range. */
 export function normalizeCostTarget(key, value) {
@@ -25,5 +25,5 @@ export function normalizeCostTarget(key, value) {
 }
 
 export function normalizeContributionSplit(value) {
-  return value === "monthly" ? "monthly" : "per_cutoff";
+  return value === "monthly" || value === "none" ? value : "per_cutoff";
 }

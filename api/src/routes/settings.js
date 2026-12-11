@@ -33,6 +33,7 @@ export const DEFAULT_BUSINESS_SETTINGS = {
   targetOccupancyCost: COST_TARGETS.targetOccupancyCost.fallback,
   payrollFrequency: "semi_monthly",
   contributionSplit: "per_cutoff",
+  accrueThirteenthMonth: true,
   lowStockThresholdPercent: 40,
   criticalStockThresholdPercent: 20,
   inactivityAlertDays: 30,
@@ -132,6 +133,7 @@ function mapSettings(row, role = null) {
     }
     mapped.payrollFrequency = "semi_monthly";
     mapped.contributionSplit = normalizeContributionSplit(row?.contribution_split);
+    mapped.accrueThirteenthMonth = row ? Boolean(row.accrue_thirteenth_month ?? 1) : DEFAULT_BUSINESS_SETTINGS.accrueThirteenthMonth;
     mapped.inactivityAlertDays = Number(row?.inactivity_alert_days ?? DEFAULT_BUSINESS_SETTINGS.inactivityAlertDays);
     mapped.archiveRetentionDays = Number(row?.archive_retention_days ?? DEFAULT_BUSINESS_SETTINGS.archiveRetentionDays);
     mapped.maxInventoryAdjustmentPct = Number(row?.max_inventory_adjustment_pct ?? DEFAULT_BUSINESS_SETTINGS.maxInventoryAdjustmentPct);
@@ -342,10 +344,11 @@ router.put("/", requireAuth, requireRole("admin"), async (request, response) => 
     let contributionSplit = current.contributionSplit;
     if (body.contributionSplit !== undefined) {
       if (!CONTRIBUTION_SPLITS.includes(body.contributionSplit)) {
-        throw new Error("Contribution deduction must be 'per_cutoff' (half each cut-off) or 'monthly' (whole month in the 2nd cut-off).");
+        throw new Error("Contribution deduction must be 'per_cutoff' (half each cut-off), 'monthly' (whole month in the 2nd cut-off) or 'none' (not deducted).");
       }
       contributionSplit = body.contributionSplit;
     }
+    const accrueThirteenthMonth = parseBoolStrict(body.accrueThirteenthMonth, current.accrueThirteenthMonth, "13th month accrual toggle");
     if (body.payrollFrequency !== undefined && body.payrollFrequency !== "semi_monthly") {
       throw new Error("Only semi-monthly payroll (1–15 and 16–end of month) is supported.");
     }
@@ -353,6 +356,7 @@ router.put("/", requireAuth, requireRole("admin"), async (request, response) => 
     next = {
       costTargets,
       contributionSplit,
+      accrueThirteenthMonth,
       isTemporarilyClosed,
       lowStockThresholdPercent,
       criticalStockThresholdPercent,
@@ -448,13 +452,14 @@ router.put("/", requireAuth, requireRole("admin"), async (request, response) => 
   await pool.execute(
     `UPDATE business_settings
         SET target_labor_cost = ?, target_utilities_cost = ?, target_occupancy_cost = ?,
-            payroll_frequency = 'semi_monthly', contribution_split = ?
+            payroll_frequency = 'semi_monthly', contribution_split = ?, accrue_thirteenth_month = ?
       WHERE id = 1`,
     [
       next.costTargets.targetLaborCost,
       next.costTargets.targetUtilitiesCost,
       next.costTargets.targetOccupancyCost,
       next.contributionSplit,
+      next.accrueThirteenthMonth ? 1 : 0,
     ],
   );
   const [[row]] = await pool.execute("SELECT * FROM business_settings WHERE id = 1");

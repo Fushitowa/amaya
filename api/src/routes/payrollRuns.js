@@ -166,16 +166,18 @@ async function loadFirstCutoffLines(connection, month) {
   }]));
 }
 
+const hasId = (value) => Boolean(value && String(value).trim());
+
 /** Recompute every line of a run from its stored inputs and refresh the run totals. */
 async function recomputeRun(connection, run) {
   const periodStart = formatDbDateOnly(run.period_start);
   const periodEnd = formatDbDateOnly(run.period_end);
   const [lines] = await connection.execute(
-    `SELECT pl.*, e.start_date, e.end_date FROM payroll_lines pl JOIN employees e ON e.id = pl.employee_id WHERE pl.run_id = ?`,
+    `SELECT pl.*, e.start_date, e.end_date, e.sss_no, e.philhealth_no, e.pagibig_no FROM payroll_lines pl JOIN employees e ON e.id = pl.employee_id WHERE pl.run_id = ?`,
     [run.id],
   );
   // Drafts follow the current setting; approved runs are never recomputed, so they keep theirs.
-  const [[settingsRow]] = await connection.execute("SELECT contribution_split FROM business_settings WHERE id = 1");
+  const [[settingsRow]] = await connection.execute("SELECT contribution_split, accrue_thirteenth_month FROM business_settings WHERE id = 1");
   const contributionSplit = normalizeContributionSplit(settingsRow?.contribution_split);
   const firstCutoffLines = contributionSplit === "monthly" && Number(periodStart.slice(8, 10)) > 15
     ? await loadFirstCutoffLines(connection, periodStart.slice(0, 7))
@@ -184,6 +186,11 @@ async function recomputeRun(connection, run) {
     const result = computePayrollLine({
       ...lineInput(line, periodStart, periodEnd, line),
       contributionSplit,
+      accrueThirteenthMonth: settingsRow?.accrue_thirteenth_month === undefined ? true : Boolean(settingsRow.accrue_thirteenth_month),
+      // No ID on file = nothing to remit to, so that contribution is skipped for this employee.
+      hasSss: hasId(line.sss_no),
+      hasPhilhealth: hasId(line.philhealth_no),
+      hasPagibig: hasId(line.pagibig_no),
       firstCutoff: firstCutoffLines.get(Number(line.employee_id)),
     });
     await writeComputedLine(connection, line.id, result);

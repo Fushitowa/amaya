@@ -17,6 +17,34 @@ import { getPayrollRates } from "../shared/payrollRates.js";
 const rates = getPayrollRates("2026-03-15");
 const base = { periodStart: "2026-03-01", periodEnd: "2026-03-15", dailyDivisor: 313 };
 
+describe("Optional deductions", () => {
+  const monthly = { ...base, payBasis: "monthly", rate: 17500 };
+
+  it("deducts nothing when the split is 'none'", () => {
+    const line = computePayrollLine({ ...monthly, contributionSplit: "none" });
+    assert.equal(line.contributionSplit, "none");
+    for (const key of ["sssEe", "philhealthEe", "pagibigEe", "sssEr", "ecEr", "philhealthEr", "pagibigEr", "employerContributions"]) {
+      assert.equal(line[key], 0, key);
+    }
+    assert.equal(line.netPay, line.grossPay - line.withholdingTax);
+  });
+
+  it("skips only the contribution whose ID is missing", () => {
+    const full = computePayrollLine(monthly);
+    const noSss = computePayrollLine({ ...monthly, hasSss: false, hasPagibig: false });
+    assert.equal(noSss.sssEe, 0);
+    assert.equal(noSss.ecEr, 0);
+    assert.equal(noSss.pagibigEe, 0);
+    assert.equal(noSss.philhealthEe, full.philhealthEe);
+    assert.ok(full.sssEe > 0 && full.pagibigEe > 0);
+  });
+
+  it("turns the 13th month accrual off on request, and keeps it on by default", () => {
+    assert.ok(computePayrollLine(monthly).thirteenthMonthAccrual > 0);
+    assert.equal(computePayrollLine({ ...monthly, accrueThirteenthMonth: false }).thirteenthMonthAccrual, 0);
+  });
+});
+
 describe("Payroll computation (payroll plan P2.1)", () => {
   it("finds the semi-monthly cut-off for any date", () => {
     assert.deepEqual(cutoffFor("2026-02-20"), { periodStart: "2026-02-16", periodEnd: "2026-02-28" });
