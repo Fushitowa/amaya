@@ -155,6 +155,105 @@ const RANGE_OPTIONS = [
 
 const STOCK_FILTERS = ["all", "attention", "healthy"];
 
+// Journal stock helpers: tape colour follows the category so a category always looks the same.
+const STOCK_TAPES = ["sage", "butter", "peach", "rose", "lilac"];
+const stockTapeFor = (category) => STOCK_TAPES[
+  [...String(category || "")].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % STOCK_TAPES.length
+];
+const stockQty = (value) => Number(Number(value || 0).toFixed(2)).toLocaleString();
+const stockGaugeTone = (item) => (item.healthTone === "available" ? "ok" : item.healthTone);
+const stockStampLabel = (item) => {
+  if (item.quantity <= 0) return "Out";
+  if (item.tone === "over") return "Over max";
+  if (item.healthTone === "critical") return "Almost out";
+  if (item.healthTone === "low") return "Low";
+  return "Check";
+};
+
+function StockGauge({ item }) {
+  const hasMax = item.maximumStock != null;
+  const width = hasMax ? Math.max(0, Math.min(100, item.capacityPercent ?? 0)) : 0;
+  const tone = stockGaugeTone(item);
+  const hatch = hasMax && (tone === "critical" || tone === "low" || tone === "over");
+  return (
+    <div
+      className={`rps-gauge tone-${tone}${hatch ? " is-hatch" : ""}${hasMax ? "" : " no-max"}`}
+      role={hasMax ? "progressbar" : undefined}
+      aria-label={hasMax ? `${item.item} fullness` : undefined}
+      aria-valuemin={hasMax ? 0 : undefined}
+      aria-valuemax={hasMax ? 100 : undefined}
+      aria-valuenow={hasMax ? item.reportedPercent ?? undefined : undefined}
+    >
+      {hasMax && <span style={{ width: `${width}%` }} />}
+    </div>
+  );
+}
+
+function StockScrap({ item, index }) {
+  const hasMax = item.maximumStock != null;
+  const label = stockStampLabel(item);
+  const toFill = hasMax && item.quantity < item.maximumStock ? item.maximumStock - item.quantity : 0;
+  const note = item.quantity <= 0
+    ? "none left"
+    : item.tone === "over" && hasMax
+      ? `${stockQty(item.quantity - item.maximumStock)} ${item.unit} more than the max`
+      : hasMax && item.reportedPercent != null
+        ? `${item.reportedPercent}% of the max`
+        : "no maximum set";
+  return (
+    <li
+      className="rps-scrap is-new"
+      style={{ "--i": Math.min(index, 8) }}
+      aria-label={`${item.item}: ${stockQty(item.quantity)} ${item.unit}, ${label}`}
+    >
+      <span className="rps-tape" style={{ "--tc": `var(--rps-tape-${stockTapeFor(item.category)})` }}><b>{item.category || "Other"}</b></span>
+      <div className="rps-paper">
+        <span className={`rps-stamp${item.tone === "over" ? " is-over" : ""}`}>{label}</span>
+        <p className="rps-sname">{item.item}</p>
+        <p className={`rps-qty${item.quantity <= 0 ? " is-out" : ""}`}><span>{stockQty(item.quantity)}</span><small>{item.unit}</small></p>
+        <p className="rps-note">
+          {note}
+          <small>
+            {hasMax ? `of ${stockQty(item.maximumStock)} max` : "no maximum set"}
+            {toFill > 0 ? ` · to reach max: ${stockQty(toFill)} ${item.unit}` : ""}
+          </small>
+        </p>
+        <StockGauge item={item} />
+      </div>
+    </li>
+  );
+}
+
+function StockListRow({ item, showCategory }) {
+  const hasMax = item.maximumStock != null;
+  return (
+    <li className={`tone-${item.healthTone}`}>
+      <span className="rps-li-name">{item.item}{showCategory && <small>{item.category || "Other"}</small>}</span>
+      <span className="rps-li-qty">{stockQty(item.quantity)}<small>{item.unit}</small></span>
+      <span className="rps-li-max">{hasMax ? `of ${stockQty(item.maximumStock)}` : "no maximum set"}</span>
+      <span className="rps-li-full">
+        <StockGauge item={item} />
+        <span className="rps-li-pct">{hasMax && item.reportedPercent != null ? `${item.reportedPercent}%` : ""}</span>
+      </span>
+    </li>
+  );
+}
+
+function StockTile({ item }) {
+  const hasMax = item.maximumStock != null;
+  return (
+    <li className={`tone-${item.healthTone}`}>
+      <div className="rps-t-name">{item.item}</div>
+      <p className="rps-t-qty">{stockQty(item.quantity)}<small>{item.unit}</small></p>
+      <p className="rps-t-sub">
+        {hasMax ? `of ${stockQty(item.maximumStock)} max` : "no maximum set"}
+        {hasMax && item.reportedPercent != null && <> · <b>{item.reportedPercent}%</b></>}
+      </p>
+      <StockGauge item={item} />
+    </li>
+  );
+}
+
 const ROSTER_FILTERS = [
   { key: "all", label: "Everyone" },
   { key: "with_sales", label: "Made sales" },
@@ -359,7 +458,8 @@ function AdminReport() {
 
   // Stock Section State
   const [stockFilter, setStockFilter] = useState("all");
-  const [stockSort, setStockSort] = useState("name");
+  const [stockSort, setStockSort] = useState("category");
+  const [stockView, setStockView] = useState("list");
 
   // Restock Requisition Notebook Modal
   const [restockModalOpen, setRestockModalOpen] = useState(false);
@@ -1143,6 +1243,19 @@ function AdminReport() {
     return [...filtered].sort(sorters[stockSort] || byName);
   }, [stockFilter, stockReport, stockSort]);
 
+  const stockAttention = useMemo(() => visibleStock.filter((item) => item.needsAttention), [visibleStock]);
+  const stockRest = useMemo(() => visibleStock.filter((item) => !item.needsAttention), [visibleStock]);
+  const stockGroups = useMemo(() => {
+    if (stockSort !== "category") return [{ name: null, items: stockRest }];
+    const groups = new Map();
+    stockRest.forEach((item) => {
+      const name = item.category || "Other";
+      if (!groups.has(name)) groups.set(name, []);
+      groups.get(name).push(item);
+    });
+    return [...groups.entries()].map(([name, items]) => ({ name, items }));
+  }, [stockRest, stockSort]);
+
   const insights = useMemo(() => {
     const notes = [];
     if (trend.best?.sales > 0) {
@@ -1310,6 +1423,9 @@ function AdminReport() {
 
   const ledgerOrders = Array.isArray(ordersState.data?.items) ? ordersState.data.items : [];
   const ledgerOrdersTotal = Number(ordersState.data?.total || 0);
+
+  const voidedLater = Array.isArray(incomeStatementSummary?.voidedLater) ? incomeStatementSummary.voidedLater : [];
+  const voidedEarlier = Array.isArray(incomeStatementSummary?.voidedFromEarlierDays) ? incomeStatementSummary.voidedFromEarlierDays : [];
 
   const periodTitle = rangeKey === "today"
     ? "Today's session"
@@ -1664,6 +1780,36 @@ function AdminReport() {
                             </dd>
                           </div>
                         </dl>
+
+                        {[
+                          { key: "earlier", list: voidedEarlier, title: "Voided from earlier days", dateText: (v) => `sold ${splitLedgerDate(v.orderedAt).day}, voided ${splitLedgerDate(v.voidedAt).day}`,
+                            note: (n) => `${n === 1 ? "This order was" : "These orders were"} sold before this period and voided in it, so the amount comes off this period's sales. Tap one to see what happened.` },
+                          { key: "later", list: voidedLater, title: "Voided later", dateText: (v) => `sold ${splitLedgerDate(v.orderedAt).day}, voided ${splitLedgerDate(v.voidedAt).day}`,
+                            note: (n) => `${n === 1 ? "This order was" : "These orders were"} sold in this period but voided afterwards. The sales above still include ${n === 1 ? "it" : "them"}; the void is counted on the day it happened. Tap one to see what happened.` },
+                        ].filter((group) => group.list.length > 0).map((group) => (
+                          <section key={group.key} className="rp-void-note" aria-label={group.title}>
+                            <h3>{group.title}</h3>
+                            <p>{group.note(group.list.length)}</p>
+                            <ul>
+                              {group.list.map((v) => (
+                                <li key={v.orderNumber}>
+                                  <button
+                                    type="button"
+                                    className="rp-void-row"
+                                    onClick={(e) => handleOpenOrderModal({ id: v.orderNumber }, e)}
+                                    title={v.reason ? `Reason: ${v.reason}` : "Open this order"}
+                                  >
+                                    <span className="rp-void-what">
+                                      <strong>Order #{v.orderNumber.split("-").pop()}</strong>
+                                      <small>{group.dateText(v)}</small>
+                                    </span>
+                                    <span className="rp-void-amt">−{peso(v.salesReversed)}</span>
+                                  </button>
+                                </li>
+                              ))}
+                            </ul>
+                          </section>
+                        ))}
 
                         <div className="rp-receipt-actions">
                           <button
@@ -2136,21 +2282,21 @@ function AdminReport() {
                 </section>
 
                 {/* ---------- Stock ---------- */}
-                <section id="rp-stock" className="rp-section" aria-labelledby="rp-stock-title">
+                <section id="rp-stock" className="rp-section rp-stock-sec" aria-labelledby="rp-stock-title">
                   <div className="nb-sheet-title">
                     <h2 id="rp-stock-title">Stock right now</h2>
                     <span className="nb-sheet-note">worth {peso(summary.inventoryAssetValue)}</span>
                   </div>
 
-                  <div className="rp-strip" aria-label="Stock summary">
-                    <div><span>Tracked</span><strong>{stockBreakdown.total}</strong></div>
-                    <div className="is-good" title="Not low, not out, and not above the maximum"><span>Healthy</span><strong>{stockBreakdown.healthy}</strong></div>
-                    <div className="is-bad" title="Low or out of stock"><span>Low or out</span><strong>{restockItems.length}</strong></div>
-                    <div className="is-over"><span>Above maximum</span><strong>{stockBreakdown.over}</strong></div>
-                    <div className="rp-strip-action">
+                  <div className="rps-sum" role="group" aria-label="Stock summary">
+                    <div className="rps-fig"><span>Tracked</span><strong>{stockBreakdown.total}</strong></div>
+                    <div className="rps-fig is-good" title="Not low, not out, and not above the maximum"><span>Healthy</span><strong>{stockBreakdown.healthy}</strong></div>
+                    <div className="rps-fig is-bad" title="Low or out of stock"><span>Low or out</span><strong>{restockItems.length}</strong></div>
+                    <div className="rps-fig is-over"><span>Above maximum</span><strong>{stockBreakdown.over}</strong></div>
+                    <div className="rps-sum-act">
                       <button
                         type="button"
-                        className="nb-btn nb-btn-primary"
+                        className="rps-btn"
                         onClick={(e) => {
                           restockTriggerRef.current = e.currentTarget;
                           setRestockNotice("");
@@ -2161,104 +2307,136 @@ function AdminReport() {
                       >
                         <ClipboardList size={15} aria-hidden="true" />
                         Restock list
-                        <span className="rp-count">{restockItems.length}</span>
+                        <span className="n">{restockItems.length}</span>
                       </button>
                     </div>
                   </div>
 
-                  <div className="rp-controls">
-                    <div className="rp-pills" role="tablist" aria-label="Filter stock">
-                      {STOCK_FILTERS.map((filter) => {
-                        const count = filter === "all"
-                          ? stockBreakdown.total
-                          : filter === "attention"
-                            ? stockBreakdown.attention
-                            : stockBreakdown.healthy;
-                        return (
-                          <button
-                            key={filter}
-                            type="button"
-                            role="tab"
-                            aria-selected={filter === stockFilter}
-                            className={`rp-pill${filter === stockFilter ? " is-active" : ""}`}
-                            onClick={() => setStockFilter(filter)}
-                          >
-                            {filter === "all" ? "All items" : filter === "attention" ? "Needs attention" : "Healthy"}
-                            <span>{count}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <label className="nb-field nb-sort">
-                      <span className="rp-field-label">Sort</span>
-                      <select value={stockSort} onChange={(event) => setStockSort(event.target.value)} aria-label="Sort stock">
-                        <option value="name">Item name</option>
-                        <option value="category">Category</option>
-                        <option value="low">Fullness: low to high</option>
-                        <option value="high">Fullness: high to low</option>
-                        <option value="status">Needs attention first</option>
+                  <div className="rps-tabs" role="tablist" aria-label="Filter stock">
+                    {STOCK_FILTERS.map((filter) => {
+                      const count = filter === "all"
+                        ? stockBreakdown.total
+                        : filter === "attention"
+                          ? stockBreakdown.attention
+                          : stockBreakdown.healthy;
+                      return (
+                        <button
+                          key={filter}
+                          type="button"
+                          role="tab"
+                          aria-selected={filter === stockFilter}
+                          className="rps-tab"
+                          onClick={() => setStockFilter(filter)}
+                        >
+                          {filter === "all" ? "All items" : filter === "attention" ? "Needs attention" : "Healthy"}
+                          <b>{count}</b>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="rps-tools">
+                    <div className="rps-blank">
+                      <label htmlFor="rp-stock-sort">sorted by</label>
+                      <select id="rp-stock-sort" value={stockSort} onChange={(event) => setStockSort(event.target.value)}>
+                        <option value="category">category</option>
+                        <option value="name">item name</option>
+                        <option value="low">emptiest first</option>
+                        <option value="high">fullest first</option>
                       </select>
-                    </label>
+                    </div>
+                    <p className="rps-key" aria-label="How to read the line under each item">
+                      <b className="rps-key-lead">the line shows how full it is:</b>
+                      <span style={{ "--c": "var(--rps-g-critical)" }}><i className="hatch" />20% or less</span>
+                      <span style={{ "--c": "var(--rps-g-low)" }}><i className="hatch" />40% or less</span>
+                      <span style={{ "--c": "var(--rps-g-moderate)" }}><i />70% or less</span>
+                      <span style={{ "--c": "var(--rps-g-ok)" }}><i />above 70%</span>
+                    </p>
                   </div>
 
                   {inventoryLoading && inventory.length === 0 ? (
                     <div className="nb-empty" role="status"><Package size={24} aria-hidden="true" /><strong>Loading stock</strong><span>Getting the latest quantities.</span></div>
                   ) : inventoryError && inventory.length === 0 ? (
                     <div className="nb-empty" role="alert"><AlertTriangle size={24} aria-hidden="true" /><strong>Stock couldn’t load</strong><span>{inventoryError}</span></div>
-                  ) : visibleStock.length ? (
-                    <>
-                      <p className="rp-legend" aria-hidden="true">
-                        Bar shows how full each item is compared to its maximum:
-                        <i className="health-critical" /> 20% or less
-                        <i className="health-low" /> 40% or less
-                        <i className="health-moderate" /> 70% or less
-                        <i className="health-available" /> above 70%
-                      </p>
-                      <ul className="rp-stock-grid" key={`stock-${stockFilter}-${stockSort}`}>
-                        {visibleStock.map((item) => {
-                          const hasMax = item.maximumStock != null;
-                          const barWidth = hasMax ? Math.max(0, Math.min(100, item.capacityPercent ?? 0)) : 0;
-                          return (
-                            <li
-                              key={item.id ?? item.item}
-                              className={`rp-stock tone-${item.healthTone}`}
-                              aria-label={`${item.item}: ${item.quantity.toLocaleString()} ${item.unit}, ${item.label}`}
-                            >
-                              <div className="rp-stock-top">
-                                <span className="rp-item">
-                                  <strong>{item.item}</strong>
-                                  <small>{item.category}</small>
-                                </span>
-                                <span className={`rp-health tone-${item.healthTone}`}>{item.label}</span>
-                              </div>
-                              <div className="rp-stock-qty">
-                                <strong>{item.quantity.toLocaleString()}</strong> {item.unit}
-                                <span>
-                                  {hasMax ? `of ${Number(item.maximumStock).toLocaleString()} max` : "no maximum set"}
-                                  {item.reportedPercent != null && hasMax ? ` · ${item.reportedPercent}%` : ""}
-                                </span>
-                              </div>
-                              <div
-                                className={`nbi-gauge health-${item.healthTone === "available" ? "ok" : item.healthTone}${hasMax ? "" : " no-maximum"}`}
-                                role={hasMax ? "progressbar" : undefined}
-                                aria-label={hasMax ? `${item.item} fullness` : undefined}
-                                aria-valuemin={hasMax ? 0 : undefined}
-                                aria-valuemax={hasMax ? 100 : undefined}
-                                aria-valuenow={hasMax ? item.reportedPercent ?? undefined : undefined}
-                              >
-                                {hasMax && <span style={{ width: `${barWidth}%` }} />}
-                              </div>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    </>
-                  ) : (
+                  ) : stockReport.length === 0 ? (
                     <div className="nb-empty">
                       <Package size={24} aria-hidden="true" />
-                      <strong>Nothing here for this filter</strong>
-                      <span>Choose “All items” to see everything you track.</span>
+                      <strong>No stock items yet</strong>
+                      <span>Add items in Inventory and they will show up here.</span>
                     </div>
+                  ) : (
+                    <>
+                      {stockFilter !== "healthy" && (
+                        stockAttention.length ? (
+                          <section className="rps-flag" aria-labelledby="rp-stock-flag">
+                            <h3 className="rps-flag-title" id="rp-stock-flag">
+                              Restock these first<small>{stockAttention.length} taped to the page</small>
+                            </h3>
+                            <ul className="rps-scraps" key={`scraps-${stockFilter}`}>
+                              {stockAttention.map((item, index) => (
+                                <StockScrap key={item.id ?? item.item} item={item} index={index} />
+                              ))}
+                            </ul>
+                          </section>
+                        ) : (
+                          <p className="rps-calm">
+                            <span>Everything is stocked up.</span>
+                            <small>Nothing is low, out or above its maximum right now.</small>
+                          </p>
+                        )
+                      )}
+
+                      {stockFilter !== "attention" && (
+                        <div className="rps-sheetwrap">
+                          <span className="rps-tape is-l" style={{ "--tc": "var(--rps-tape-rose)" }} aria-hidden="true" />
+                          <span className="rps-tape is-r" style={{ "--tc": "var(--rps-tape-sage)" }} aria-hidden="true" />
+                          <div className="rps-sheet">
+                            <div className="rps-sheet-head">
+                              <h3 className="rps-sheet-title">
+                                {stockFilter === "all" ? "Everything else" : "Healthy items"}
+                                <em>{stockRest.length} on the list{stockSort === "category" ? ", grouped by category" : ""}</em>
+                              </h3>
+                              <div className="rps-view" role="group" aria-label="How to show the list">
+                                <span>view as</span>
+                                <button type="button" aria-pressed={stockView === "list"} onClick={() => setStockView("list")}>list</button>
+                                <button type="button" aria-pressed={stockView === "grid"} onClick={() => setStockView("grid")}>grid</button>
+                              </div>
+                            </div>
+                            {stockRest.length ? (
+                              <>
+                                <div className="rps-scroll" tabIndex={0} role="region" aria-label="Stock list, scroll to see more">
+                                  {stockGroups.map((group) => (
+                                    <section className="rps-grp" key={group.name ?? "all"}>
+                                      {group.name && (
+                                        <div className="rps-grp-h">
+                                          <b style={{ "--tg": `var(--rps-tape-${stockTapeFor(group.name)})` }}>{group.name}</b>
+                                          <small>{group.items.length} {group.items.length === 1 ? "item" : "items"}</small>
+                                        </div>
+                                      )}
+                                      {stockView === "list" ? (
+                                        <ul className="rps-list">
+                                          <li className="rps-cols" aria-hidden="true"><span>item</span><span>in stock</span><span>maximum</span><span>how full</span></li>
+                                          {group.items.map((item) => (
+                                            <StockListRow key={item.id ?? item.item} item={item} showCategory={stockSort !== "category"} />
+                                          ))}
+                                        </ul>
+                                      ) : (
+                                        <ul className="rps-tiles">
+                                          {group.items.map((item) => <StockTile key={item.id ?? item.item} item={item} />)}
+                                        </ul>
+                                      )}
+                                    </section>
+                                  ))}
+                                </div>
+                                <p className="rps-more" aria-hidden="true">scroll for more</p>
+                              </>
+                            ) : (
+                              <p className="rps-empty">Nothing here yet.<small>Choose “All items” to see everything you track.</small></p>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </>
                   )}
                 </section>
 
@@ -2270,7 +2448,8 @@ function AdminReport() {
                   </div>
 
                   <div className="rp-history">
-                    <div className="rp-log" aria-label="Stock and restock history">
+                    <div className="rp-log rph-log" aria-label="Stock and restock history">
+                      <span className="rph-pin" aria-hidden="true" />
                       <div className="rp-block-head">
                         <h3 className="rp-sub">Stock changes <span>{movTotal.toLocaleString()}</span></h3>
                         {movSummary.totalRestockCount > 0 && (
@@ -2297,6 +2476,7 @@ function AdminReport() {
                           ))}
                         </div>
                         <label className="nb-field nb-search rp-search">
+                          <span className="rph-blank-label">looking for</span>
                           <Search size={14} aria-hidden="true" />
                           <input
                             type="search"
@@ -2317,7 +2497,7 @@ function AdminReport() {
 
                       {movItems.length ? (
                         <>
-                          <ul className="lg-list rp-log-list">
+                          <ul className="lg-list rp-log-list" key={movPage} tabIndex={0} aria-label="Stock changes, scroll to see more">
                             {movItems.map((mov) => {
                               const tone = getMovementTone(mov.type);
                               const linkedStaff = mov.actorId ? staffById.get(Number(mov.actorId)) : null;
@@ -2378,7 +2558,8 @@ function AdminReport() {
                       )}
                     </div>
 
-                    <div className="rp-log" aria-label="Order history">
+                    <div className="rp-log rph-log rph-orders" aria-label="Order history">
+                      <span className="rph-pin" aria-hidden="true" />
                       <div className="rp-block-head">
                         <h3 className="rp-sub">Orders <span>{ledgerOrdersTotal.toLocaleString()}</span></h3>
                         <small className="rp-muted">Cancelled orders included</small>
@@ -2402,7 +2583,7 @@ function AdminReport() {
                         </div>
                         <div className="rp-control-pair">
                           <label className="nb-field nb-sort">
-                            <span className="rp-field-label">Paid by</span>
+                            <span className="rp-field-label">paid by</span>
                             <select
                               value={ordersPaymentFilter}
                               onChange={(e) => {
@@ -2417,6 +2598,7 @@ function AdminReport() {
                             </select>
                           </label>
                           <label className="nb-field nb-search rp-search">
+                            <span className="rph-blank-label">looking for</span>
                             <Search size={14} aria-hidden="true" />
                             <input
                               type="search"
@@ -2438,7 +2620,7 @@ function AdminReport() {
 
                       {ledgerOrders.length ? (
                         <>
-                          <ul className="lg-list rp-log-list">
+                          <ul className="lg-list rp-log-list" key={ordersPage} tabIndex={0} aria-label="Orders, scroll to see more">
                             {ledgerOrders.map((ord) => {
                               const statusClass = String(ord.status || "Pending").toLowerCase();
                               const when = splitLedgerDate(ord.createdAt);

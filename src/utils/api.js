@@ -38,7 +38,9 @@ export async function apiRequest(path, options = {}) {
     setAuthToken(null);
     window.dispatchEvent(new Event("amaya:unauthorized"));
   }
-  if (!response.ok) throw new Error(payload.message || `Request failed (${response.status}).`);
+  if (!response.ok) {
+    throw Object.assign(new Error(payload.message || `Request failed (${response.status}).`), { status: response.status, details: payload.details });
+  }
   return payload;
 }
 

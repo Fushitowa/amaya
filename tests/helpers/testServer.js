@@ -59,6 +59,7 @@ export function createTestApp() {
     const status = Number(error.status) || 500;
     response.status(status).json({
       message: status < 500 ? error.message : "An unexpected server error occurred.",
+      ...(status < 500 && error.details ? { details: error.details } : {}),
     });
   });
 

@@ -56,8 +56,8 @@
 .admin-dashboard:not(.is-mobile) .admin-header-dock::before {
   background: var(--od-brown-deep);
 }
-.admin-dashboard:not(.is-mobile) .store-assets-hero-card {
-  border-radius: 14px;
+.admin-dashboard:not(.is-mobile) .sa-root {
+  border-radius: 0;
 }
 
 /* ---------- Grid order: money first, then people, then trends ---------- */

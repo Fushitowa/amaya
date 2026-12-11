@@ -937,3 +937,34 @@
     animation: none;
   }
 }
+
+/* manual GCash: shop QR + reference number */
+.pos-gcash-manual {
+  display: flex;
+  gap: 20px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+.pos-gcash-manual-qr {
+  width: 200px;
+  min-height: 200px;
+  background: #fff;
+  border: 1px solid var(--co-line, #d9cfbf);
+  padding: 8px;
+}
+.pos-gcash-manual-qr img { display: block; width: 100%; height: auto; }
+.pos-gcash-manual-qr p { margin: 0; font-size: 13px; line-height: 1.4; }
+.pos-gcash-manual-info { flex: 1 1 220px; min-width: 0; }
+.pos-gcash-manual-info h3 { margin: 0 0 6px; font-size: 18px; }
+.pos-gcash-manual-info p { margin: 0 0 12px; line-height: 1.5; }
+.pos-gcash-ref { display: grid; gap: 6px; font-weight: 600; }
+.pos-gcash-ref input {
+  font: inherit;
+  font-size: 20px;
+  letter-spacing: 0.08em;
+  padding: 10px 12px;
+  border: 2px solid var(--co-ink, #2b2118);
+  background: #fff;
+}
+.pos-gcash-ref input[aria-invalid="true"] { border-color: #b3261e; }
+.pos-gcash-ref-error { color: #b3261e; }

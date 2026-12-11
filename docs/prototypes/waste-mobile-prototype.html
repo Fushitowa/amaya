@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Waste and spoilage (mobile) — journal prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&family=Caveat:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper:#fffaf2; --desk:#c9b5a8; --cocoa:#3b2619; --brown:#5a3b1e; --amber:#a8651f; --ink:#2d1f1a; --muted:#7d6e63;
+    --rule:rgba(139,94,60,.15); --margin:#e0a99a; --honey:#f8d98a; --rose:#e8a9a0; --rose-deep:#c9726a; --sage:#4d7a55; --over:#b4452f; --dash:#d9c3a6;
+    --serif:"Playfair Display",Georgia,serif; --sans:"DM Sans",system-ui,sans-serif; --hand:"Caveat","Segoe Print",cursive;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; background:var(--desk); font-family:var(--sans); color:var(--ink); }
+  button, input, select { font-family:inherit; }
+  button { cursor:pointer; }
+  :focus-visible { outline:2px solid var(--amber); outline-offset:3px; border-radius:4px; }
+
+  .demo { max-width:430px; margin:0 auto; padding:10px 12px; display:flex; gap:6px; align-items:center; flex-wrap:wrap; font-size:12px; color:#4a3a33; }
+  .demo button { padding:4px 11px; border:1px solid #a98f7f; border-radius:99px; background:#e6d6c8; color:#4a3a33; font-size:12px; }
+  .demo button[aria-pressed="true"] { background:var(--cocoa); color:#fff; border-color:var(--cocoa); }
+
+  /* ===== The page ===== */
+  .sheet { max-width:430px; margin:0 auto; filter:drop-shadow(0 18px 18px rgba(59,38,25,.35)); }
+  .page {
+    position:relative; min-height:760px; padding:0 18px 120px 44px; background-color:var(--paper);
+    background-image:
+      radial-gradient(circle at 9px 15px, #4a3426 0 4px, transparent 4.6px),
+      linear-gradient(90deg,#ecdfcd,#f6ecdd),
+      linear-gradient(90deg, transparent 31px, var(--margin) 31px, var(--margin) 32px, transparent 32px),
+      repeating-linear-gradient(transparent 0 29px, var(--rule) 29px 30px);
+    background-size:18px 30px, 18px 100%, 100% 100%, 100% 30px;
+    background-repeat:repeat-y, no-repeat, no-repeat, repeat;
+  }
+
+  /* top bar */
+  .bar { display:flex; align-items:center; justify-content:space-between; padding:14px 0 0; margin-left:-8px; }
+  .icon-btn { width:42px; height:42px; display:grid; place-items:center; border:0; border-radius:50%; background:none; color:var(--cocoa); }
+  .icon-btn:active { background:rgba(246,217,138,.45); }
+  .icon-btn svg { width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .spin svg { animation:spin .8s linear; } @keyframes spin { to { transform:rotate(360deg); } }
+
+  .title h1 { margin:6px 0 0; font:700 30px/1.08 var(--serif); letter-spacing:-.4px; color:var(--cocoa); }
+  .title p { margin:8px 0 2px; max-width:32ch; font:500 13.5px/1.5 var(--sans); color:var(--muted); }
+  .live { display:flex; align-items:center; gap:7px; margin:2px 0 0; font:700 21px/1.2 var(--hand); color:var(--sage); }
+  .live i { width:9px; height:9px; border-radius:50%; background:#4f9a63; box-shadow:0 0 0 3px rgba(79,154,99,.2); }
+
+  /* index tabs on a cocoa rule */
+  .tabs { display:flex; gap:4px; align-items:flex-end; margin:18px 0 0; border-bottom:2px solid var(--cocoa); }
+  .tabs button { padding:8px 15px 7px; border:1px solid #dfcfba; border-bottom:0; border-radius:10px 10px 0 0; background:#f2e5d2; color:var(--muted); font:600 13px var(--sans); }
+  .tabs button[aria-pressed="true"] { background:var(--cocoa); border-color:var(--cocoa); color:#fdf1de; padding-bottom:9px; margin-bottom:-2px; }
+
+  /* fill-in-the-blank filters: no boxes */
+  .blank { display:flex; align-items:baseline; gap:8px; min-height:34px; margin-top:6px; font-size:13.5px; font-weight:700; color:var(--brown); }
+  .blank label { white-space:nowrap; }
+  .blank input, .blank select { flex:1; min-width:0; border:0; border-bottom:2px dashed #d9a35c; border-radius:0; background:transparent; padding:0 2px; outline:0;
+    font:600 22px/1.2 var(--hand); color:var(--cocoa); -webkit-appearance:none; appearance:none; }
+  .blank select { background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23a8651f' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") right 4px center no-repeat; padding-right:22px; }
+  .blank input:focus, .blank select:focus { border-bottom:2px solid var(--rose-deep); background-color:rgba(248,217,138,.35); }
+  .blank input::placeholder { color:#a9743a; opacity:.7; }
+  .blank:first-of-type { margin-top:14px; }
+
+  /* ===== The torn scrap: this page so far ===== */
+  .scrap-wrap { position:relative; margin:26px 2px 0 0; transform:rotate(-1.2deg); filter:drop-shadow(0 6px 5px rgba(59,38,25,.22)); }
+  .scrap { padding:22px 20px 24px; background:#fffefb; clip-path:var(--tear); }
+  .tape { position:absolute; top:-12px; left:50%; width:86px; height:24px; margin-left:-43px; transform:rotate(3deg); z-index:2;
+    background:repeating-linear-gradient(135deg, rgba(232,169,160,.9) 0 9px, rgba(255,246,238,.9) 9px 18px); box-shadow:0 1px 2px rgba(59,38,25,.18); }
+  .scrap h2 { margin:0; font:700 24px/1 var(--hand); color:var(--brown); }
+  .scrap .lost { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; margin:8px 0 0; padding-bottom:8px; border-bottom:1.5px dashed #e6d3ad; }
+  .scrap .lost b { font:700 34px/1.1 var(--serif); color:var(--cocoa); font-variant-numeric:tabular-nums; padding:0 6px; background:linear-gradient(transparent 55%, #f3beb7 55%, #f3beb7 92%, transparent 92%); }
+  .scrap .lost span { font:600 20px var(--hand); color:var(--muted); }
+  .facts { margin:10px 0 0; display:grid; gap:2px; font-size:13.5px; color:var(--muted); }
+  .facts div { display:flex; align-items:baseline; gap:8px; }
+  .facts .dots { flex:1; border-bottom:1px dotted #d2bd96; transform:translateY(-3px); }
+  .facts b { color:var(--ink); font-weight:700; font-variant-numeric:tabular-nums; }
+
+  /* ===== Log ===== */
+  .log-head { display:flex; align-items:baseline; justify-content:space-between; margin:34px 0 4px; }
+  .log-head h2 { margin:0; font:700 25px/1.1 var(--serif); color:var(--cocoa); padding:0 4px; background:linear-gradient(transparent 62%, var(--honey) 62%, var(--honey) 90%, transparent 90%); }
+  .log-head span { font:700 20px var(--hand); color:var(--amber); }
+
+  .entries { list-style:none; margin:0; padding:6px 0 0; display:grid; gap:26px; }
+  /* each entry: its own torn or shredded scrap of paper, taped on by the reason */
+  .entry { position:relative; filter:drop-shadow(0 7px 5px rgba(59,38,25,.22)); }
+  .entry:nth-child(odd) { transform:rotate(-.7deg); } .entry:nth-child(even) { transform:rotate(.6deg); margin-left:4px; }
+  .slip { padding:20px 16px 30px; background:#fffefb; clip-path:var(--tear); }
+  .entry.undone .slip { background:#f1ece5; }
+  .reason-tape { position:absolute; top:-9px; left:12px; z-index:2; padding:2px 14px 3px; font:700 12px var(--sans); color:var(--ink); transform:rotate(-3deg); box-shadow:0 1px 2px rgba(59,38,25,.18);
+    clip-path:polygon(0 12%,4% 0,8% 14%,12% 0,100% 0,96% 50%,100% 100%,10% 100%,6% 88%,0 100%,3% 50%); }
+  .t-spoiled { background:#cfe2c0; } .t-expired { background:#f5dc8c; } .t-spilled { background:#f5c9a6; } .t-damaged { background:#eebdc2; } .t-other { background:#d9cdee; }
+  .e1 { display:flex; align-items:baseline; justify-content:space-between; gap:10px; }
+  .e1 strong { font:700 17px/1.25 var(--serif); }
+  .e1 .qty { font:700 26px/1 var(--hand); color:var(--over); white-space:nowrap; }
+  .e1 .qty small { margin-left:4px; font:700 15px var(--hand); color:var(--muted); }
+  .e2 { display:flex; align-items:center; gap:8px; margin-top:6px; min-height:26px; }
+  .cost { margin-left:auto; display:inline-flex; align-items:baseline; gap:6px; font:700 16px var(--sans); color:var(--cocoa); font-variant-numeric:tabular-nums; }
+  .cost small { font:700 16px var(--hand); color:var(--muted); }
+  .note { display:block; margin-top:5px; font:600 19px/1.2 var(--hand); color:var(--brown); }
+  .e3 { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:8px; padding-top:6px; border-top:1px dashed rgba(139,94,60,.28); }
+  .when { font-size:12px; color:var(--muted); }
+  .undo { display:inline-flex; align-items:center; gap:5px; min-height:32px; padding:0 12px; border:1.5px solid rgba(139,94,60,.35); border-radius:99px; background:rgba(255,255,255,.55); font:700 12.5px var(--sans); color:var(--brown); }
+  .undo svg { width:13px; height:13px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
+  .undo:hover { background:#fff; color:var(--cocoa); }
+  .undo.plain { border-color:transparent; background:none; text-decoration:underline; text-decoration-style:dotted; text-underline-offset:4px; }
+  .entry.undone .e1 strong, .entry.undone .qty, .entry.undone .cost { text-decoration:line-through; text-decoration-color:var(--rose-deep); text-decoration-thickness:2px; opacity:.6; }
+  .stamp { display:inline-block; padding:0 8px; border:2px solid var(--sage); border-radius:6px; color:var(--sage); font:700 17px/1.25 var(--hand); transform:rotate(-4deg); }
+
+  .undo-form { margin-top:4px; padding:8px 0 8px; border-top:1px dashed rgba(139,94,60,.28); }
+  .undo-form p { margin:0; font-size:12.5px; line-height:1.5; color:var(--muted); }
+  .undo-form .blank { margin-top:2px; }
+  .undo-actions { display:flex; gap:16px; align-items:center; margin-top:6px; }
+  .pill { padding:8px 18px 9px; border:0; border-radius:99px; background:var(--cocoa); color:#fff; font:700 13px var(--sans); box-shadow:0 2px 0 #1f130b; }
+  .pill:active { transform:translateY(2px); box-shadow:none; }
+
+  /* empty state: a handwritten line, not a box */
+  .empty { padding:26px 6px 10px; text-align:center; }
+  .empty svg { width:84px; height:64px; }
+  .empty strong { display:block; margin-top:4px; font:700 24px/1.2 var(--hand); color:var(--cocoa); }
+  .empty span { display:block; margin:4px auto 0; max-width:30ch; font-size:13.5px; line-height:1.55; color:var(--muted); }
+  .empty .link { margin-top:12px; border:0; background:none; font:700 14px var(--sans); color:var(--brown); text-decoration:underline; text-decoration-style:dotted; text-underline-offset:5px; }
+
+  /* sticky action */
+  .fab-row { position:sticky; bottom:16px; display:flex; justify-content:flex-end; margin:16px -6px 0 0; z-index:5; pointer-events:none; }
+  .fab { pointer-events:auto; display:inline-flex; align-items:center; gap:9px; min-height:50px; padding:0 22px 0 18px; border:0; border-radius:99px; background:var(--cocoa); color:#fdf1de; font:700 15px var(--sans);
+    box-shadow:0 3px 0 #1f130b, 0 14px 20px -8px rgba(59,38,25,.65); }
+  .fab:active { transform:translateY(3px); box-shadow:0 0 0 #1f130b; }
+  .fab svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
+
+  @media (prefers-reduced-motion:reduce) { * { animation:none !important; transition:none !important; } }
+</style>
+</head>
+<body>
+
+<div class="demo" role="group" aria-label="Demo state (prototype only)">
+  <span>Demo:</span>
+  <button type="button" data-d="entries" aria-pressed="true">With entries</button>
+  <button type="button" data-d="empty" aria-pressed="false">Empty day</button>
+</div>
+
+<div class="sheet">
+  <div class="page" id="page">
+    <div class="bar">
+      <button type="button" class="icon-btn" aria-label="Open navigation"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+      <button type="button" class="icon-btn" id="refresh" aria-label="Refresh entries"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4"/></svg></button>
+    </div>
+
+    <header class="title">
+      <h1>Waste and spoilage</h1>
+      <p>Everything thrown away or spoiled, and what it cost you.</p>
+      <div class="live"><i aria-hidden="true"></i><span id="live">3 entries today</span></div>
+    </header>
+
+    <div class="tabs" role="group" aria-label="Show entries from" id="tabs">
+      <button type="button" data-s="today" aria-pressed="true">Today</button>
+      <button type="button" data-s="shift" aria-pressed="false">This shift</button>
+      <button type="button" data-s="all" aria-pressed="false">All time</button>
+    </div>
+
+    <div class="blank"><label for="q">looking for</label><input id="q" type="text" placeholder="ingredient or person"></div>
+    <div class="blank"><label for="r">reason</label>
+      <select id="r"><option value="all">all reasons</option><option>Spoiled</option><option>Expired</option><option>Spilled</option><option>Damaged</option></select></div>
+
+    <div class="scrap-wrap">
+      <span class="tape" aria-hidden="true"></span>
+      <div class="scrap" id="scrap">
+        <h2>This page so far</h2>
+        <div class="lost"><b id="lost">₱0.00</b><span>lost to waste</span></div>
+        <div class="facts" id="facts"></div>
+      </div>
+    </div>
+
+    <div class="log-head"><h2>Waste log</h2><span id="count">3 entries</span></div>
+    <ul class="entries" id="entries"></ul>
+    <div id="empty" class="empty" hidden>
+      <svg viewBox="0 0 84 64" aria-hidden="true"><path d="M42 60V30" fill="none" stroke="#4d7a55" stroke-width="3" stroke-linecap="round"/><path d="M42 36C28 38 20 28 20 16c14-1 22 7 22 20Z" fill="#cfe2c4" stroke="#4d7a55" stroke-width="2.4" stroke-linejoin="round"/><path d="M42 30c0-12 7-20 20-20 1 12-7 21-20 20Z" fill="#e1eed6" stroke="#4d7a55" stroke-width="2.4" stroke-linejoin="round"/><path d="M26 61h32" stroke="#a8651f" stroke-width="3" stroke-linecap="round"/></svg>
+      <strong id="emptyT">Nothing thrown away today.</strong>
+      <span id="emptyH">When something spills, expires or spoils, write it down here. Staff entries show up too.</span>
+      <button type="button" class="link">Log waste</button>
+    </div>
+
+    <div class="fab-row"><button type="button" class="fab"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>Log waste</button></div>
+  </div>
+</div>
+
+<script>
+const D = {
+  today: [
+    { id:1, name:"Fresh milk", qty:"500 ml", r:"Spoiled", cost:42.5, note:"left out overnight", by:"Ana", at:"Today, 3:40 pm" },
+    { id:2, name:"Brown sugar", qty:"120 g", r:"Spilled", cost:9.6, note:"knocked over during the rush", by:"Ben", at:"Today, 1:12 pm" },
+    { id:3, name:"Burger bun", qty:"6 pcs", r:"Expired", cost:15, note:"", by:"Ana", at:"Today, 10:05 am" },
+    { id:4, name:"Tapioca pearls", qty:"250 g", r:"Damaged", cost:21, note:"wrong batch", by:"Cy", at:"Today, 9:30 am", undone:true },
+  ],
+};
+D.shift = D.today.slice(0, 2);
+D.all = D.today.concat([
+  { id:5, name:"Cheese slices", qty:"8 pcs", r:"Expired", cost:64, note:"", by:"Ana", at:"Dec 9, 4:15 pm" },
+  { id:6, name:"Caramel syrup", qty:"300 g", r:"Spilled", cost:62.4, note:"bottle slipped", by:"Ben", at:"Dec 8, 11:20 am" },
+]);
+const $ = (id) => document.getElementById(id);
+const peso = (n) => "₱" + n.toLocaleString(undefined, { minimumFractionDigits:2, maximumFractionDigits:2 });
+let scope = "today", demo = "entries", undoId = null;
+
+function tornPath(teeth, amp) {
+  const top = [], bot = [];
+  for (let i = 0; i <= teeth; i++) top.push(`${(i / teeth * 100).toFixed(2)}% ${(Math.random() * amp).toFixed(1)}px`);
+  for (let i = teeth; i >= 0; i--) bot.push(`${(i / teeth * 100).toFixed(2)}% calc(100% - ${(Math.random() * amp).toFixed(1)}px)`);
+  return `polygon(${top.concat(bot).join(",")})`;
+}
+function slipPath(i) {                       /* alternate: ripped bottom, then shredded strips */
+  const top = [], bot = [], n = 30;
+  for (let k = 0; k <= n; k++) top.push(`${(k / n * 100).toFixed(2)}% ${(Math.random() * 4).toFixed(1)}px`);
+  if (i % 2 === 0) { for (let k = n; k >= 0; k--) bot.push(`${(k / n * 100).toFixed(2)}% calc(100% - ${(Math.random() * 7).toFixed(1)}px)`); }
+  else { let x = 100; while (x > 0) { const w = 3 + Math.random() * 3.5, h = 4 + Math.random() * 20; bot.push(`${x.toFixed(2)}% calc(100% - ${h.toFixed(0)}px)`, `${Math.max(0, x - w).toFixed(2)}% calc(100% - ${(h + Math.random() * 3 - 1.5).toFixed(0)}px)`); x -= w; } bot.push("0 calc(100% - 8px)"); }
+  return `polygon(${top.concat(bot).join(",")})`;
+}
+function shredPath() {
+  const pts = ["0 -24px", "100% -24px"]; let x = 100;
+  while (x > 0) { const w = 2 + Math.random() * 3.4, h = 6 + Math.random() * 30; pts.push(`${x.toFixed(2)}% calc(100% - ${h.toFixed(0)}px)`, `${Math.max(0, x - w).toFixed(2)}% calc(100% - ${(h + Math.random() * 3 - 1.5).toFixed(0)}px)`); x -= w; }
+  return `polygon(${pts.join(",")})`;
+}
+
+function render() {
+  const base = demo === "empty" ? [] : D[scope];
+  const q = $("q").value.trim().toLowerCase(), r = $("r").value;
+  const list = base.filter((e) => (r === "all" || e.r === r) && (!q || (e.name + e.by + e.note).toLowerCase().includes(q)));
+  const active = base.filter((e) => !e.undone);
+  const when = { today:"today", shift:"this shift", all:"in all" }[scope];
+  $("live").textContent = `${active.length} ${active.length === 1 ? "entry" : "entries"} ${when}`;
+  document.querySelectorAll("#tabs button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.s === scope)));
+
+  const lost = active.reduce((s, e) => s + e.cost, 0);
+  $("lost").textContent = peso(lost);
+  const tally = {}; active.forEach((e) => { tally[e.name] = (tally[e.name] || 0) + 1; });
+  const top = Object.entries(tally).sort((a, b) => b[1] - a[1])[0];
+  const undone = base.length - active.length;
+  $("facts").innerHTML =
+    `<div>Entries written<span class="dots"></span><b>${active.length}</b></div>` +
+    `<div>Wasted most<span class="dots"></span><b>${top ? `${top[0]}${top[1] > 1 ? ` (${top[1]}×)` : ""}` : "nothing yet"}</b></div>` +
+    `<div>Taken back<span class="dots"></span><b>${undone}</b></div>`;
+
+  $("count").textContent = `${list.length} ${list.length === 1 ? "entry" : "entries"}`;
+  $("entries").innerHTML = list.map((e) => `
+    <li class="entry${e.undone ? " undone" : ""}" data-i="${e.id}">
+      <span class="reason-tape t-${e.r.toLowerCase()}">${e.r}</span>
+      <div class="slip"><div class="e1"><strong>${e.name}</strong><span class="qty">${e.qty}</span></div>
+      <div class="e2">${e.undone ? `<span class="stamp">undone</span>` : ""}<span class="cost"><small>cost</small>${peso(e.cost)}</span></div>
+      ${e.note ? `<span class="note">“${e.note}”</span>` : ""}
+      <div class="e3"><span class="when">${e.at} · by ${e.by}</span>
+        ${e.undone ? "" : `<button type="button" class="undo" data-u="${e.id}" aria-expanded="${undoId === e.id}"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3"/></svg>Undo</button>`}</div>
+      ${undoId === e.id ? `<form class="undo-form"><p>Why are you undoing this? The stock goes back in and the cost is reversed.</p>
+        <div class="blank"><input autofocus type="text" placeholder="e.g. wrong item" aria-label="Reason for undoing"></div>
+        <div class="undo-actions"><button type="submit" class="pill">Undo entry</button><button type="button" class="undo plain" data-k="1">Keep it</button></div></form>` : ""}
+      </div>
+    </li>`).join("");
+
+  document.querySelectorAll("#entries .slip").forEach((el, i) => el.style.setProperty("--tear", slipPath(i)));
+  const empty = list.length === 0;
+  $("empty").hidden = !empty;
+  if (empty) {
+    const filtered = base.length > 0;
+    $("emptyT").textContent = filtered ? "Nothing matches that." : `Nothing thrown away ${scope === "all" ? "yet" : when}.`;
+    $("emptyH").textContent = filtered ? "Try another reason or clear the search." : "When something spills, expires or spoils, write it down here. Staff entries show up too.";
+  }
+}
+
+document.querySelector(".demo").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; demo = b.dataset.d; undoId = null;
+  document.querySelectorAll(".demo button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); render(); });
+$("tabs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { scope = b.dataset.s; undoId = null; render(); } });
+$("q").addEventListener("input", render); $("r").addEventListener("change", render);
+$("entries").addEventListener("click", (e) => { const u = e.target.closest("[data-u]"), k = e.target.closest("[data-k]");
+  if (u) { undoId = undoId === +u.dataset.u ? null : +u.dataset.u; render(); } if (k) { undoId = null; render(); } });
+$("entries").addEventListener("submit", (e) => { e.preventDefault(); const x = D.today.find((i) => i.id === undoId) || D.all.find((i) => i.id === undoId); if (x) x.undone = true; undoId = null; render(); });
+$("refresh").addEventListener("click", (e) => { const b = e.currentTarget; b.classList.remove("spin"); void b.offsetWidth; b.classList.add("spin"); });
+
+$("scrap").style.setProperty("--tear", tornPath(44, 5));
+$("page").style.clipPath = shredPath();
+render();
+</script>
+</body>
+</html>

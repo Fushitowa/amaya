@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Budget Overview — prototype v2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&family=Caveat:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --line:#e3d6c1; --line-soft:#efe5d3; --tan:#d3c1a8; --cream:#fbf5ea;
+    --ink:#2d1f1a; --muted:#75655a; --brown:#8b5e3c; --deep:#3b2619; --brass:#b8864f;
+    --ok:#4f9a63; --warn:#d98b3a; --high:#c4523f; --over:#a4372b;
+    --serif:"Playfair Display",Georgia,serif; --sans:"DM Sans",system-ui,sans-serif; --hand:"Caveat","Segoe Print",cursive;
+  }
+  * { box-sizing:border-box; border-radius:0; }
+  body { margin:0; padding:20px; background:#faf4ea; font-family:var(--sans); color:var(--ink); }
+  .note { max-width:1480px; margin:0 auto 10px; font-size:12px; color:var(--muted); }
+  button { font-family:inherit; cursor:pointer; }
+  :focus-visible { outline:2px solid var(--brown); outline-offset:2px; }
+  .sr { position:absolute; left:-9999px; }
+
+  .panel { position:relative; max-width:1480px; margin:0 auto; background:#fffdf9; border:1px solid var(--line); padding:18px 30px 0 46px; }
+  .panel::before { content:""; position:absolute; top:0; bottom:0; left:24px; width:1px; background:#e0a99a; opacity:.7; pointer-events:none; }
+  .ribbon { position:absolute; top:0; right:64px; width:24px; height:52px; pointer-events:none; }
+
+  /* ===== Header ===== */
+  .head { display:flex; align-items:flex-end; justify-content:space-between; gap:20px; flex-wrap:wrap; padding-bottom:12px; border-bottom:3px double var(--brass); }
+  .head h2 { margin:0; font:700 clamp(26px,2.8vw,32px)/1.08 var(--serif); letter-spacing:-.3px; }
+  .tag { margin:1px 0 0; color:#7a5a3c; font:600 21px/1.2 var(--hand); }
+  .flourish { display:block; width:190px; height:12px; color:var(--brass); margin:3px 0 0; }
+  .head-actions { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-right:70px; }
+  .stepper { display:inline-flex; align-items:center; border:1px solid var(--tan); }
+  .stepper button { width:32px; height:34px; border:0; background:transparent; color:var(--brown); font-size:16px; }
+  .stepper button:hover { background:#f4eadb; }
+  .stepper output { min-width:136px; text-align:center; font:600 14px var(--serif); border-inline:1px solid var(--line); line-height:34px; }
+  .btn { display:inline-flex; align-items:center; gap:7px; min-height:34px; padding:0 14px; border:1px solid var(--tan); background:transparent; color:var(--ink); font:600 12.5px var(--sans); }
+  .btn:hover { background:#f4eadb; }
+  .btn.pri { background:var(--deep); border-color:var(--deep); color:#fdf1de; }
+
+  /* ===== Summary: spend-by-group bar + ledger with dotted leaders ===== */
+  .sum { display:grid; grid-template-columns:minmax(0,1.7fr) minmax(280px,1fr); gap:0 36px; padding:16px 0 18px; border-bottom:1px solid var(--line); }
+  .sum-main .kicker { font:600 13px var(--sans); color:var(--muted); }
+  .total { display:flex; align-items:baseline; gap:14px; flex-wrap:wrap; margin:2px 0 12px; }
+  .total strong { font:700 clamp(34px,4vw,46px)/1 var(--serif); font-variant-numeric:tabular-nums; letter-spacing:-.5px; }
+  .total span { font-size:13.5px; color:var(--muted); }
+  .total span b { color:var(--ink); font-variant-numeric:tabular-nums; }
+  .split { display:flex; gap:3px; height:34px; align-items:flex-end; }
+  .split button { position:relative; border:0; padding:0; min-width:6px; height:18px; background:var(--g); opacity:.55; transition:height .18s, opacity .18s; }
+  .split button:hover { opacity:.85; }
+  .split button.on { height:34px; opacity:1; }
+  .split-read { margin-top:7px; font-size:12.5px; color:var(--muted); min-height:18px; }
+  .split-read b { color:var(--ink); }
+
+  .ledger { margin:0; align-self:center; display:grid; gap:9px; }
+  .ledger > div { display:flex; align-items:baseline; gap:8px; font-size:13.5px; }
+  .ledger dt { margin:0; color:var(--ink); white-space:nowrap; }
+  .ledger dd { margin:0; font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .ledger .dots { flex:1; border-bottom:1px dotted #b9a68a; transform:translateY(-3px); min-width:16px; }
+  .ledger small { grid-column:1 / -1; display:block; margin:-4px 0 0; font-size:11.5px; color:var(--muted); }
+  .ledger .bad dd { color:var(--over); }
+
+  /* ===== Attention: margin note in red pencil ===== */
+  .attn { display:flex; align-items:baseline; gap:6px 16px; flex-wrap:wrap; margin:10px 0 0; padding:7px 12px; border-left:3px solid var(--high); background:#fbeae6; font-size:13px; color:#7c2a1f; }
+  .attn .pencil { font:600 20px/1 var(--hand); color:var(--over); }
+  .attn button { border:0; background:transparent; padding:0; font:600 13px var(--sans); color:#7c2a1f; text-decoration:underline; text-decoration-color:#d9a99c; text-underline-offset:3px; }
+  .attn button:hover { text-decoration-color:currentColor; }
+  .attn button i { font-style:normal; color:var(--over); font-weight:700; margin-left:4px; }
+
+  /* ===== Workspace ===== */
+  .work { display:grid; grid-template-columns:272px minmax(0,1fr); margin-top:12px; border-top:1px solid var(--line); min-height:500px; }
+  .rail { border-right:1px solid var(--line); }
+  .rail-top { padding:12px 16px 8px 0; }
+  .search { display:flex; align-items:center; gap:6px; padding:0 2px 2px; border-bottom:1px solid #cdb999; color:var(--muted); }
+  .search svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; }
+  .search input { flex:1; min-width:0; border:0; background:transparent; color:var(--ink); font:13px var(--sans); padding:6px 0; outline:none; }
+  .rail-title { padding:9px 16px 6px 0; font:600 12.5px var(--sans); color:var(--muted); display:flex; justify-content:space-between; border-bottom:2px solid var(--brass); }
+  .idx { list-style:none; margin:0; padding:0; }
+  .idx li { border-bottom:1px solid var(--line-soft); }
+  .idx button { width:100%; text-align:left; border:0; background:transparent; display:grid; grid-template-columns:24px 1fr auto; gap:2px 10px; align-items:center; padding:10px 14px 10px 8px; border-left:3px solid transparent; color:var(--ink); }
+  .idx button:hover { background:#f4eadb; }
+  .idx button.on { background:var(--cream); border-left-color:var(--g); }
+  .gi { grid-row:1 / span 2; width:24px; height:24px; color:var(--g); fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
+  .idx .nm { font-weight:700; font-size:13.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .idx .amt { font-weight:700; font-size:13px; font-variant-numeric:tabular-nums; }
+  .idx .sub { grid-column:2 / span 2; font-size:11.5px; color:var(--muted); }
+  .idx .sub .look { color:var(--over); font-weight:700; }
+
+  .detail { padding:14px 0 18px 26px; min-width:0; position:relative; }
+  .d-head { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; flex-wrap:wrap; padding-bottom:12px; }
+  .d-head h3 { margin:0; font:700 24px/1.12 var(--serif); }
+  .d-head p { margin:4px 0 0; font-size:12.5px; color:var(--muted); }
+  .d-head a { color:var(--brown); font-weight:600; text-underline-offset:3px; }
+  .d-tot { display:grid; gap:3px; min-width:260px; }
+  .d-tot > div { display:flex; align-items:baseline; gap:8px; font-size:13px; }
+  .d-tot .dots { flex:1; border-bottom:1px dotted #b9a68a; transform:translateY(-3px); }
+  .d-tot b { font-variant-numeric:tabular-nums; }
+  .d-tot .final { border-top:1px solid var(--ink); padding-top:3px; margin-top:2px; font-weight:700; }
+  .d-tot .final b { font:700 17px var(--serif); }
+
+  .scroll { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; font-size:13px; min-width:760px; }
+  th { text-align:left; font:600 12px var(--sans); color:var(--muted); padding:9px 10px; background:var(--cream); border-bottom:2px solid var(--brass); }
+  th.r, td.r { text-align:right; }
+  td { padding:12px 10px; border-bottom:1px solid var(--line-soft); vertical-align:middle; }
+  tbody tr:hover td { background:#fcf7ef; }
+  td.nm { position:relative; padding-left:26px; }
+  td.nm::before { content:""; position:absolute; left:12px; top:0; bottom:50%; width:8px; border-left:1px solid var(--tan); border-bottom:1px solid var(--tan); }
+  td.nm a { color:var(--ink); font-weight:700; text-decoration:none; }
+  td.nm a:hover { color:var(--brown); text-decoration:underline; }
+  td.nm small { display:block; font-size:11.5px; color:var(--muted); font-weight:400; margin-top:2px; max-width:260px; }
+  td.n { font-variant-numeric:tabular-nums; font-weight:700; white-space:nowrap; }
+  .dash { color:#a99a8c; font-weight:500; font-size:12px; font-style:italic; }
+
+  .chip { display:inline-block; padding:1px 8px; border:1px solid currentColor; font-size:11.5px; font-weight:700; white-space:nowrap; color:var(--muted); }
+  .chip.ok { color:var(--ok); } .chip.warn { color:#b86f1d; } .chip.high { color:var(--high); } .chip.over { color:var(--over); }
+
+  /* ===== THE budget gauge: track, fill, pencil tick at the budget, hatched overshoot ===== */
+  .gauge { position:relative; height:10px; background:#f1e8d8; box-shadow:inset 0 0 0 1px #e6d9c3; min-width:130px; }
+  .gauge .fill { position:absolute; inset:0 auto 0 0; width:var(--f); background:var(--c); transform-origin:left; animation:grow .55s cubic-bezier(.2,.7,.2,1) both; }
+  .gauge .past { position:absolute; top:0; bottom:0; left:var(--t); right:0; background:repeating-linear-gradient(135deg, var(--over) 0 2px, #f1e8d8 2px 5px); animation:fade .5s .3s both; }
+  .gauge .tick { position:absolute; top:-4px; bottom:-4px; left:var(--t); width:2px; margin-left:-1px; background:var(--ink); }
+  .gauge.ok { --c:var(--ok); } .gauge.warn { --c:var(--warn); } .gauge.high { --c:var(--high); } .gauge.over { --c:var(--over); }
+  .gauge-sub { margin-top:6px; font-size:11.5px; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .gauge-sub.over { color:var(--over); font-weight:700; }
+  @keyframes grow { from { transform:scaleX(0); } }
+  @keyframes fade { from { opacity:0; } }
+  @media (prefers-reduced-motion:reduce) { .gauge .fill, .gauge .past { animation:none; } .split button { transition:none; } }
+
+  .link-btn { border:0; background:transparent; color:var(--brown); font:600 12.5px var(--sans); padding:4px; text-underline-offset:3px; white-space:nowrap; }
+  .link-btn:hover { text-decoration:underline; }
+  .edit-row td { background:var(--cream) !important; padding:10px 10px 10px 26px; border-left:3px solid var(--brass); }
+  .edit { display:flex; align-items:center; gap:12px; flex-wrap:wrap; font-size:12.5px; font-weight:600; }
+  .money { display:inline-flex; align-items:center; gap:6px; border-bottom:1px solid #cdb999; padding:0 2px; height:32px; }
+  .money input { border:0; outline:0; width:110px; font:600 14px var(--sans); background:transparent; }
+
+  .foot { display:flex; justify-content:space-between; align-items:center; font-size:12px; color:var(--muted); padding:10px 0 12px; border-top:3px double var(--brass); }
+  .legend { display:flex; gap:16px; align-items:center; flex-wrap:wrap; }
+  .legend .gauge { width:70px; min-width:0; height:8px; display:inline-block; vertical-align:middle; margin-right:6px; }
+
+  @media (max-width:900px) {
+    .panel { padding:16px 16px 0 34px; } .panel::before { left:16px; }
+    .head-actions { margin-right:0; }
+    .sum { grid-template-columns:1fr; gap:16px; }
+    .work { grid-template-columns:1fr; }
+    .rail { border-right:0; border-bottom:1px solid var(--line); }
+    .idx { display:flex; overflow-x:auto; }
+    .idx li { flex:0 0 210px; border-bottom:0; border-right:1px solid var(--line-soft); }
+    .detail { padding-left:0; }
+  }
+</style>
+</head>
+<body>
+<p class="note"><b>Prototype v2.</b> Sample numbers, not wired to the API. Click a group in the bar or the list, step the month, press Edit or Set budget, try the search.</p>
+
+<section class="panel" aria-label="Expense budget overview">
+  <svg class="ribbon" viewBox="0 0 24 52" aria-hidden="true"><path d="M0 0h24v52l-12-11L0 52z" fill="#be4d3a"/><path d="M4 0v44M20 0v44" stroke="#963322" stroke-width="1" opacity=".45"/></svg>
+
+  <header class="head">
+    <div>
+      <h2>Monthly budget overview</h2>
+      <p class="tag">where the month's money went</p>
+      <svg class="flourish" viewBox="0 0 190 12" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" aria-hidden="true"><path d="M2 6h70M118 6h70"/><path d="M72 6c4-5 8-5 11 0s7 5 12 0c5 5 8 5 12 0s7-5 11 0"/><circle cx="95" cy="6" r="2" fill="currentColor" stroke="none"/></svg>
+    </div>
+    <div class="head-actions">
+      <div class="stepper" role="group" aria-label="Month">
+        <button type="button" id="prev" aria-label="Previous month">‹</button>
+        <output id="month" aria-live="polite"></output>
+        <button type="button" id="next" aria-label="Next month">›</button>
+      </div>
+      <button class="btn" type="button">Refresh</button>
+    </div>
+  </header>
+
+  <div class="sum">
+    <div class="sum-main">
+      <div class="kicker">Spent so far, from posted expenses</div>
+      <div class="total"><strong id="kSpent"></strong><span id="kOf"></span></div>
+      <div class="split" id="split" role="group" aria-label="Share of spending by group"></div>
+      <div class="split-read" id="splitRead"></div>
+    </div>
+    <dl class="ledger" id="ledger"></dl>
+  </div>
+
+  <div class="attn" id="attn"></div>
+
+  <div class="work">
+    <aside class="rail">
+      <div class="rail-top"><label class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input id="q" type="search" placeholder="Search categories" aria-label="Search categories"></label></div>
+      <div class="rail-title"><span>Groups</span><span>Spent</span></div>
+      <ul class="idx" id="idx"></ul>
+    </aside>
+
+    <main class="detail">
+      <div class="d-head">
+        <div><h3 id="dTitle"></h3><p id="dSub"></p></div>
+        <div class="d-tot" id="dTot"></div>
+      </div>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Category</th><th>Status</th><th class="r">Spent</th><th class="r">Budget</th><th style="width:25%">Spent against budget</th><th class="r"><span class="sr">Actions</span></th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+
+  <div class="foot">
+    <span class="legend">
+      <span><span class="gauge ok" style="--f:60%;--t:100%;display:inline-block"><i class="fill"></i></span>within budget</span>
+      <span><span class="gauge over" style="--f:70%;--t:70%;display:inline-block"><i class="fill"></i><i class="past"></i><b class="tick"></b></span>hatched part is over the line</span>
+    </span>
+    <span id="shown"></span>
+  </div>
+</section>
+
+<script>
+const $ = id => document.getElementById(id);
+const peso = v => "₱" + Number(v||0).toLocaleString("en-PH",{minimumFractionDigits:2,maximumFractionDigits:2});
+const pesoS = v => "₱" + Math.round(v).toLocaleString("en-PH");
+const COLORS = ["#7a4a2b","#c08a2e","#4f7a62","#9a5b6b","#3f6b73","#6b5b8a"];
+const ICONS = {
+  people:'<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.4 2.7-6 6-6s6 2.6 6 6"/><circle cx="17.5" cy="9" r="2.4"/><path d="M16.5 14.2c2.7.2 4.5 2.3 4.5 5.3"/>',
+  bolt:'<path d="M13 2.5 5 13.5h6l-1 8 8-11h-6z"/>',
+  box:'<path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/>',
+  wrench:'<path d="M14.5 6.2a4 4 0 0 0 4.9 4.9L21 9.2a5.5 5.5 0 0 1-7.3 5.6L6.6 21.9a2 2 0 0 1-2.8-2.8l7.1-7.1A5.5 5.5 0 0 1 16.5 3.6z"/>',
+  ledger:'<path d="M5 3.5h12.5A1.5 1.5 0 0 1 19 5v15a1.5 1.5 0 0 1-1.500 1.500H5z"/><path d="M5 3.5v17M9 8h6M9 12h6M9 16h3.500"/>',
+  house:'<path d="M3 11 12 3.5 21 11"/><path d="M5.5 9.5V20h13V9.5M10 20v-6h4v6"/>',
+};
+const svgIcon = k => `<svg class="gi" viewBox="0 0 24 24" aria-hidden="true">${ICONS[k]}</svg>`;
+const mk = (label, spent, budget, note) => ({ label, spent, budget, note });
+const data = [
+  { name:"Labor and Payroll", icon:"people", items:[mk("Salary",48000,60000),mk("Wages",21500,25000),mk("Overtime",6200,5000),mk("Government Contributions",7800,8000),mk("13th Month Pay",0,null),mk("Staff Meals",3100,4000)] },
+  { name:"Utilities", icon:"bolt", items:[mk("Electricity",0,8000),mk("Water",0,2000),mk("LPG",3400,3000),mk("Trash Collection",600,null),mk("Other Utilities",0,null,"General utilities, plus older records from before utilities were split into categories.")] },
+  { name:"Operating Supplies", icon:"box", items:[mk("Kitchen Tools",1850,3000),mk("Sanitation Supplies",1240,2000),mk("Other Operating Supplies",420,null)] },
+  { name:"Repairs and Maintenance", icon:"wrench", items:[mk("Maintenance Expenses",2500,5000,"Part of Repairs and Maintenance. Older records with no category are counted here."),mk("Labor for Repairs (e.g., plumbing or water repairs)",0,null)] },
+  { name:"General and Administrative", icon:"ledger", items:[mk("Office Expenses",900,1500),mk("Taxes and Licenses",0,null),mk("Telephone & Internet",1799,2000),mk("Cash Over/Short",150,null,"Posted automatically when a cashier closes a shift with a shortage.")] },
+  { name:"Occupancy", icon:"house", items:[mk("Rent",25000,25000),mk("Building Insurance & Taxes",0,null)] },
+];
+const ST = { green:["ok","Healthy"], yellow:["warn","Getting close"], red:["high","Almost used"], over_budget:["over","Over budget"], no_budget:["","No budget set"] };
+function classify(it){
+  it.pct = it.budget ? it.spent/it.budget*100 : null;
+  it.status = it.budget==null ? "no_budget" : it.spent>it.budget ? "over_budget" : it.pct>=85 ? "red" : it.pct>=60 ? "yellow" : "green";
+}
+data.forEach((g,i)=>{ g.color=COLORS[i]; g.items.forEach(classify); });
+const gSpent = g => g.items.reduce((s,x)=>s+x.spent,0);
+const bad = it => it.status==="over_budget"||it.status==="red";
+let sel = 0, q = "", editing = null, m = 11; // 0=Jan 2026
+const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+
+function renderTop(){
+  const all = data.flatMap(g=>g.items), total = data.reduce((s,g)=>s+gSpent(g),0);
+  const budgeted = all.filter(x=>x.budget!=null), budTotal = budgeted.reduce((s,x)=>s+x.budget,0);
+  const att = all.filter(bad), est = 7650;
+  $("month").textContent = MONTHS[m%12] + " " + (2026+Math.floor(m/12));
+  $("kSpent").textContent = peso(total);
+  $("kOf").innerHTML = `of <b>${peso(budTotal)}</b> budgeted so far`;
+  $("split").innerHTML = data.map((g,i)=>{ const s=gSpent(g); return s?`<button type="button" class="${i===sel?"on":""}" style="flex-grow:${s};--g:${g.color}" data-i="${i}" aria-label="${g.name}, ${pesoS(s)}. Show this group"></button>`:""; }).join("");
+  const g = data[sel], gs = gSpent(g);
+  $("splitRead").innerHTML = `<b>${g.name}</b> is ${Math.round(gs/total*100)}% of the month, ${pesoS(gs)}`;
+  $("ledger").innerHTML = `
+    <div><dt>Bills not in yet</dt><span class="dots"></span><dd>≈ ${peso(est)}</dd></div>
+    <small>Electricity ≈ ₱6,200 and Water ≈ ₱1,450 from their last bills</small>
+    <div><dt>Budgets set</dt><span class="dots"></span><dd>${budgeted.length} of ${all.length}</dd></div>
+    <div><dt>Without a budget</dt><span class="dots"></span><dd>${all.length-budgeted.length}</dd></div>
+    <div class="${att.length?"bad":""}"><dt>Needs attention</dt><span class="dots"></span><dd>${att.length}</dd></div>`;
+  $("attn").style.display = att.length?"flex":"none";
+  $("attn").innerHTML = `<span class="pencil">take a look</span>` + att.map(x=>`<button type="button" data-jump="${x.label}">${x.label.split(" (")[0]}<i>${x.status==="over_budget"?"over":Math.round(x.pct)+"%"}</i></button>`).join("");
+  document.querySelectorAll("#split [data-i]").forEach(b=>b.onclick=()=>pick(+b.dataset.i));
+  document.querySelectorAll("[data-jump]").forEach(b=>b.onclick=()=>{ q=""; $("q").value=""; pick(data.findIndex(g=>g.items.some(i=>i.label===b.dataset.jump))); });
+}
+function renderIdx(){
+  const total = data.reduce((s,g)=>s+gSpent(g),0);
+  $("idx").innerHTML = data.map((g,i)=>{
+    const n = g.items.filter(bad).length;
+    return `<li><button type="button" class="${i===sel?"on":""}" style="--g:${g.color}" data-i="${i}">${svgIcon(g.icon)}
+      <span class="nm">${g.name}</span><span class="amt">${pesoS(gSpent(g))}</span>
+      <span class="sub">${Math.round(gSpent(g)/total*100)}% of month${n?` &nbsp;<span class="look">${n} to look at</span>`:""}</span></button></li>`;
+  }).join("");
+  document.querySelectorAll("#idx [data-i]").forEach(b=>b.onclick=()=>pick(+b.dataset.i));
+}
+function gauge(it){
+  const tone = ST[it.status][0], over = it.spent>it.budget;
+  // scale: the track always ends at the larger of spent or budget, the tick marks the budget
+  const max = Math.max(it.spent,it.budget), t = it.budget/max*100, f = it.spent/max*100;
+  return `<div class="gauge ${tone}" style="--f:${f}%;--t:${t}%" role="img" aria-label="${over?"Over budget":"Within budget"}"><i class="fill"></i>${over?'<i class="past"></i>':""}<b class="tick"></b></div>
+    <div class="gauge-sub ${over?"over":""}">${over?peso(it.spent-it.budget)+" over":peso(it.budget-it.spent)+" left"} (${it.pct.toFixed(1)}%)</div>`;
+}
+function row(it){
+  const [tone,label] = ST[it.status], has = it.budget!=null;
+  let out = `<tr><td class="nm"><a href="#" onclick="return false">${it.label}</a>${it.note?`<small>${it.note}</small>`:""}</td>
+    <td><span class="chip ${tone}">${label}</span></td>
+    <td class="r n">${peso(it.spent)}</td><td class="r n">${has?peso(it.budget):'<span class="dash">Not set</span>'}</td>
+    <td>${has?gauge(it):'<span class="dash">Set a budget to start tracking</span>'}</td>
+    <td class="r"><button type="button" class="link-btn" data-e="${it.label}">${has?"Edit":"Set budget"}</button></td></tr>`;
+  if (editing===it.label) out += `<tr class="edit-row"><td colspan="6"><form class="edit" data-f="${it.label}">Budget for ${MONTHS[m%12]} ${2026+Math.floor(m/12)}
+    <span class="money">₱<input type="number" min="0" step="0.01" autofocus value="${has?it.budget:""}" required aria-label="Budget amount"></span>
+    <button type="button" class="btn" data-c="1">Cancel</button><button class="btn pri">Save budget</button></form></td></tr>`;
+  return out;
+}
+function renderDetail(){
+  const g = data[sel], needle = q.trim().toLowerCase();
+  const list = g.items.filter(i=>!needle||i.label.toLowerCase().includes(needle));
+  const bud = g.items.reduce((s,x)=>s+(x.budget||0),0), has = g.items.some(x=>x.budget!=null), gs = gSpent(g);
+  $("dTitle").textContent = g.name;
+  $("dSub").innerHTML = `${g.items.length} categories. <a href="#" onclick="return false">View all records</a>`;
+  $("dTot").innerHTML = `<div>Spent<span class="dots"></span><b>${peso(gs)}</b></div>
+    <div>Budgeted<span class="dots"></span><b>${has?peso(bud):"None yet"}</b></div>
+    <div class="final">${has&&bud<gs?"Over by":"Left"}<span class="dots"></span><b style="${has&&bud<gs?"color:var(--over)":""}">${has?peso(Math.abs(bud-gs)):"—"}</b></div>`;
+  $("rows").innerHTML = list.length ? list.map(row).join("") : `<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:40px">Nothing called “${q}” in ${g.name}. Clear the search to see all ${g.items.length}.</td></tr>`;
+  $("shown").textContent = `Showing ${list.length} of ${g.items.length}`;
+  $("rows").querySelectorAll("[data-e]").forEach(b=>b.onclick=()=>{ editing = editing===b.dataset.e?null:b.dataset.e; renderDetail(); });
+  $("rows").querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>{ editing=null; renderDetail(); });
+  $("rows").querySelectorAll("form").forEach(f=>f.onsubmit=e=>{ e.preventDefault();
+    const it = g.items.find(x=>x.label===f.dataset.f); it.budget = +f.querySelector("input").value; classify(it); editing=null; render(); });
+}
+function pick(i){ sel=i; editing=null; render(); }
+function render(){ renderTop(); renderIdx(); renderDetail(); }
+$("q").oninput = e => { q = e.target.value; renderDetail(); };
+$("prev").onclick = () => { m--; render(); }; $("next").onclick = () => { m++; render(); };
+render();
+</script>
+</body>
+</html>

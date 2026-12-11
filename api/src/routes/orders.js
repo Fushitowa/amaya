@@ -32,6 +32,7 @@ import {
   toCentavos,
 } from "../services/paymentSettlementService.js";
 import { isGcashGatewayEnabled } from "../services/paymongoClient.js";
+import { extractGcashReference } from "../utils/gcashReference.js";
 
 export { selectRecipe };
 
@@ -375,6 +376,23 @@ export async function placeOrder(request, { awaitingGateway = false } = {}) {
         return { status: 200, order: loaded, gatewayTransactionId: null };
       }
       throw httpError(409, "Client request ID was already used for a different order.");
+    }
+  }
+
+  // Manual GCash (no gateway): the order needs the 13-digit reference number from the customer's
+  // receipt, and one receipt can pay only one active order. This runs after the retry check above
+  // so a repeated request for the same order is not mistaken for a reused number.
+  if (!awaitingGateway && paymentMethod === "GCash") {
+    const gcashReference = extractGcashReference(orderNotes);
+    if (!gcashReference) {
+      throw httpError(400, "GCash payments need the 13-digit reference number from the customer's receipt.");
+    }
+    const [[reused]] = await pool.execute(
+      "SELECT order_number FROM orders WHERE order_status <> 'Cancelled' AND notes LIKE ? LIMIT 1",
+      [`%GCash ref ${gcashReference}%`],
+    );
+    if (reused) {
+      throw httpError(409, `That GCash reference number was already used on order ${reused.order_number}.`);
     }
   }
 

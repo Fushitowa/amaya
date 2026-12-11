@@ -170,7 +170,10 @@ app.use((error, _request, response, _next) => {
   }
   const status = Number(error.status) || 500;
   if (status >= 500) console.error("API request failed:", error);
-  response.status(status).json({ message: status < 500 ? error.message : "An unexpected server error occurred." });
+  response.status(status).json({
+    message: status < 500 ? error.message : "An unexpected server error occurred.",
+    ...(status < 500 && error.details ? { details: error.details } : {}),
+  });
 });
 
 let monitorInterval = null;

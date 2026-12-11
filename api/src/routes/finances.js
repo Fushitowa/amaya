@@ -762,6 +762,12 @@ export function lockAccountsReport(report) {
     if (key in report.summary) report.summary[key] = null;
   }
   report.summary.profitLocked = true;
+  // Cost of a voided order would let profit be worked out, so it stays hidden while locked.
+  for (const key of ["voidedFromEarlierDays", "voidedLater"]) {
+    if (Array.isArray(report.summary[key])) {
+      report.summary[key] = report.summary[key].map((v) => ({ ...v, cogsReversed: null }));
+    }
+  }
   // Keep every account (the expense forms list them) but hide revenue/expense/equity balances.
   report.accounts = (report.accounts || []).map((account) =>
     BALANCE_SHEET_ACCOUNT_CATEGORIES.has(String(account.category || "").toLowerCase())

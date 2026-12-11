@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Withdraw modal — notebook prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&family=Caveat:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper:#fffaf4; --blush:#fbecd0; --blush-deep:#efd3a2; --rose:#a8651f; --satin:#e8a640;
+    --mauve:#5a3b1e; --brass:#b8864f; --cocoa:#3b2619; --ink:#2d1f1a; --muted:#7a6360; --line:#eadcc4;
+    --sage:#5f8a6e; --pencil:#2f4d7a; --over:#a4372b;
+    --serif:"Playfair Display",Georgia,serif; --sans:"DM Sans",system-ui,sans-serif; --hand:"Caveat","Segoe Print",cursive;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; padding:26px 16px 60px; background:#c9b5a8; font-family:var(--sans); color:var(--ink); }
+  .note { max-width:620px; margin:0 auto 12px; font-size:12px; color:#4a3a33; }
+  .note b { color:#2d1f1a; }
+  button { font-family:inherit; cursor:pointer; }
+  :focus-visible { outline:2px solid var(--rose); outline-offset:2px; }
+
+  /* ===== The notebook page, with pages stacked behind it ===== */
+  .page { position:relative; max-width:620px; margin:0 auto; padding:0 0 0; background:var(--paper); border-radius:2px 2px 10px 10px;
+    box-shadow:0 1px 0 #fff inset, 5px 6px 0 -1px #f6e6c8, 10px 12px 0 -2px #ecd5a8, 0 34px 60px -28px rgba(59,38,25,.55); }
+  .page::before { content:""; position:absolute; top:0; bottom:0; left:34px; width:1px; background:#e3b58a; opacity:.65; pointer-events:none; }
+
+  /* ===== Top: punched holes, satin ribbon, bow ===== */
+  .binding { display:block; width:100%; height:auto; margin-bottom:4px; position:relative; z-index:2; pointer-events:none; }
+  .tails { transform-origin:280px 36px; animation:sway 1.6s ease-out .15s 1 both; }
+  @keyframes sway { 0% { transform:rotate(0); } 22% { transform:rotate(3.2deg); } 48% { transform:rotate(-2.4deg); } 72% { transform:rotate(1.2deg); } 100% { transform:rotate(0); } }
+
+  .close { position:absolute; top:14px; right:16px; z-index:3; width:34px; height:34px; display:grid; place-items:center; border:1px solid var(--blush-deep); border-radius:50%; background:#fff; color:var(--mauve); }
+  .close:hover { background:var(--blush); }
+  .close svg { width:14px; height:14px; stroke:currentColor; stroke-width:2; fill:none; stroke-linecap:round; }
+
+  .title { padding:0 56px 0 52px; }
+  .title h1 { margin:0; font:700 28px/1.12 var(--serif); letter-spacing:-.3px; color:var(--cocoa); }
+  .title p { margin:3px 0 0; font:600 22px/1.2 var(--hand); color:#8a5f2b; }
+
+  /* ===== Tabs: index tabs that join the page ===== */
+  .tabs { display:flex; gap:6px; padding:18px 52px 0; border-bottom:2px solid var(--blush-deep); }
+  .tabs button { display:inline-flex; align-items:center; gap:7px; padding:9px 18px 8px; border:1px solid var(--blush-deep); border-bottom:0; border-radius:12px 12px 0 0; background:var(--blush); color:var(--mauve); font:600 13px var(--sans); margin-bottom:-2px; }
+  .tabs button:hover { background:#fdf1da; }
+  .tabs button[aria-selected="true"] { background:var(--paper); color:var(--cocoa); border-color:var(--blush-deep); border-bottom:2px solid var(--paper); }
+  .tabs svg { width:14px; height:14px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+
+  .body { padding:20px 40px 8px 52px; display:grid; gap:20px; }
+  .lbl { display:block; margin:0 0 7px; font:600 13px var(--sans); color:var(--mauve); }
+  .help { margin:0; font-size:13px; line-height:1.55; color:var(--muted); }
+
+  /* ===== Preset chips and dates ===== */
+  .chips { display:flex; gap:8px; flex-wrap:wrap; }
+  .chip { padding:7px 15px; border:1px solid var(--blush-deep); border-radius:99px; background:#fff; color:var(--mauve); font:600 12.5px var(--sans); transition:background .15s, color .15s; }
+  .chip:hover { background:var(--blush); }
+  .chip[aria-pressed="true"], .chip.on { background:var(--rose); border-color:var(--rose); color:#fff; }
+  .dates { display:grid; grid-template-columns:1fr 1fr; gap:22px; }
+  .line-field { display:block; }
+  .line-field > span:first-child { display:block; font:600 12.5px var(--sans); color:var(--muted); }
+  .line-field input, .line-field select { width:100%; border:0; border-bottom:1.5px solid #dfc9a4; background:transparent; padding:7px 2px 6px; font:500 15px var(--sans); color:var(--ink); border-radius:0; outline:0; }
+  .line-field input:focus, .line-field select:focus { border-bottom-color:var(--rose); }
+
+  /* ===== The audit slip: a receipt taped to the page ===== */
+  .slip { position:relative; margin:6px 0 10px; padding:24px 24px 30px; background:#fffefb; transform:rotate(-.6deg); box-shadow:0 1px 2px rgba(90,59,30,.12), 0 14px 24px -16px rgba(90,59,30,.45); }
+  .slip::after { content:""; position:absolute; left:0; right:0; bottom:-12px; height:12px; background:linear-gradient(-45deg,transparent 7px,#fffefb 0), linear-gradient(45deg,transparent 7px,#fffefb 0); background-size:14px 14px; background-position:left top; filter:drop-shadow(0 3px 2px rgba(90,59,30,.12)); }
+  .tape { position:absolute; top:-12px; width:84px; height:24px; opacity:.92; background:repeating-linear-gradient(90deg, rgba(232,166,64,.8) 0 8px, rgba(255,255,255,.7) 8px 16px); box-shadow:0 1px 2px rgba(90,59,30,.18); }
+  .tape.l { left:14px; transform:rotate(-8deg); } .tape.r { right:14px; transform:rotate(7deg); }
+  .slip-head { display:flex; align-items:baseline; justify-content:space-between; gap:12px; flex-wrap:wrap; padding-bottom:8px; border-bottom:1.5px dashed #e6d3ad; }
+  .slip-head strong { font:700 25px/1 var(--hand); color:var(--mauve); }
+  .slip-head span { font-size:12.5px; color:var(--muted); }
+  .rows { margin:8px 0 0; display:grid; }
+  .row { display:flex; align-items:baseline; gap:8px; padding:7px 0; font-size:14px; }
+  .row .dots { flex:1; border-bottom:1px dotted #d2bd96; transform:translateY(-3px); min-width:14px; }
+  .row b { font-variant-numeric:tabular-nums; font-weight:700; white-space:nowrap; }
+  .row .minus { color:var(--muted); font-weight:500; }
+  .row small { display:block; font:600 18px/1 var(--hand); color:var(--sage); margin-top:2px; }
+  .row.total { margin-top:4px; padding-top:9px; border-top:1px solid var(--mauve); font-weight:700; }
+  .row.safe { padding:10px 0 2px; font-weight:700; }
+  .row.safe b { font:700 24px/1.1 var(--serif); padding:0 8px; background:linear-gradient(transparent 52%, #f8d98a 52%, #f8d98a 92%, transparent 92%); transform:rotate(-1deg); }
+  .ink { display:inline-block; width:78px; height:13px; background:var(--cocoa); opacity:.88; vertical-align:middle; clip-path:polygon(0 12%,3% 0,97% 8%,100% 0,100% 90%,96% 100%,4% 94%,0 100%); }
+  .unlock { margin-top:14px; display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .btn-soft { display:inline-flex; align-items:center; gap:7px; padding:8px 16px; border:1px solid var(--blush-deep); border-radius:99px; background:var(--blush); color:var(--mauve); font:600 12.5px var(--sans); }
+  .btn-soft:hover { background:var(--blush-deep); }
+  .btn-soft svg { width:14px; height:14px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  .pin-form { display:none; align-items:center; gap:8px; }
+  .pin-form.on { display:flex; }
+  .pin-form input { width:92px; border:0; border-bottom:1.5px solid #dfc9a4; background:transparent; font:700 18px var(--sans); letter-spacing:.35em; outline:0; padding:2px 0; }
+  .pin-err { font:600 18px var(--hand); color:var(--over); }
+  .avail { margin:14px 2px 0; display:flex; justify-content:space-between; gap:10px; font-size:13px; color:var(--muted); }
+  .avail b { color:var(--ink); font-variant-numeric:tabular-nums; }
+
+  /* ===== Fields ===== */
+  .quick { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+  .amount { display:flex; align-items:baseline; gap:8px; border-bottom:2px solid var(--blush-deep); padding:2px 2px 4px; }
+  .amount:focus-within { border-bottom-color:var(--rose); }
+  .amount b { font:700 26px var(--serif); color:var(--mauve); }
+  .amount input { flex:1; min-width:0; border:0; background:transparent; outline:0; font:700 34px/1.1 var(--serif); color:var(--cocoa); font-variant-numeric:tabular-nums; }
+  .amount input::placeholder { color:#d6c4a6; }
+  .after { margin:8px 0 0; font-size:13px; color:var(--muted); }
+  .after b { color:var(--ink); font-variant-numeric:tabular-nums; }
+  .warn { margin:6px 0 0; min-height:0; }
+  .warn.red-pencil { font:600 20px/1.15 var(--hand); color:var(--over); }
+  .warn.error { padding:8px 12px; border-left:3px solid var(--over); background:#fbeae6; color:#7c2a1f; font-size:13px; }
+
+  /* ruled note lines, like the back of a notebook page */
+  .ruled { width:100%; border:0; outline:0; resize:none; padding:0 2px; height:76px; background:repeating-linear-gradient(transparent 0 25px, #ecdcb9 25px 26px); font:600 21px/26px var(--hand); color:var(--pencil); }
+  .ruled::placeholder { color:#c4ad88; }
+
+  /* ===== Register capital ===== */
+  .capital { display:grid; gap:16px 26px; grid-template-columns:1fr 1fr; }
+  .capital .wide { grid-column:1 / -1; }
+  .money { display:flex; align-items:baseline; gap:6px; border-bottom:1.5px solid #dfc9a4; }
+  .money:focus-within { border-bottom-color:var(--rose); }
+  .money b { color:var(--mauve); }
+  .money input { flex:1; min-width:0; border:0; background:transparent; outline:0; padding:7px 0 6px; font:600 15px var(--sans); font-variant-numeric:tabular-nums; }
+  .put-in { padding:12px 0 0; display:flex; justify-content:space-between; align-items:baseline; border-top:1px solid var(--mauve); font-size:14px; font-weight:700; }
+  .put-in b { font:700 22px var(--serif); }
+
+  /* ===== Footer ===== */
+  .foot { margin-top:6px; padding:18px 40px 24px 52px; display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap; }
+  .foot .fine { margin:0; font:600 19px/1.15 var(--hand); color:#8a5f2b; max-width:260px; }
+  .foot .acts { display:flex; align-items:center; gap:16px; }
+  .link { border:0; background:transparent; color:var(--mauve); font:600 13.5px var(--sans); text-underline-offset:3px; }
+  .link:hover { text-decoration:underline; }
+  .go { padding:12px 24px; border:0; border-radius:99px; background:var(--rose); color:#fff; font:700 14px var(--sans); box-shadow:0 8px 16px -8px rgba(168,101,31,.7); }
+  .go:hover { background:#8c5217; }
+  .done { display:none; margin:0 52px 22px; padding:10px 14px; border-left:3px solid var(--sage); background:#edf4ee; color:#2e5e3a; font-size:13.5px; }
+  .done.on { display:block; }
+
+  @media (prefers-reduced-motion:reduce) { .tails { animation:none; } .chip { transition:none; } }
+  @media (max-width:560px) {
+    body { padding:10px 8px 40px; }
+    .page::before { left:20px; }
+    .title, .tabs, .body, .foot { padding-left:34px; padding-right:18px; }
+    .done { margin-left:34px; margin-right:18px; }
+    .dates, .capital { grid-template-columns:1fr; }
+    .slip { transform:none; padding:20px 16px 26px; }
+    .foot { flex-direction:column; align-items:stretch; } .foot .acts { justify-content:space-between; }
+  }
+</style>
+</head>
+<body>
+<p class="note"><b>Withdraw modal prototype.</b> Sample numbers, not wired to anything. PIN is 1234. Try the tabs, presets, account, quick fill and a too-large amount.</p>
+
+<section class="page" role="dialog" aria-labelledby="ttl">
+  <svg class="binding" viewBox="0 0 560 100" aria-hidden="true">
+    <defs>
+      <linearGradient id="sat" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7cf85"/><stop offset=".45" stop-color="#e8a640"/><stop offset="1" stop-color="#bf7a22"/></linearGradient>
+      <linearGradient id="sat2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f2b858"/><stop offset="1" stop-color="#b9751c"/></linearGradient>
+      <radialGradient id="hole" cx=".5" cy=".4" r=".7"><stop offset="0" stop-color="#d9c2b3"/><stop offset="1" stop-color="#f0e1d6"/></radialGradient>
+      <filter id="drop" x="-10%" y="-10%" width="120%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="1.6" flood-color="#5a3b1e" flood-opacity=".28"/></filter>
+    </defs>
+    <!-- punched holes -->
+    <g>
+      <circle cx="130" cy="30" r="9" fill="url(#hole)" stroke="#d3b9a9" stroke-width="1"/>
+      <circle cx="280" cy="30" r="9" fill="url(#hole)" stroke="#d3b9a9" stroke-width="1"/>
+      <circle cx="430" cy="30" r="9" fill="url(#hole)" stroke="#d3b9a9" stroke-width="1"/>
+    </g>
+    <!-- ribbon laced through the holes -->
+    <g filter="url(#drop)">
+      <rect x="0" y="25" width="121" height="10" fill="url(#sat)"/>
+      <rect x="139" y="25" width="124" height="10" fill="url(#sat)"/>
+      <rect x="297" y="25" width="124" height="10" fill="url(#sat)"/>
+      <rect x="439" y="25" width="121" height="10" fill="url(#sat)"/>
+      <path d="M121 25v10M139 25v10M421 25v10M439 25v10" stroke="#a8691c" stroke-width="2" opacity=".55"/>
+    </g>
+    <!-- bow -->
+    <g class="tails" filter="url(#drop)">
+      <path d="M278 30c-12-24-46-26-58-12-9 11 2 26 20 22 18-4 30-8 38-10z" fill="url(#sat2)"/>
+      <path d="M282 30c12-24 46-26 58-12 9 11-2 26-20 22-18-4-30-8-38-10z" fill="url(#sat2)"/>
+      <path d="M232 24c10-6 24-4 34 4M328 24c-10-6-24-4-34 4" stroke="#fde3a8" stroke-width="2" fill="none" stroke-linecap="round" opacity=".8"/>
+      <path d="M272 36 250 90l11-6 5 11 14-52z" fill="url(#sat)"/>
+      <path d="M288 36 310 90l-11-6-5 11-14-52z" fill="url(#sat)"/>
+      <path d="M262 72l8-26M298 72l-8-26" stroke="#a8691c" stroke-width="1.4" opacity=".45" stroke-linecap="round"/>
+      <rect x="269" y="22" width="22" height="18" rx="6" fill="url(#sat)"/>
+      <path d="M273 27h14" stroke="#fde3a8" stroke-width="2" stroke-linecap="round" opacity=".85"/>
+    </g>
+  </svg>
+  <button class="close" type="button" aria-label="Close dialog"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+
+  <header class="title">
+    <h1 id="ttl"></h1>
+    <p id="tag"></p>
+  </header>
+
+  <div class="tabs" role="tablist" aria-label="Transaction mode">
+    <button type="button" role="tab" id="tabCap" aria-selected="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/></svg>Register capital</button>
+    <button type="button" role="tab" id="tabWd" aria-selected="true"><svg viewBox="0 0 24 24"><path d="M12 4v11M7.500 10.500 12 15l4.500-4.500M5 20h14"/></svg>Withdraw</button>
+  </div>
+
+  <div class="body" id="body"></div>
+
+  <div class="done" id="done" role="status"></div>
+  <div class="foot">
+    <p class="fine" id="fine"></p>
+    <div class="acts"><button type="button" class="link">Cancel</button><button type="button" class="go" id="go"></button></div>
+  </div>
+</section>
+
+<script>
+const $ = id => document.getElementById(id);
+const peso = v => "₱" + Number(v).toLocaleString("en-PH",{minimumFractionDigits:2,maximumFractionDigits:2});
+const CHANNELS = [["1010","Cash in counter",8695],["1020","GCash wallet",90],["1030","Store bank",0],["1040","Owner reserve",0]];
+const STORE_TOTAL = 8785;
+const PRESETS = {
+  "3days":{label:"Every 3 days", from:"2026-12-06", to:"2026-12-08", sales:3940},
+  "today":{label:"Today", from:"2026-12-08", to:"2026-12-08", sales:1480},
+  "7days":{label:"7 days", from:"2026-12-02", to:"2026-12-08", sales:7310},
+  "all":{label:"All sessions", from:"", to:"", sales:8785},
+};
+const S = { tab:"wd", preset:"3days", channel:"1010", unlocked:false, pinOpen:false, pinErr:"", amount:"", note:"Owner 3-day audit withdrawal", done:"" , cap:{cash:"",gcash:"",bank:"",reserve:"",equip:"",memo:""} };
+const money = (v,id) => `<span class="money"><b>₱</b><input id="${id}" type="number" min="0" step="0.01" placeholder="0.00" value="${S.cap[v]}" data-cap="${v}"></span>`;
+const nice = d => d ? new Date(d+"T00:00").toLocaleDateString("en-PH",{month:"short",day:"numeric"}) : "";
+
+function audit(){
+  const p = PRESETS[S.preset], sales = p.sales, cogs = Math.round(sales*0.307), gross = sales-cogs, opex = Math.round(sales*0.162), net = gross-opex, safe = Math.round(net*0.885);
+  return {p,sales,cogs,gross,opex,net,safe};
+}
+function render(){
+  const wd = S.tab==="wd";
+  $("tabWd").setAttribute("aria-selected",wd); $("tabCap").setAttribute("aria-selected",!wd);
+  $("ttl").textContent = wd ? "Withdraw store proceeds" : "Register starting capital";
+  $("tag").textContent = wd ? "check the numbers first, then take your share" : "the money you put in to open the shop";
+  $("go").textContent = wd ? "Record withdrawal" : "Record capital";
+  $("fine").textContent = wd ? "This goes down as Owner's Drawings, not an expense." : "Counted as money the owner put in.";
+  $("done").className = "done" + (S.done ? " on" : ""); $("done").textContent = S.done;
+  if (wd) {
+    const a = audit(), ch = CHANNELS.find(c=>c[0]===S.channel), avail = ch[2];
+    const amt = Number(S.amount) || 0;
+    const hid = '<span class="ink" aria-label="Hidden until you enter your PIN"></span>';
+    const val = (v, minus) => S.unlocked ? `<b>${minus?'<span class="minus">− </span>':""}${peso(v)}</b>` : `<b>${minus?'<span class="minus">− </span>':""}${hid}</b>`;
+    let warn = "";
+    if (amt > avail) warn = `<p class="warn error" role="alert">That is more than the ${peso(avail)} in ${ch[1]}. Lower the amount or pick another account.</p>`;
+    else if (S.unlocked && amt > a.safe) warn = `<p class="warn red-pencil">more than the safe amount, bills or payroll may still be unpaid</p>`;
+    $("body").innerHTML = `
+      <div><span class="lbl">Which days to look at</span>
+        <div class="chips">${Object.entries(PRESETS).map(([k,v])=>`<button type="button" class="chip" aria-pressed="${S.preset===k}" data-p="${k}">${v.label}</button>`).join("")}</div></div>
+      <div class="dates"><label class="line-field"><span>From</span><input type="date" value="${a.p.from}" aria-label="From date"></label>
+        <label class="line-field"><span>To</span><input type="date" value="${a.p.to}" aria-label="To date"></label></div>
+
+      <div>
+        <div class="slip" aria-live="polite"><i class="tape l"></i><i class="tape r"></i>
+          <div class="slip-head"><strong>Audit slip</strong><span>${a.p.from ? (a.p.from===a.p.to ? nice(a.p.from) : nice(a.p.from)+" to "+nice(a.p.to)) : "All sessions"}</span></div>
+          <div class="rows">
+            <div class="row"><span>Total sales</span><span class="dots"></span><b>${peso(a.sales)}</b></div>
+            <div class="row"><span>Less ingredient cost<small>keep this for restocking</small></span><span class="dots"></span>${val(a.cogs,true)}</div>
+            <div class="row"><span>Profit after ingredients</span><span class="dots"></span>${val(a.gross)}</div>
+            <div class="row"><span>Less running costs, equipment wear and tax</span><span class="dots"></span>${val(a.opex,true)}</div>
+            <div class="row total"><span>Net income</span><span class="dots"></span>${val(a.net)}</div>
+            <div class="row safe"><span>Safe to withdraw</span><span class="dots"></span>${val(a.safe)}</div>
+          </div>
+          <div class="unlock">
+            <button type="button" class="btn-soft" id="lock"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>${S.unlocked?"Hide net income":"Show net income"}</button>
+            <form class="pin-form ${S.pinOpen&&!S.unlocked?"on":""}" id="pinForm"><input id="pin" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="PIN"><button class="btn-soft">Unlock</button></form>
+            <span class="pin-err" id="pinErr">${S.pinErr}</span>
+          </div>
+        </div>
+        <div class="avail"><span>Available in ${ch[1].toLowerCase()}</span><b>${peso(avail)}</b></div>
+      </div>
+
+      <div><label class="line-field"><span>Take it from</span>
+        <select id="chan">${CHANNELS.map(c=>`<option value="${c[0]}" ${c[0]===S.channel?"selected":""}>${c[1]} (${peso(c[2])})</option>`).join("")}</select></label>
+        <div class="quick"><button type="button" class="chip${amt===Math.max(0,avail)&&amt>0?" on":""}" id="max">Take max available, ${peso(Math.max(0,avail))}</button>
+          ${S.unlocked?`<button type="button" class="chip${amt===Math.min(a.safe,avail)&&amt>0?" on":""}" id="safeFill">Take the safe amount, ${peso(Math.min(a.safe,avail))}</button>`:""}</div></div>
+
+      <div><span class="lbl">How much to take out</span>
+        <div class="amount"><b>₱</b><input id="amt" type="number" min="0.01" step="0.01" placeholder="0.00" value="${S.amount}" aria-label="Amount to withdraw"></div>
+        ${warn}
+        ${amt>avail?"":`<p class="after">Store money after this: <b>${peso(Math.max(0,STORE_TOTAL-amt))}</b></p>`}</div>
+
+      <div><label class="lbl" for="note">A note for the books</label>
+        <textarea class="ruled" id="note" maxlength="255" placeholder="e.g. Owner 3-day audit withdrawal">${S.note}</textarea></div>`;
+    bindWd();
+  } else {
+    const t = ["cash","gcash","bank","reserve","equip"].reduce((s,k)=>s+(Number(S.cap[k])||0),0);
+    $("body").innerHTML = `
+      <p class="help">Enter the opening amounts in each place the shop keeps money. The total is recorded as money the owner put in.</p>
+      <div class="capital">
+        <label class="line-field"><span>Cash in the counter drawer</span>${money("cash","c1")}</label>
+        <label class="line-field"><span>GCash wallet</span>${money("gcash","c2")}</label>
+        <label class="line-field"><span>Store bank</span>${money("bank","c3")}</label>
+        <label class="line-field"><span>Owner capital reserve</span>${money("reserve","c4")}</label>
+        <label class="line-field wide"><span>Kitchen and espresso equipment, what it is worth</span>${money("equip","c5")}</label>
+      </div>
+      <div class="put-in"><span>Money you are putting in</span><b>${peso(t)}</b></div>
+      <div><label class="lbl" for="memo">A note for the books</label>
+        <textarea class="ruled" id="memo" maxlength="255" placeholder="e.g. Initial store capital contribution">${S.cap.memo}</textarea></div>`;
+    document.querySelectorAll("[data-cap]").forEach(i=>i.oninput=e=>{ S.cap[i.dataset.cap]=e.target.value; const id=i.id; render(); $(id).focus(); });
+    $("memo").oninput = e => { S.cap.memo = e.target.value; };
+  }
+}
+function bindWd(){
+  document.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{ S.preset=b.dataset.p; S.done=""; render(); });
+  $("chan").onchange = e => { S.channel=e.target.value; render(); };
+  $("max").onclick = () => { S.amount = Math.max(0,CHANNELS.find(c=>c[0]===S.channel)[2]).toFixed(2); render(); };
+  if ($("safeFill")) $("safeFill").onclick = () => { S.amount = Math.min(audit().safe, CHANNELS.find(c=>c[0]===S.channel)[2]).toFixed(2); render(); };
+  $("amt").oninput = e => { S.amount = e.target.value; S.done=""; render(); $("amt").focus(); };
+  $("note").oninput = e => { S.note = e.target.value; };
+  $("lock").onclick = () => { if (S.unlocked){ S.unlocked=false; S.pinOpen=false; } else { S.pinOpen=!S.pinOpen; S.pinErr=""; } render(); if(S.pinOpen&&!S.unlocked) $("pin").focus(); };
+  $("pinForm").onsubmit = e => { e.preventDefault(); if ($("pin").value==="1234"){ S.unlocked=true; S.pinOpen=false; S.pinErr=""; render(); } else { S.pinErr="That PIN doesn't match."; render(); $("pin").focus(); } };
+}
+$("tabWd").onclick = () => { S.tab="wd"; S.done=""; render(); };
+$("tabCap").onclick = () => { S.tab="cap"; S.done=""; render(); };
+$("go").onclick = () => {
+  if (S.tab==="wd"){ const ch=CHANNELS.find(c=>c[0]===S.channel), amt=Number(S.amount);
+    if (!(amt>0)){ S.done=""; alert("Enter an amount greater than ₱0.00."); return; }
+    if (amt>ch[2]) { render(); return; }
+    S.done = `Withdrawal of ${peso(amt)} recorded from ${ch[1].toLowerCase()}.`; S.amount=""; }
+  else S.done = "Capital recorded.";
+  render();
+};
+render();
+</script>
+</body>
+</html>

@@ -98,3 +98,9 @@
   body.printing-payslip .payslip-overlay { position: static; background: none; }
   body.printing-payslip .payslip-modal { box-shadow: none; max-height: none; overflow: visible; border: 0; }
 }
+
+/* Attendance warning on a draft run: days nobody marked count as 0 */
+.pr-warn { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-top: 12px; padding: 12px 14px; border-left: 3px solid #b4452f; background: #fbeee8; font-size: 13px; }
+.pr-warn p { flex: 1 1 100%; margin: 0; }
+.pr-warn ul { flex: 1 1 280px; margin: 0; padding-left: 18px; }
+.pr-confirm .pr-confirm-warn { flex-basis: 100%; color: #8f3320; }

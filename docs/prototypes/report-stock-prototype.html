@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reports: Stock right now (no-cards journal prototype)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&family=Caveat:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Reports > "Stock right now", journal version, built to be card-free.
+   Tokens: docs/DESIGN_STYLE_JOURNAL.md. Everything is prefixed st- so it can be ported without leaking.
+   The idea: healthy stock is just ruled lines in a stock-take list (no box at all).
+   Only the things that need action get a torn scrap taped to the page. That is the one memorable thing. */
+:root {
+  --desk: #f3ebe3; --paper: #fffaf2; --scrap: #fffefb;
+  --cocoa: #3b2619; --brown: #5a3b1e; --amber: #a8651f; --honey: #f8d98a;
+  --margin: #e0a99a; --rose: #c9726a; --sage: #4d7a55; --danger: #b4452f;
+  --rule: rgba(139,94,60,.15); --dash: #d9c3a6; --muted: #7d6e63;
+  --tape-sage: #cfe2c0; --tape-butter: #f5dc8c; --tape-peach: #f5c9a6; --tape-rose: #eebdc2; --tape-lilac: #d9cdee;
+  --g-critical: #c4523f; --g-low: #d98b3a; --g-moderate: #b8a24a; --g-ok: #4f9a63; --g-over: #7e63b8;
+  --hand: "Caveat","Segoe Print",cursive; --serif: "Playfair Display",Georgia,serif; --sans: "DM Sans",system-ui,sans-serif;
+
+  --tear-a: polygon(0 5px,5% 0,13% 5px,22% 1px,32% 6px,43% 0,54% 5px,65% 1px,76% 6px,87% 0,100% 5px,100% calc(100% - 5px),94% 100%,85% calc(100% - 6px),73% 100%,62% calc(100% - 4px),51% 100%,39% calc(100% - 6px),28% 100%,16% calc(100% - 4px),7% 100%,0 calc(100% - 6px));
+  --tear-b: polygon(0 3px,8% 6px,17% 0,29% 5px,40% 1px,52% 6px,63% 0,74% 5px,86% 1px,100% 6px,100% calc(100% - 6px),91% 100%,80% calc(100% - 5px),69% 100%,58% calc(100% - 6px),46% 100%,35% calc(100% - 4px),23% 100%,12% calc(100% - 6px),0 calc(100% - 2px));
+  --tear-c: polygon(0 6px,10% 1px,21% 6px,33% 0,45% 5px,58% 1px,69% 6px,81% 0,100% 4px,100% calc(100% - 3px),90% 100%,78% calc(100% - 6px),66% 100%,55% calc(100% - 4px),42% 100%,30% calc(100% - 6px),18% 100%,8% calc(100% - 5px),0 calc(100% - 1px));
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--desk); font-family: var(--sans); color: #2d1f1a; -webkit-font-smoothing: antialiased; padding: 18px clamp(10px,2vw,28px); }
+button, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px dashed var(--rose); outline-offset: 3px; }
+
+/* ---------- Notebook page ---------- */
+.st-book { max-width: 1120px; margin: 0 auto; display: flex; background: var(--paper); border: 1px solid #efe2d0; border-radius: 4px 6px 6px 4px;
+  box-shadow: 3px 3px 0 -1px #f7efe4, 5px 5px 0 -1px #efe2d0, 0 14px 30px -12px rgba(59,38,25,.28); }
+.st-spiral { flex: 0 0 38px; border-right: 1px solid #efe2d0;
+  background: radial-gradient(circle at 74% 15px,#4a3426 0 5px,transparent 5.6px) 0 0/100% 30px repeat-y,
+    linear-gradient(to bottom,transparent 12px,#8d7960 12px,#d6c5ad 14px,#8d7960 16px,transparent 16px) 0 0/82% 30px repeat-y,
+    linear-gradient(90deg,#ecdfcd,#f6ecdd); }
+.st-page { flex: 1; min-width: 0; position: relative; padding: 26px 34px 64px 52px;
+  background: repeating-linear-gradient(to bottom,transparent 0 29px,var(--rule) 29px 30px); background-position: 0 14px; }
+.st-page::before { content: ""; position: absolute; top: 0; bottom: 0; left: 30px; width: 1px; background: var(--margin); opacity: .75; }
+
+/* ---------- Title ---------- */
+.st-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 20px; flex-wrap: wrap; }
+.st-head h2 { margin: 0; font: 700 34px/1.1 var(--serif); color: var(--cocoa); letter-spacing: -.3px; }
+.st-head h2 span { background: linear-gradient(transparent 55%,var(--honey) 55%,var(--honey) 92%,transparent 92%); padding: 0 6px; margin-left: -6px; }
+.st-worth { font: 600 23px var(--hand); color: var(--amber); }
+
+/* ---------- Summary: written on the page, not boxed ---------- */
+.st-sum { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 0; margin-top: 22px; padding-bottom: 12px; border-bottom: 2px solid var(--cocoa); }
+.st-fig { padding: 0 26px; border-left: 1px dashed var(--dash); display: flex; flex-direction: column; }
+.st-fig:first-child { padding-left: 0; border-left: 0; }
+.st-fig dt { font: 600 20px/1 var(--hand); color: var(--amber); margin: 0; }
+.st-fig dd { margin: 2px 0 0; font: 700 36px/1.05 var(--serif); color: var(--cocoa); font-variant-numeric: tabular-nums; }
+.st-fig.is-good dd { color: var(--sage); }
+.st-fig.is-bad dd { color: var(--danger); }
+.st-fig.is-over dd { color: var(--g-over); }
+.st-fig dd.is-zero { background: none; }
+.st-sum-act { margin-left: auto; padding-bottom: 4px; }
+
+/* Torn paper button: paper is a pseudo-element so the shadow follows the tear */
+.tbtn { position: relative; border: 0; background: none; padding: 12px 20px; min-height: 44px; isolation: isolate; font-weight: 700; font-size: 14px;
+  display: inline-flex; align-items: center; gap: 8px; filter: drop-shadow(0 2px 1.5px rgba(59,38,25,.32)); transition: transform .12s; color: #fdf0dc; }
+.tbtn::before { content: ""; position: absolute; inset: 0; z-index: -1; clip-path: var(--tear-a); background: var(--cocoa); }
+.tbtn:hover { transform: rotate(-.8deg); }
+.tbtn:active { transform: translateY(2px); filter: drop-shadow(0 0 1px rgba(59,38,25,.3)); }
+.tbtn svg { width: 16px; height: 16px; flex: none; }
+.tbtn .n { font: 700 21px/1 var(--hand); color: var(--honey); margin-left: 2px; }
+
+/* ---------- Tabs ---------- */
+.st-tabs { display: flex; gap: 6px; margin-top: 22px; border-bottom: 2px solid var(--cocoa); flex-wrap: wrap; }
+.st-tab { position: relative; border: 0; background: none; padding: 10px 18px 9px; min-height: 44px; font-weight: 600; font-size: 14px; color: var(--brown); isolation: isolate; display: inline-flex; align-items: baseline; gap: 7px; }
+.st-tab::before { content: ""; position: absolute; inset: 0; z-index: -1; background: #f6ecdc; clip-path: polygon(0 5px,12% 0,26% 4px,41% 0,58% 5px,74% 1px,90% 4px,100% 0,100% 100%,0 100%); }
+.st-tab b { font: 700 18px/1 var(--hand); color: var(--amber); }
+.st-tab[aria-selected="true"] { color: #fdf0dc; }
+.st-tab[aria-selected="true"]::before { background: var(--cocoa); }
+.st-tab[aria-selected="true"] b { color: var(--honey); }
+.st-tab:hover:not([aria-selected="true"])::before { background: #f1dfc2; }
+
+/* ---------- Filter row: fill-in blank + how to read the gauge ---------- */
+.st-tools { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px 30px; flex-wrap: wrap; margin-top: 20px; }
+.st-blank { display: flex; align-items: baseline; gap: 10px; }
+.st-blank label { font: 600 21px var(--hand); color: var(--amber); white-space: nowrap; }
+.st-blank select { appearance: none; width: 230px; min-height: 36px; padding: 4px 24px 3px 4px; background: none; border: 0; border-bottom: 2px dashed var(--amber); border-radius: 0;
+  font: 700 21px var(--hand); color: var(--cocoa);
+  background-image: linear-gradient(45deg,transparent 50%,var(--amber) 50%),linear-gradient(135deg,var(--amber) 50%,transparent 50%);
+  background-position: calc(100% - 12px) 55%,calc(100% - 7px) 55%; background-size: 5px 5px; background-repeat: no-repeat; transition: background-color .15s; }
+.st-blank select:focus { outline: 0; border-bottom: 2px solid var(--rose); background-color: rgba(248,217,138,.35); }
+.st-key { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: 12.5px; color: var(--muted); }
+.st-key span { display: inline-flex; align-items: center; gap: 6px; }
+.st-key i { width: 22px; height: 0; border-top: 4px solid var(--c); }
+.st-key .hatch { height: 4px; border: 0; background: repeating-linear-gradient(135deg,var(--c) 0 3px,transparent 3px 6px); }
+
+/* ---------- THE memorable thing: scraps for items that need action ---------- */
+.st-flag { margin-top: 34px; }
+.st-flag-title { margin: 0; font: 700 26px/1.1 var(--hand); color: var(--danger); }
+.st-flag-title small { font: 500 14px var(--sans); color: var(--muted); margin-left: 8px; }
+.st-scraps { display: grid; grid-template-columns: repeat(auto-fill,minmax(250px,1fr)); gap: 36px 30px; padding: 28px 6px 8px; margin: 0; list-style: none; }
+.st-scrap { position: relative; transform: rotate(var(--tilt,-1deg)); filter: drop-shadow(0 6px 5px rgba(59,38,25,.2)); transition: transform .2s; }
+.st-scrap:nth-child(3n+2) { --tilt: 1.1deg; margin-top: 12px; }
+.st-scrap:nth-child(3n) { --tilt: -.5deg; margin-top: 4px; }
+.st-scrap:hover { transform: rotate(0) translateY(-3px); }
+.st-paper { background: var(--scrap); clip-path: var(--tear-a); padding: 20px 16px 22px;
+  background-image: radial-gradient(rgba(139,94,60,.07) 1px,transparent 1.4px); background-size: 9px 9px; }
+.st-scrap:nth-child(3n+2) .st-paper { clip-path: var(--tear-b); }
+.st-scrap:nth-child(3n) .st-paper { clip-path: var(--tear-c); }
+.st-tape { position: absolute; top: -12px; left: 50%; translate: -50% 0; transform: rotate(-3deg); z-index: 3; min-width: 96px; padding: 0 14px; height: 24px; background: var(--tc,var(--tape-butter)); opacity: .93;
+  clip-path: polygon(0 0,100% 0,97% 25%,100% 50%,97% 75%,100% 100%,0 100%,3% 75%,0 50%,3% 25%); }
+.st-scrap:nth-child(even) .st-tape { transform: rotate(4deg); }
+.st-tape b { display: block; line-height: 24px; text-align: center; white-space: nowrap; font: 700 16px/24px var(--hand); color: rgba(59,38,25,.78); }
+.st-stamp { position: absolute; top: 14px; right: 10px; z-index: 2; transform: rotate(-5deg); padding: 0 9px; font: 700 19px/1.25 var(--hand); border: 2px solid currentColor; background: rgba(255,254,251,.92); color: var(--danger); }
+.st-stamp.is-over { color: var(--g-over); }
+.st-sname { margin: 8px 0 0; padding-right: 74px; font: 700 20px/1.2 var(--serif); color: var(--cocoa); }
+.st-qty { margin: 10px 0 0; font: 700 40px/1 var(--hand); color: var(--cocoa); }
+.st-qty span { background: linear-gradient(transparent 58%,var(--honey) 58%,var(--honey) 94%,transparent 94%); padding: 0 4px; }
+.st-qty small { font: 600 21px var(--hand); color: var(--amber); margin-left: 5px; }
+.st-qty.is-out span { background: linear-gradient(transparent 58%,#f4c4c0 58%,#f4c4c0 94%,transparent 94%); }
+.st-note { margin: 6px 0 0; font: 600 20px/1.15 var(--hand); color: var(--amber); }
+.st-note small { display: block; font: 500 12px var(--sans); color: var(--muted); margin-top: 2px; }
+
+/* Gauge: dashed track, solid sage for healthy, hatched for anything that needs a look */
+.st-gauge { position: relative; height: 8px; margin-top: 10px; border-bottom: 2px dashed var(--dash); }
+.st-gauge span { position: absolute; left: 0; bottom: -2px; height: 4px; opacity: .9; max-width: 100%; background: var(--gc); }
+.st-gauge.is-hatch span { background: repeating-linear-gradient(135deg,var(--gc) 0 3px,rgba(255,255,255,.5) 3px 6px); }
+.st-gauge.no-max span { display: none; }
+
+/* Calm state: nothing needs a restock */
+.st-calm { margin-top: 34px; font: 700 27px/1.2 var(--hand); color: var(--sage); }
+.st-calm span { background: linear-gradient(transparent 58%,#dcebc9 58%,#dcebc9 92%,transparent 92%); padding: 0 6px; }
+.st-calm small { display: block; margin-top: 2px; font: 500 13px var(--sans); color: var(--muted); }
+
+/* ---------- The stock sheet: one big torn paper holds everything that is fine ---------- */
+.st-sheetwrap { position: relative; margin: 46px 0 0; transform: rotate(-.2deg); filter: drop-shadow(0 8px 7px rgba(59,38,25,.2)); }
+.st-sheet { padding: 34px 30px 40px; clip-path: var(--tear-a); background-color: var(--scrap);
+  background-image: radial-gradient(rgba(139,94,60,.07) 1px,transparent 1.4px); background-size: 9px 9px; }
+.st-sheetwrap > .st-tape { top: -11px; }
+.st-sheetwrap > .st-tape.is-l { left: 9%; translate: 0 0; transform: rotate(-5deg); }
+.st-sheetwrap > .st-tape.is-r { left: auto; right: 9%; translate: 0 0; transform: rotate(4deg); }
+.st-sheet-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; }
+.st-sheet-title { margin: 0; font: 700 25px/1.1 var(--serif); color: var(--cocoa); }
+.st-sheet-title em { display: block; margin-top: 2px; font: 600 21px var(--hand); color: var(--amber); font-style: normal; }
+.st-view { display: flex; align-items: baseline; gap: 6px; }
+.st-view > span { font: 600 20px var(--hand); color: var(--amber); margin-right: 4px; }
+.st-view button { position: relative; border: 0; background: none; padding: 3px 14px; min-height: 36px; font: 700 21px var(--hand); color: var(--muted); }
+.st-view button[aria-pressed="true"] { color: var(--cocoa); }
+.st-view button[aria-pressed="true"]::after { content: ""; position: absolute; inset: 0; border: 2px solid var(--rose); border-radius: 60% 40% 55% 45% / 50% 60% 40% 50%; transform: rotate(-3deg); pointer-events: none; }
+.st-view button:hover:not([aria-pressed="true"]) { color: var(--brown); }
+
+/* Only the list scrolls, so the page stays short. Group headings stick to the top while you read their items. */
+.st-scroll { margin-top: 6px; max-height: min(520px, 70vh); overflow-y: auto; overscroll-behavior: contain; padding-right: 10px;
+  scrollbar-width: thin; scrollbar-color: var(--dash) transparent; }
+.st-scroll::-webkit-scrollbar { width: 8px; }
+.st-scroll::-webkit-scrollbar-thumb { background: var(--dash); border-radius: 0; }
+.st-scroll::-webkit-scrollbar-track { background: repeating-linear-gradient(to bottom,transparent 0 6px,rgba(139,94,60,.1) 6px 7px); }
+.st-more { margin: 6px 0 0; text-align: right; font: 600 18px var(--hand); color: var(--amber); }
+.st-grp { margin-top: 0; padding-top: 20px; }
+.st-grp-h { position: sticky; top: 0; z-index: 2; background: var(--scrap); padding-top: 4px; display: flex; align-items: baseline; gap: 10px; padding-bottom: 3px; border-bottom: 2px solid var(--cocoa); }
+.st-grp-h b { font: 700 25px/1.1 var(--hand); color: var(--cocoa); background: linear-gradient(transparent 58%,var(--tg,var(--tape-butter)) 58%,var(--tg,var(--tape-butter)) 94%,transparent 94%); padding: 0 4px; margin-left: -4px; }
+.st-grp-h small { font: 500 12.5px var(--sans); color: var(--muted); }
+
+/* List view: columns with handwritten captions, dashed row lines */
+.st-list { list-style: none; margin: 0; padding: 0; }
+.st-list > li { display: grid; grid-template-columns: minmax(0,1.7fr) minmax(0,1fr) minmax(0,.9fr) minmax(0,1.3fr); align-items: center; gap: 4px 22px; padding: 11px 6px; border-bottom: 1px dashed var(--dash); }
+.st-list > li.st-cols { padding: 8px 6px 0; border-bottom: 0; font: 600 18px/1 var(--hand); color: var(--amber); }
+.st-list > li:not(.st-cols):hover { background: rgba(248,217,138,.18); }
+.st-li-name { font: 700 16px/1.25 var(--serif); color: var(--cocoa); overflow-wrap: anywhere; }
+.st-li-name small { display: block; margin-top: 1px; font: 500 12px var(--sans); color: var(--muted); }
+.st-li-qty { font: 700 26px/1 var(--hand); color: var(--cocoa); white-space: nowrap; }
+.st-li-qty small { font: 600 18px var(--hand); color: var(--amber); margin-left: 4px; }
+.st-li-max { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.st-li-full { display: flex; align-items: center; gap: 10px; }
+.st-li-full .st-gauge { flex: 1; margin: 0; }
+.st-li-pct { flex: none; width: 3.4em; text-align: right; font: 700 20px/1 var(--hand); color: var(--brown); }
+.tone-moderate .st-li-pct { color: var(--g-moderate); }
+
+/* Grid view: compact entries separated by dashed lines, still no boxes */
+.st-tiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill,minmax(190px,1fr)); gap: 0 30px; }
+.st-tiles > li { padding: 14px 4px 12px; border-bottom: 1px dashed var(--dash); }
+.st-tiles > li:hover { background: rgba(248,217,138,.18); }
+.st-t-name { font: 700 15px/1.25 var(--serif); color: var(--cocoa); overflow-wrap: anywhere; }
+.st-t-qty { margin: 4px 0 0; font: 700 28px/1 var(--hand); color: var(--cocoa); }
+.st-t-qty small { font: 600 18px var(--hand); color: var(--amber); margin-left: 4px; }
+.st-t-sub { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
+.tone-moderate .st-t-sub b { color: var(--g-moderate); }
+.st-tiles .st-gauge { margin-top: 8px; }
+
+.st-empty { margin-top: 26px; font: 600 24px/1.3 var(--hand); color: var(--amber); }
+.st-empty small { display: block; font: 500 13px var(--sans); color: var(--muted); }
+
+/* ---------- Motion: scraps settle onto the page once. Nothing loops. ---------- */
+@keyframes settle { from { opacity: 0; translate: 0 -14px; } to { opacity: 1; translate: 0 0; } }
+.st-scrap.is-new { animation: settle .45s cubic-bezier(.2,.8,.3,1) backwards; animation-delay: calc(var(--i,0) * 70ms); }
+@media (prefers-reduced-motion: reduce) { .st-scrap.is-new { animation: none; } .st-scrap, .tbtn { transition: none; } .st-scrap { transform: none !important; } }
+
+/* ---------- Phones ---------- */
+@media (max-width: 900px) {
+  .st-list > li { grid-template-columns: minmax(0,1.6fr) minmax(0,1fr) minmax(0,1.2fr); }
+  .st-list .st-li-max, .st-list .st-cols span:nth-child(3) { display: none; }
+}
+@media (max-width: 640px) {
+  body { padding: 8px; }
+  .st-spiral { flex-basis: 22px; }
+  .st-page { padding: 20px 16px 48px 26px; }
+  .st-page::before { left: 16px; }
+  .st-head h2 { font-size: 28px; }
+  .st-sum { display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
+  .st-fig { padding: 8px 0 8px 14px; border-left: 0; border-bottom: 1px dashed var(--dash); }
+  .st-fig:nth-child(odd) { padding-left: 0; border-right: 1px dashed var(--dash); }
+  .st-fig:nth-child(n+3) { border-bottom: 0; }
+  .st-fig dd { font-size: 30px; }
+  .st-sum-act { grid-column: 1 / -1; margin: 12px 0 0; padding: 0; }
+  .st-tab { padding: 10px 12px 9px; }
+  .st-blank select { width: 100%; }
+  .st-blank { width: 100%; }
+  .st-scraps { grid-template-columns: 1fr; padding-inline: 4px; }
+  .st-sheet { padding: 28px 16px 34px; }
+  .st-list > li.st-cols { display: none; }
+  .st-list > li { grid-template-columns: minmax(0,1fr) auto; row-gap: 6px; }
+  .st-list .st-li-full { grid-column: 1 / -1; }
+  .st-tiles { grid-template-columns: 1fr 1fr; gap: 0 18px; }
+}
+</style>
+</head>
+<body>
+<div class="st-book">
+  <div class="st-spiral" aria-hidden="true"></div>
+  <main class="st-page">
+
+    <div class="st-head">
+      <h2><span>Stock right now</span></h2>
+      <span class="st-worth">worth ₱114,437.10</span>
+    </div>
+
+    <!-- Summary is written on the page: handwritten label, big number, dashed dividers -->
+    <dl class="st-sum" aria-label="Stock summary">
+      <div class="st-fig"><dt>Tracked</dt><dd id="f-total"></dd></div>
+      <div class="st-fig is-good"><dt>Healthy</dt><dd id="f-healthy"></dd></div>
+      <div class="st-fig is-bad"><dt>Low or out</dt><dd id="f-low"></dd></div>
+      <div class="st-fig is-over"><dt>Above maximum</dt><dd id="f-over"></dd></div>
+      <div class="st-sum-act">
+        <button class="tbtn" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6M9 16h4"/></svg>
+          Restock list <span class="n" id="f-btn"></span>
+        </button>
+      </div>
+    </dl>
+
+    <div class="st-tabs" role="tablist" aria-label="Filter stock" id="tabs"></div>
+
+    <div class="st-tools">
+      <div class="st-blank">
+        <label for="sort">sorted by</label>
+        <select id="sort">
+          <option value="category">category</option>
+          <option value="name">item name</option>
+          <option value="low">emptiest first</option>
+          <option value="high">fullest first</option>
+        </select>
+      </div>
+      <p class="st-key" aria-label="How to read the line under each item">
+        <b style="font:600 18px var(--hand);color:var(--amber)">the line shows how full it is:</b>
+        <span style="--c:var(--g-critical)"><i class="hatch"></i>20% or less</span>
+        <span style="--c:var(--g-low)"><i class="hatch"></i>40% or less</span>
+        <span style="--c:var(--g-moderate)"><i></i>70% or less</span>
+        <span style="--c:var(--g-ok)"><i></i>above 70%</span>
+      </p>
+    </div>
+
+    <div id="out"></div>
+  </main>
+</div>
+
+<script>
+/* Sample data. Items 1-4 of "needs attention" are made up to show the scraps;
+   add ?calm to the address to see the real current state (everything healthy). */
+const CALM = new URLSearchParams(location.search).has('calm');
+const base = [
+  ['Burger Bun','Burger',780,'pcs',780],['Cap dome','Cups & Lids',1455,'pcs',1455],['Caramel Macchiato Powder','Drinks',2970,'g',2970],
+  ['Caramel Syrup','Condiment',14010,'g',14010],['Cheese','Burger',1170,'pcs',1170],['Cheese powder','Condiment',600,'g',600],
+  ['Cheese sauce','Condiment',22710,'kg',22710],['Cheese Sauce (3.5L)','Condiment',51990,'g',51990],['Chili Garlic','Condiment',14475,'g',14475],
+  ['Chocolate drink','Drinks',6750,'ml',6750],['Chocolate syrup','Condiment',13740,'g',13740],['coke','Drinks',21750,'ml',21750],
+  ['Condensed Milk','Dairy',9000,'ml',9000],['Container','Packaging',420,'pcs',480],['Container box','Packaging',330,'pcs',330],
+  ['Creamer','Dairy',3150,'g',4500],['Fries','Burger',2400,'g',6000]
+];
+const risky = [
+  ['Straw','Cups & Lids',90,'pcs',1500],
+  ['Fresh milk','Dairy',1800,'ml',6000],
+  ['Pearls','Drinks',0,'g',3000],
+  ['Sugar','Condiment',5400,'g',4500]
+];
+const items = base.concat(CALM ? [] : risky).map(([item,category,quantity,unit,max]) => {
+  const pct = max ? Math.round(quantity / max * 100) : null;
+  let tone = 'ok';
+  if (pct === null) tone = 'untracked';
+  else if (quantity === 0) tone = 'out';
+  else if (pct > 100) tone = 'over';
+  else if (pct <= 20) tone = 'critical';
+  else if (pct <= 40) tone = 'low';
+  else if (pct <= 70) tone = 'moderate';
+  const label = { out:'Out', critical:'Almost out', low:'Low', over:'Over max' }[tone];
+  return { item, category, quantity, unit, max, pct, tone, label, attention: !!label };
+});
+const gcol = { out:'--g-critical', critical:'--g-critical', low:'--g-low', moderate:'--g-moderate', ok:'--g-ok', over:'--g-over', untracked:'--g-ok' };
+const tapes = ['--tape-sage','--tape-butter','--tape-peach','--tape-rose','--tape-lilac'];
+const tapeFor = c => tapes[[...c].reduce((a,ch)=>a+ch.charCodeAt(0),0) % tapes.length];
+const n = v => Number(v).toLocaleString();
+const state = { tab:'all', sort:'category', view:'list', animate:true };
+
+const total = items.length, attn = items.filter(i=>i.attention), healthy = total - attn.length;
+const lowOut = attn.filter(i=>i.tone!=='over').length, over = attn.filter(i=>i.tone==='over').length;
+document.getElementById('f-total').textContent = total;
+document.getElementById('f-healthy').textContent = healthy;
+document.getElementById('f-low').textContent = lowOut;
+document.getElementById('f-over').textContent = over;
+document.getElementById('f-btn').textContent = lowOut;
+
+const tabs = [['all','All items',total],['attention','Needs attention',attn.length],['healthy','Healthy',healthy]];
+const tabsEl = document.getElementById('tabs');
+function drawTabs(){
+  tabsEl.innerHTML = tabs.map(([k,t,c]) => `<button class="st-tab" role="tab" aria-selected="${state.tab===k}" data-k="${k}">${t}<b>${c}</b></button>`).join('');
+}
+tabsEl.addEventListener('click', e => { const b = e.target.closest('.st-tab'); if(!b) return; state.tab=b.dataset.k; state.animate=true; drawTabs(); draw(); });
+document.getElementById('sort').addEventListener('change', e => { state.sort=e.target.value; state.animate=false; draw(); });
+
+function gauge(i){
+  const w = i.max ? Math.max(0, Math.min(100, i.pct)) : 0;
+  const hatch = i.tone!=='ok' && i.tone!=='moderate' && i.tone!=='untracked';
+  return `<div class="st-gauge${hatch?' is-hatch':''}${i.max?'':' no-max'}" style="--gc:var(${gcol[i.tone]})" role="progressbar" aria-label="${i.item} fullness" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${i.pct??''}"><span style="width:${w}%"></span></div>`;
+}
+function sorted(list){
+  const s = [...list];
+  const by = { name:(a,b)=>a.item.localeCompare(b.item,undefined,{sensitivity:'base'}), category:(a,b)=>a.category.localeCompare(b.category)||by.name(a,b),
+    low:(a,b)=>(a.pct??999)-(b.pct??999), high:(a,b)=>(b.pct??-1)-(a.pct??-1) };
+  return s.sort(by[state.sort]);
+}
+function scrap(i,idx){
+  const toFill = i.max && i.quantity < i.max ? `to reach max: <b>${n(i.max - i.quantity)} ${i.unit}</b>` : '';
+  const note = i.tone==='over' ? `${n(i.quantity - i.max)} ${i.unit} more than the max`
+    : i.tone==='out' ? `none left` : `${i.pct}% of the max`;
+  return `<li class="st-scrap${state.animate?' is-new':''}" style="--i:${idx}" aria-label="${i.item}: ${n(i.quantity)} ${i.unit}, ${i.label}">
+    <span class="st-tape" style="--tc:var(${tapeFor(i.category)})"><b>${i.category}</b></span>
+    <div class="st-paper">
+      <span class="st-stamp${i.tone==='over'?' is-over':''}">${i.label}</span>
+      <p class="st-sname">${i.item}</p>
+      <p class="st-qty${i.tone==='out'?' is-out':''}"><span>${n(i.quantity)}</span><small>${i.unit}</small></p>
+      <p class="st-note">${note}<small>of ${n(i.max)} max${toFill ? ' · ' + toFill.replace(/<\/?b>/g,'') : ''}</small></p>
+      ${gauge(i)}
+    </div></li>`;
+}
+function li(i){
+  return `<li class="tone-${i.tone}">
+    <span class="st-li-name">${i.item}${state.sort === 'category' ? '' : `<small>${i.category}</small>`}</span>
+    <span class="st-li-qty">${n(i.quantity)}<small>${i.unit}</small></span>
+    <span class="st-li-max">${i.max ? 'of ' + n(i.max) : 'no maximum set'}</span>
+    <span class="st-li-full">${gauge(i)}<span class="st-li-pct">${i.pct != null ? i.pct + '%' : ''}</span></span></li>`;
+}
+function tile(i){
+  return `<li class="tone-${i.tone}">
+    <div class="st-t-name">${i.item}</div>
+    <p class="st-t-qty">${n(i.quantity)}<small>${i.unit}</small></p>
+    <p class="st-t-sub">${i.max ? `of ${n(i.max)} max · <b>${i.pct}%</b>` : 'no maximum set'}</p>${gauge(i)}</li>`;
+}
+function group(list){
+  if (state.sort !== 'category') return [[null, list]];
+  const m = new Map();
+  list.forEach(i => { if(!m.has(i.category)) m.set(i.category, []); m.get(i.category).push(i); });
+  return [...m.entries()];
+}
+function sheet(rest){
+  const cols = `<li class="st-cols" aria-hidden="true"><span>item</span><span>in stock</span><span>maximum</span><span>how full</span></li>`;
+  const body = group(rest).map(([cat, list]) => {
+    const head = cat ? `<div class="st-grp-h"><b style="--tg:var(${tapeFor(cat)})">${cat}</b><small>${list.length} ${list.length === 1 ? 'item' : 'items'}</small></div>` : '';
+    const inner = state.view === 'list'
+      ? `<ul class="st-list">${cols}${list.map(li).join('')}</ul>`
+      : `<ul class="st-tiles">${list.map(tile).join('')}</ul>`;
+    return `<section class="st-grp">${head}${inner}</section>`;
+  }).join('');
+  return `<div class="st-sheetwrap">
+    <span class="st-tape is-l" style="--tc:var(--tape-rose)"></span><span class="st-tape is-r" style="--tc:var(--tape-sage)"></span>
+    <div class="st-sheet">
+      <div class="st-sheet-head">
+        <h3 class="st-sheet-title">${state.tab==='all' ? 'Everything else' : 'Healthy items'}<em>${rest.length} on the list${state.sort==='category' ? ', grouped by category' : ''}</em></h3>
+        <div class="st-view" role="group" aria-label="How to show the list"><span>view as</span>
+          <button type="button" data-v="list" aria-pressed="${state.view==='list'}">list</button>
+          <button type="button" data-v="grid" aria-pressed="${state.view==='grid'}">grid</button></div>
+      </div>
+      ${rest.length ? `<div class="st-scroll" tabindex="0" role="region" aria-label="Stock list, scroll to see more">${body}</div><p class="st-more" aria-hidden="true">scroll for more</p>` : `<p class="st-empty">Nothing here yet.<small>Choose “All items” to see everything you track.</small></p>`}
+    </div></div>`;
+}
+function draw(){
+  const showAttn = state.tab!=='healthy', showRest = state.tab!=='attention';
+  const a = sorted(attn), rest = sorted(items.filter(i=>!i.attention));
+  let html = '';
+  if (showAttn) {
+    html += a.length
+      ? `<section class="st-flag" aria-labelledby="flag-t"><h3 class="st-flag-title" id="flag-t">Restock these first<small>${a.length} taped to the page</small></h3><ul class="st-scraps">${a.map(scrap).join('')}</ul></section>`
+      : `<p class="st-calm"><span>Everything is stocked up.</span><small>Nothing is low, out or above its maximum right now.</small></p>`;
+  }
+  if (showRest) html += sheet(rest);
+  document.getElementById('out').innerHTML = html;
+}
+document.getElementById('out').addEventListener('click', e => {
+  const b = e.target.closest('.st-view button'); if (!b) return;
+  state.view = b.dataset.v; state.animate = false; draw();
+});
+drawTabs(); draw();
+</script>
+</body>
+</html>

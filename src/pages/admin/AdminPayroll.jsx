@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClientRequestId } from "../../utils/clientRequestId.js";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Ban, CheckCircle2, FileText, LockKeyhole, Menu, Plus, RefreshCw, RotateCcw, Trash2, Undo2, Wallet } from "lucide-react";
+import { ArrowLeft, Ban, CalendarCheck, CheckCircle2, FileText, LockKeyhole, Menu, Plus, RefreshCw, RotateCcw, Trash2, Undo2, Wallet } from "lucide-react";
 import Sidebar from "../../components/Sidebar.jsx";
 import NetIncomePinModal from "../../components/NetIncomePinModal.jsx";
 import PayslipView from "../../components/PayslipView.jsx";
@@ -282,6 +282,7 @@ function RunDetail({ runId, headers, onBack, onDeleted }) {
             <p className="ec-note"><span className={`pr-status tone-${STATUS[run.status].tone}`}>{STATUS[run.status].label}</span> Pay date {niceDate(run.payDate)}{run.rateTableYear ? ` · ${run.rateTableYear} contribution tables` : ""}{run.contributionSplit === "monthly" ? " · contributions deducted monthly (2nd cut-off)" : " · contributions split half per cut-off"}{run.approvedBy ? ` · approved by ${run.approvedBy}` : ""}</p>
           </div>
           <div className="sr-hero-actions">
+            {draft && <button type="button" className="ec-btn" disabled={busy} onClick={() => act("/refresh-attendance")}><CalendarCheck size={14} aria-hidden="true" /> Refresh days from attendance</button>}
             {draft && <button type="button" className="ec-btn" disabled={busy} onClick={() => act("/rebuild")}><RotateCcw size={14} aria-hidden="true" /> Rebuild from staff list</button>}
             {draft && <button type="button" className="ec-btn" disabled={busy} onClick={() => setConfirm("delete")}><Trash2 size={14} aria-hidden="true" /> Delete draft</button>}
             {draft && <button type="button" className="ec-btn ec-btn-solid ec-btn-lg" disabled={busy || !run.lines.length} onClick={() => setConfirm("approve")}><CheckCircle2 size={14} aria-hidden="true" /> Approve payroll</button>}
@@ -293,10 +294,19 @@ function RunDetail({ runId, headers, onBack, onDeleted }) {
       {error && <div className="sr-alert" role="alert">{error}</div>}
       {notice && !error && <div className="sr-notice" role="status">{notice}<button type="button" className="sr-icon-btn" onClick={() => setNotice("")} aria-label="Dismiss">×</button></div>}
 
+      {draft && run.unmarkedWarnings?.length > 0 && (
+        <div className="pr-warn" role="status">
+          <p><strong>Some days are not marked in attendance.</strong> They count as 0 days until you mark them.</p>
+          <ul>{run.unmarkedWarnings.map((warning) => <li key={warning.lineId}>{warning.employeeName}: {warning.notMarked} {warning.notMarked === 1 ? "day" : "days"} not marked</li>)}</ul>
+          <Link className="ec-btn" to="/admin/attendance"><CalendarCheck size={14} aria-hidden="true" /> Open attendance</Link>
+        </div>
+      )}
+
       {confirm === "approve" && (
         <div className="pr-confirm" role="alertdialog" aria-label="Approve payroll">
           <p><strong>Approve this payroll?</strong> It posts {peso(t.laborCost)} of labor cost to the ledger and locks the days and hours. Mistakes are fixed by voiding, not editing.</p>
-          <div><button type="button" className="ec-btn" onClick={() => setConfirm(null)}>Cancel</button><button type="button" className="ec-btn ec-btn-solid" disabled={busy} onClick={() => act("/approve")}>Yes, approve</button></div>
+          {run.unmarkedWarnings?.length > 0 && <p className="pr-confirm-warn"><strong>Not everything is marked.</strong> {run.unmarkedWarnings.map((w) => `${w.employeeName}: ${w.notMarked} ${w.notMarked === 1 ? "day" : "days"}`).join(", ")} count as 0 in this payroll.</p>}
+          <div><button type="button" className="ec-btn" onClick={() => setConfirm(null)}>Cancel</button><button type="button" className="ec-btn ec-btn-solid" disabled={busy} onClick={() => act("/approve", { body: { confirmUnmarked: run.unmarkedWarnings?.length > 0 } })}>{run.unmarkedWarnings?.length > 0 ? "Approve anyway" : "Yes, approve"}</button></div>
         </div>
       )}
       {confirm === "delete" && (

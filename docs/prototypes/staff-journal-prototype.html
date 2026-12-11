@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Staff (Labor and payroll) — journal prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&family=Caveat:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Staff roster, journal version. Tokens and rules come from docs/DESIGN_STYLE_JOURNAL.md.
+   The one memorable thing: every person is a pencil stroke on a ruled line, from the day they
+   started to today (an X marks a last day). Everything is prefixed sj- so it can be ported without leaking. */
+:root {
+  --desk: #f3ebe3; --paper: #fffaf2; --scrap: #fffefb;
+  --cocoa: #3b2619; --brown: #5a3b1e; --amber: #a8651f; --honey: #f8d98a;
+  --margin: #e0a99a; --rose: #c9726a; --sage: #4d7a55; --danger: #b4452f;
+  --rule: rgba(139, 94, 60, .15); --dash: #d9c3a6; --muted: #7d6e63;
+  --tape-sage: #cfe2c0; --tape-butter: #f5dc8c; --tape-peach: #f5c9a6; --tape-rose: #eebdc2; --tape-lilac: #d9cdee;
+  --hand: "Caveat", "Segoe Print", cursive;
+  --serif: "Playfair Display", Georgia, serif;
+  --sans: "DM Sans", system-ui, sans-serif;
+  --tear-a: polygon(0 5px, 5% 0, 13% 5px, 22% 1px, 32% 6px, 43% 0, 54% 5px, 65% 1px, 76% 6px, 87% 0, 100% 5px, 100% calc(100% - 5px), 94% 100%, 85% calc(100% - 6px), 73% 100%, 62% calc(100% - 4px), 51% 100%, 39% calc(100% - 6px), 28% 100%, 16% calc(100% - 4px), 7% 100%, 0 calc(100% - 6px));
+  --tear-b: polygon(0 3px, 8% 6px, 17% 0, 29% 5px, 40% 1px, 52% 6px, 63% 0, 74% 5px, 86% 1px, 100% 6px, 100% calc(100% - 6px), 91% 100%, 80% calc(100% - 5px), 69% 100%, 58% calc(100% - 6px), 46% 100%, 35% calc(100% - 4px), 23% 100%, 12% calc(100% - 6px), 0 calc(100% - 3px));
+  --tear-c: polygon(0 6px, 10% 1px, 21% 6px, 33% 0, 45% 5px, 58% 1px, 69% 6px, 81% 0, 100% 4px, 100% calc(100% - 3px), 90% 100%, 78% calc(100% - 6px), 66% 100%, 55% calc(100% - 4px), 42% 100%, 30% calc(100% - 6px), 18% 100%, 8% calc(100% - 5px), 0 calc(100% - 2px));
+  --shred: polygon(0 0, 100% 0, 100% calc(100% - 22px), 92% calc(100% - 8px), 84% calc(100% - 24px), 76% calc(100% - 4px), 66% calc(100% - 20px), 57% calc(100% - 2px), 47% calc(100% - 23px), 38% calc(100% - 6px), 29% calc(100% - 21px), 19% calc(100% - 3px), 9% calc(100% - 19px), 0 calc(100% - 5px));
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--desk); font-family: var(--sans); color: #2d1f1a; -webkit-font-smoothing: antialiased; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px dashed var(--rose); outline-offset: 3px; }
+
+.sj-preview { display: flex; gap: 12px; align-items: center; padding: 8px 18px; font-size: 12px; color: var(--muted); border-bottom: 1px dashed var(--dash); }
+.sj-preview button { border: 0; border-bottom: 1px dashed var(--amber); background: none; padding: 2px 2px; font: 700 17px var(--hand); color: var(--amber); }
+
+.sj-shell { display: flex; min-height: calc(100vh - 36px); }
+
+/* ---------- Sidebar: plain text, no boxes ---------- */
+.sj-side { flex: 0 0 232px; padding: 22px 18px; background: #fbf4ea; border-right: 1px dashed var(--dash); }
+.sj-brand { display: flex; align-items: baseline; gap: 8px; margin-bottom: 22px; }
+.sj-brand b { font: 700 24px var(--serif); color: var(--cocoa); }
+.sj-brand span { font: 600 18px var(--hand); color: var(--amber); }
+.sj-nav { list-style: none; margin: 0; padding: 0; }
+.sj-nav li { padding: 8px 4px; font-size: 14px; font-weight: 500; color: var(--brown); border-bottom: 1px dashed rgba(217,195,166,.7); }
+.sj-nav li.l2 { padding-left: 16px; font-size: 13px; color: var(--muted); }
+.sj-nav li.l3 { padding-left: 30px; font-size: 13px; color: var(--muted); }
+.sj-nav li.is-on { font-weight: 700; color: var(--cocoa); }
+.sj-nav li.is-on span { background: linear-gradient(transparent 55%, var(--honey) 55%, var(--honey) 92%, transparent 92%); padding: 0 3px; }
+.sj-me { margin-top: 22px; font: 600 19px var(--hand); color: var(--amber); }
+
+/* ---------- Notebook ---------- */
+.sj-main { flex: 1; min-width: 0; padding: 18px clamp(14px, 2vw, 28px); }
+.sj-crumb { margin: 0 0 10px; font: 600 19px var(--hand); color: var(--amber); }
+.sj-book {
+  position: relative; display: flex; min-height: 640px;
+  background: var(--paper); border: 1px solid #efe2d0; border-radius: 4px 6px 6px 4px;
+  box-shadow: 3px 3px 0 -1px #f7efe4, 5px 5px 0 -1px #efe2d0, 0 14px 30px -12px rgba(59,38,25,.28);
+}
+.sj-spiral {
+  flex: 0 0 38px;
+  background:
+    radial-gradient(circle at 74% 15px, #4a3426 0 5px, transparent 5.6px) 0 0 / 100% 30px repeat-y,
+    linear-gradient(to bottom, transparent 12px, #8d7960 12px, #d6c5ad 14px, #8d7960 16px, transparent 16px) 0 0 / 82% 30px repeat-y,
+    linear-gradient(90deg, #ecdfcd, #f6ecdd);
+  border-right: 1px solid #efe2d0;
+}
+.sj-page {
+  flex: 1; min-width: 0; position: relative; padding: 26px 34px 40px 52px;
+  background: repeating-linear-gradient(to bottom, transparent 0 29px, var(--rule) 29px 30px);
+  background-position: 0 14px;
+}
+.sj-page::before { content: ""; position: absolute; top: 0; bottom: 0; left: 30px; width: 1px; background: var(--margin); opacity: .75; }
+
+/* ---------- Header, row 1: title ---------- */
+.sj-title { display: flex; align-items: flex-start; gap: 18px; flex-wrap: wrap; }
+.sj-icon-wrap { position: relative; flex: none; margin-top: 4px; filter: drop-shadow(0 3px 2px rgba(59,38,25,.25)); }
+.sj-icon-wrap::after { content: ""; position: absolute; top: -8px; left: 12px; width: 28px; height: 13px; transform: rotate(6deg);
+  background: repeating-linear-gradient(135deg, rgba(232,169,160,.92) 0 5px, rgba(246,205,200,.92) 5px 10px); }
+.sj-icon { width: 52px; height: 52px; display: grid; place-items: center; background: var(--honey); clip-path: var(--tear-b); transform: rotate(-4deg); color: var(--cocoa); }
+.sj-icon svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.sj-title-copy { flex: 1 1 360px; min-width: 0; }
+.sj-title h1 { margin: 0; font: 700 38px/1.1 var(--serif); color: var(--cocoa); letter-spacing: -.4px; }
+.sj-sub { margin: 6px 0 0; font-size: 14px; color: var(--muted); max-width: 60ch; line-height: 1.5; }
+.sj-live { margin: 6px 0 0; font: 700 23px/1.25 var(--hand); color: var(--sage); }
+.sj-live i { font-style: normal; background: linear-gradient(transparent 55%, #dcebc9 55%, #dcebc9 92%, transparent 92%); padding: 0 4px; }
+.sj-live.is-pay { margin-top: 2px; font-size: 20px; color: var(--amber); }
+.sj-live.is-pay i { background: linear-gradient(transparent 55%, var(--honey) 55%, var(--honey) 92%, transparent 92%); }
+.sj-actions { position: relative; display: flex; gap: 12px; padding-top: 6px; flex-wrap: wrap; }
+
+/* Torn paper buttons: the paper is a pseudo-element so the drop shadow follows the tear */
+.tbtn {
+  position: relative; border: 0; background: none; padding: 12px 20px; min-height: 44px; isolation: isolate;
+  font-weight: 700; font-size: 14px; display: inline-flex; align-items: center; gap: 8px; color: var(--cocoa);
+  filter: drop-shadow(0 2px 1.5px rgba(59,38,25,.32)); transition: transform .12s;
+}
+.tbtn::before { content: ""; position: absolute; inset: 0; z-index: -1; clip-path: var(--tear-c); background: #fff6e7; }
+.tbtn:hover::before { background: #fff0d6; }
+.tbtn:active { transform: translateY(2px); filter: drop-shadow(0 0 1px rgba(59,38,25,.3)); }
+.tbtn.is-main { color: #fdf0dc; }
+.tbtn.is-main::before { clip-path: var(--tear-a); background: var(--cocoa); }
+.tbtn.is-main:hover::before { background: #4d3322; }
+.tbtn svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* PIN note: a small taped scrap */
+.sj-pin { position: absolute; top: calc(100% + 14px); right: 0; z-index: 6; width: 292px; display: none; filter: drop-shadow(0 8px 6px rgba(59,38,25,.25)); transform: rotate(1deg); }
+.sj-pin.on { display: block; }
+.sj-pin::before { content: ""; position: absolute; top: -9px; left: 50%; margin-left: -30px; width: 60px; height: 15px; z-index: 1; transform: rotate(-3deg);
+  background: repeating-linear-gradient(135deg, rgba(232,166,64,.78) 0 5px, rgba(245,200,120,.78) 5px 10px); }
+.sj-pin-paper { background: var(--scrap); clip-path: var(--tear-a); padding: 22px 20px 20px; }
+.sj-pin p { margin: 0 0 10px; font-size: 13px; line-height: 1.45; color: var(--muted); }
+.sj-pin form { display: flex; align-items: flex-end; gap: 14px; flex-wrap: wrap; }
+.sj-pin .blank { flex: 1; }
+.sj-pin .blank input { width: 100%; letter-spacing: .35em; }
+.sj-pin small { display: block; min-height: 18px; margin-top: 8px; font-size: 12.5px; color: var(--danger); }
+
+/* ---------- Header, row 2: index tabs ---------- */
+.sj-tabs { display: flex; gap: 6px; margin-top: 26px; border-bottom: 2px solid var(--cocoa); flex-wrap: wrap; }
+.tab { position: relative; border: 0; background: none; padding: 10px 18px 9px; min-height: 44px; font-weight: 600; font-size: 14px; color: var(--brown); isolation: isolate; }
+.tab::before { content: ""; position: absolute; inset: 0; z-index: -1; background: #f6ecdc; clip-path: polygon(0 5px, 12% 0, 26% 4px, 41% 0, 58% 5px, 74% 1px, 90% 4px, 100% 0, 100% 100%, 0 100%); }
+.tab[aria-selected="true"] { color: #fdf0dc; }
+.tab[aria-selected="true"]::before { background: var(--cocoa); }
+.tab:hover:not([aria-selected="true"])::before { background: #f1dfc2; }
+.tab small { margin-left: 6px; font: 700 18px var(--hand); opacity: .75; }
+
+/* ---------- Header, row 3: fill-in blanks ---------- */
+.sj-filters { display: flex; gap: 34px; flex-wrap: wrap; margin-top: 20px; align-items: flex-end; }
+.blank { display: flex; align-items: baseline; gap: 10px; }
+.blank label, .blank .lbl { font: 600 21px var(--hand); color: var(--amber); white-space: nowrap; }
+.blank input {
+  background: none; border: 0; border-bottom: 2px dashed var(--amber); border-radius: 0; padding: 4px 4px 3px; min-height: 36px;
+  font: 700 21px var(--hand); color: var(--cocoa); width: 250px; transition: background .15s, border-color .15s;
+}
+.blank input:focus { outline: 0; border-bottom: 2px solid var(--rose); background-color: rgba(248,217,138,.35); }
+.blank input::placeholder { color: #c8aa86; font-weight: 600; }
+/* Circled choice: two words, the chosen one gets a pencil circle */
+.sj-choice { display: flex; gap: 6px; align-items: center; }
+.sj-choice button { position: relative; border: 0; background: none; padding: 4px 14px; min-height: 40px; font: 700 21px var(--hand); color: #b49a7e; }
+.sj-choice button[aria-pressed="true"] { color: var(--cocoa); }
+.sj-choice button[aria-pressed="true"]::after { content: ""; position: absolute; inset: 1px -2px; border: 2px solid var(--rose); border-radius: 60% 40% 55% 45% / 50% 60% 40% 50%; transform: rotate(-2deg); pointer-events: none; }
+.sj-refresh { margin-left: auto; }
+
+.sj-alert { margin: 18px 0 0; font: 700 20px var(--hand); color: var(--danger); }
+
+/* ---------- The roster: pencil strokes on ruled lines ---------- */
+.sj-roster { margin-top: 26px; }
+.sj-cols { display: grid; grid-template-columns: var(--cols); align-items: end; height: 30px; padding: 0 18px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.sj-years { display: grid; grid-template-columns: repeat(var(--n), 1fr); font: 700 20px/1 var(--hand); color: var(--amber); }
+.sj-years span { border-left: 1px dashed var(--dash); padding-left: 5px; }
+.sj-roster { --cols: minmax(150px, 1fr) minmax(200px, 2.4fr) 124px 138px; }
+.sj-r { text-align: right; }
+
+.sj-group { position: relative; margin-top: 44px; filter: drop-shadow(0 6px 5px rgba(59,38,25,.2)); }
+.sj-group-paper { background: var(--scrap); clip-path: var(--shred); padding: 30px 18px 40px; }
+.sj-group-paper .sj-person + .sj-person { border-top: 1px dashed var(--dash); }
+.sj-pos { position: absolute; z-index: 1; top: -17px; left: 22px; display: flex; align-items: center; gap: 12px; }
+.sj-tape { position: relative; padding: 3px 18px 3px 14px; font: 700 23px/1.15 var(--hand); color: var(--cocoa); transform: rotate(-1.5deg);
+  clip-path: polygon(0 0, 100% 0, 96% 28%, 100% 50%, 96% 74%, 100% 100%, 0 100%); }
+.sj-pos small { font: 600 20px var(--hand); color: var(--muted); }
+
+.sj-person { display: grid; grid-template-columns: var(--cols); align-items: center; height: 60px; cursor: pointer; position: relative; }
+.sj-who { min-width: 0; align-self: end; padding-bottom: 4px; }
+.sj-name { display: inline; border: 0; background: none; padding: 0; text-align: left; font: 700 18px/1.2 var(--serif); color: var(--cocoa); }
+.sj-person:hover .sj-name, .sj-person.is-open .sj-name { background: linear-gradient(transparent 55%, var(--honey) 55%, var(--honey) 92%, transparent 92%); }
+.sj-who small { display: block; margin-top: 1px; font-size: 12.5px; color: var(--muted); }
+.sj-stamp { display: inline-block; margin-left: 10px; padding: 0 7px; font: 700 18px/1.2 var(--hand); transform: rotate(-4deg); border: 2px solid currentColor; vertical-align: 2px; }
+.sj-stamp.is-gone { color: var(--danger); }
+.sj-stamp.is-arch { color: var(--muted); border-style: dashed; }
+.sj-person.is-arch .sj-name { color: var(--muted); }
+
+.sj-line { position: relative; height: 60px; margin: 0 12px 0 4px; background: linear-gradient(to right, var(--dash) 1px, transparent 1px) 0 0 / calc(100% / var(--n)) 100%; }
+.sj-stroke { position: absolute; left: 0; width: 100%; bottom: -1px; height: 22px; overflow: visible; }
+.sj-stroke path { fill: none; stroke: var(--brown); stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.sj-stroke.is-gone path { stroke: #a99a8c; }
+.sj-stroke.is-arch path { stroke: #a99a8c; stroke-width: 2.2; stroke-dasharray: .014 .02; }
+.sj-dot { position: absolute; bottom: 4px; width: 11px; height: 11px; margin-left: -5px; background: var(--brown); border-radius: 50%; }
+.sj-dot.is-gone, .sj-dot.is-arch { background: #a99a8c; }
+.sj-x { position: absolute; bottom: 1px; width: 17px; height: 17px; margin-left: -8px; color: var(--danger); }
+.sj-x path { stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; fill: none; }
+.sj-tenure { position: absolute; top: 12px; font: 700 21px/1 var(--hand); color: var(--amber); white-space: nowrap; }
+
+.sj-basis { font-size: 13px; color: var(--brown); align-self: end; padding-bottom: 5px; }
+.sj-rate { text-align: right; align-self: end; padding-bottom: 3px; font: 700 17px var(--serif); color: var(--cocoa); white-space: nowrap; }
+.sj-rate small { font: 600 19px var(--hand); color: var(--muted); }
+.sj-ink { display: inline-block; width: 78px; height: 14px; border: 0; padding: 0; vertical-align: middle; background: var(--cocoa); opacity: .88;
+  clip-path: polygon(0 14%, 3% 0, 97% 8%, 100% 0, 100% 88%, 96% 100%, 4% 94%, 0 100%); }
+
+.sj-draw { animation: sj-draw .8s cubic-bezier(.2,.7,.2,1) both; }
+@keyframes sj-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.sj-stroke:not(.is-arch) path { stroke-dasharray: 1; }
+.sj-stroke.is-arch path { animation: none; }
+
+/* Opened person: a torn log-entry scrap taped under the row */
+.sj-entry { position: relative; margin: 4px 0 14px; filter: drop-shadow(0 6px 5px rgba(59,38,25,.2)); transform: rotate(-.4deg); }
+.sj-entry::before { content: ""; position: absolute; top: -8px; left: 46px; width: 64px; height: 15px; z-index: 1; transform: rotate(-3deg);
+  background: repeating-linear-gradient(135deg, rgba(232,169,160,.92) 0 5px, rgba(246,205,200,.92) 5px 10px); }
+.sj-entry-paper { background: #fff6e4; clip-path: var(--shred); padding: 26px 28px 44px; }
+.sj-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 30px; }
+.sj-field { min-width: 0; }
+.sj-field .lbl { display: block; font: 600 20px/1.2 var(--hand); color: var(--amber); }
+.sj-field .val { display: block; min-height: 30px; padding: 2px 2px 3px; border-bottom: 1px dashed var(--dash); font-size: 15px; font-weight: 600; color: var(--cocoa); overflow-wrap: anywhere; }
+.sj-field .val small { font-weight: 500; color: var(--muted); }
+.sj-ids { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 22px; margin-top: 6px; }
+.sj-entry-actions { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; margin-top: 22px; }
+.sj-link { border: 0; background: none; padding: 6px 0; min-height: 40px; font: 700 20px var(--hand); color: var(--amber); text-decoration: underline wavy rgba(168,101,31,.5); text-underline-offset: 5px; }
+.sj-link:hover { color: var(--cocoa); }
+.sj-link.is-warn { color: var(--danger); text-decoration-color: rgba(180,69,47,.45); }
+.sj-spacer { flex: 1; }
+
+/* Empty: one taped scrap with the single next step */
+.sj-empty { display: grid; place-items: center; padding: 34px 0 20px; }
+.sj-empty-scrap { position: relative; width: min(440px, 100%); transform: rotate(-1deg); filter: drop-shadow(0 7px 5px rgba(59,38,25,.2)); }
+.sj-empty-scrap::before { content: ""; position: absolute; top: -9px; left: 50%; margin-left: -32px; width: 64px; height: 15px; z-index: 1; transform: rotate(3deg);
+  background: repeating-linear-gradient(135deg, rgba(232,166,64,.78) 0 5px, rgba(245,200,120,.78) 5px 10px); }
+.sj-empty-paper { background: var(--scrap); clip-path: var(--shred); padding: 30px 30px 46px; text-align: center; }
+.sj-empty h2 { margin: 0 0 6px; font: 700 26px var(--serif); color: var(--cocoa); }
+.sj-empty p { margin: 0 auto 18px; max-width: 34ch; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.sj-empty .blanks { margin: 0 auto 20px; max-width: 300px; text-align: left; }
+.sj-empty .blanks div { display: flex; gap: 10px; align-items: baseline; border-bottom: 2px dashed var(--dash); padding: 6px 0 2px; font: 600 20px var(--hand); color: var(--amber); }
+.sj-empty .blanks span { color: #c9b392; font-weight: 600; }
+
+/* Footer: a key, drawn the same way as the strokes */
+.sj-foot { display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; margin-top: 30px; padding-top: 12px; border-top: 2px solid var(--cocoa); font-size: 12.5px; color: var(--muted); }
+.sj-key { display: flex; gap: 22px; flex-wrap: wrap; align-items: center; }
+.sj-key span { display: inline-flex; align-items: center; gap: 8px; }
+.sj-key svg { width: 38px; height: 10px; overflow: visible; }
+.sj-key path { fill: none; stroke-width: 3; stroke-linecap: round; }
+
+/* ---------- Phones: a separate stacked layout ---------- */
+@media (max-width: 1000px) {
+  .sj-side, .sj-spiral { display: none; }
+  .sj-main { padding: 10px; }
+  .sj-page { padding: 22px 16px 34px 30px; }
+  .sj-page::before { left: 16px; }
+  .sj-title h1 { font-size: 32px; }
+  .sj-title-copy { flex-basis: 100%; }
+  .sj-actions { width: 100%; }
+  .sj-filters { gap: 12px 20px; }
+  .blank, .blank input { width: 100%; }
+  .sj-refresh { margin-left: 0; }
+}
+@media (max-width: 1180px) {
+  .sj-cols { grid-template-columns: 1fr; margin: 0 6px; }
+  .sj-cols > span:not(.sj-years) { display: none; }
+  .sj-person { height: auto; grid-template-columns: 1fr auto; padding-top: 8px; row-gap: 0; }
+  .sj-who { grid-column: 1 / -1; align-self: start; padding: 0; }
+  .sj-line { grid-column: 1 / -1; height: 56px; margin: 0 6px; }
+  .sj-basis { padding: 4px 0 8px; align-self: center; }
+  .sj-rate { padding: 4px 0 8px; align-self: center; }
+  .sj-fields, .sj-ids { grid-template-columns: 1fr 1fr; }
+  .sj-entry-paper { padding: 24px 18px 44px; }
+  .sj-group-paper { padding: 26px 12px 38px; }
+  .sj-cols { padding: 0 12px; }
+  .sj-years { font-size: 17px; }
+}
+@media (max-width: 440px) { .sj-fields, .sj-ids { grid-template-columns: 1fr; } .sj-pin { width: min(292px, calc(100vw - 52px)); } }
+
+@media (prefers-reduced-motion: reduce) { .sj-draw { animation: none; } .tbtn { transition: none; } }
+</style>
+</head>
+<body>
+<div class="sj-preview">
+  Prototype: Staff page under Labor and payroll. Pay rates PIN is 1234.
+  <button type="button" id="emptyBtn">preview empty roster</button>
+</div>
+
+<div class="sj-shell">
+  <aside class="sj-side" aria-label="Admin menu (stand-in)">
+    <div class="sj-brand"><b>Amaya</b><span>admin</span></div>
+    <ul class="sj-nav">
+      <li>Dashboard</li>
+      <li>Inventory</li>
+      <li class="is-on"><span>Expenses and payroll</span></li>
+      <li class="l2">Budget overview</li>
+      <li class="l2">Labor and payroll</li>
+      <li class="l3 is-on"><span>Staff</span></li>
+      <li class="l3">Payroll</li>
+      <li class="l3">Salary</li>
+      <li class="l3">Wages</li>
+      <li class="l3">Overtime</li>
+      <li class="l3">Government contributions</li>
+      <li class="l3">13th month pay</li>
+      <li class="l3">Staff meals</li>
+      <li class="l2">Utilities</li>
+    </ul>
+    <div class="sj-me">markie (admin)</div>
+  </aside>
+
+  <main class="sj-main">
+    <p class="sj-crumb">&larr; Budget overview</p>
+    <div class="sj-book">
+      <div class="sj-spiral" aria-hidden="true"></div>
+      <div class="sj-page" id="page">
+
+        <!-- Row 1: title -->
+        <header class="sj-title">
+          <div class="sj-icon-wrap" aria-hidden="true"><div class="sj-icon"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.4 2.7-6 6-6s6 2.6 6 6"/><circle cx="17.5" cy="9" r="2.4"/><path d="M17 14.2c2.4 0 4.2 1.8 4.2 4.3"/></svg></div></div>
+          <div class="sj-title-copy">
+            <h1>Staff</h1>
+            <p class="sj-sub">Everyone you pay, with their pay basis and rate. The owner is not listed here. Money the owner takes out is Owner&rsquo;s Drawings, not salary.</p>
+            <p class="sj-live" id="live"></p>
+            <p class="sj-live is-pay" id="livePay"></p>
+          </div>
+          <div class="sj-actions">
+            <button type="button" class="tbtn" id="lockBtn"></button>
+            <button type="button" class="tbtn is-main" id="addBtn"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add employee</button>
+            <div class="sj-pin" id="pin" role="dialog" aria-label="Owner PIN">
+              <div class="sj-pin-paper">
+                <p>Pay rates are private. Enter the Owner PIN to show them.</p>
+                <form id="pinForm">
+                  <div class="blank"><label for="pinIn">PIN</label><input id="pinIn" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></div>
+                  <button type="submit" class="tbtn is-main">Show rates</button>
+                </form>
+                <small id="pinErr" role="alert"></small>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <!-- Row 2: tabs -->
+        <div class="sj-tabs" role="tablist" aria-label="Employee status" id="tabs"></div>
+
+        <!-- Row 3: fill-in blanks -->
+        <div class="sj-filters">
+          <div class="blank"><label for="q">looking for</label><input id="q" type="search" placeholder="name, position or login" autocomplete="off"></div>
+          <div class="blank"><span class="lbl">archived</span>
+            <div class="sj-choice" role="group" aria-label="Archived employees"><button type="button" id="archHide" aria-pressed="true">hidden</button><button type="button" id="archShow" aria-pressed="false">shown</button></div>
+          </div>
+          <button type="button" class="tbtn sj-refresh" id="refreshBtn"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5"/></svg>Refresh</button>
+        </div>
+
+        <div class="sj-roster" id="roster"></div>
+
+        <footer class="sj-foot">
+          <span class="sj-key" aria-label="Key">
+            <span><svg viewBox="0 0 38 10"><path d="M1 6 Q10 3 19 6 T37 5" stroke="#5a3b1e"/></svg>on the team now</span>
+            <span><svg viewBox="0 0 38 10"><path d="M1 6 Q10 3 19 6 T31 5" stroke="#a99a8c"/><path d="M33 1l5 8M38 1l-5 8" stroke="#b4452f" stroke-width="2.2"/></svg>resigned, the X is the last day</span>
+            <span><svg viewBox="0 0 38 10"><path d="M1 6 Q10 3 19 6 T37 5" stroke="#a99a8c" stroke-width="2.2" stroke-dasharray="5 7"/></svg>archived</span>
+          </span>
+          <span id="count"></span>
+        </footer>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+const TODAY = new Date("2026-12-11");
+const $ = id => document.getElementById(id);
+const day = d => Date.UTC(...d.split("-").map((n, i) => i === 1 ? n - 1 : +n)) / 86400000;
+const peso = v => "₱" + Number(v).toLocaleString("en-PH", { maximumFractionDigits: 2 });
+const fmt = d => new Date(d + "T00:00:00Z").toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+const TAPES = ["#cfe2c0", "#f5dc8c", "#f5c9a6", "#eebdc2", "#d9cdee"];
+const tapeFor = s => TAPES[[...s].reduce((a, c) => a + c.charCodeAt(0), 0) % TAPES.length];
+
+const people = [
+  { id: 1, name: "Marites Dela Cruz", pos: "Manager", emp: "Regular", basis: "monthly", rate: 28000, div: 313, start: "2023-03-06", status: "active", login: "marites.dc", ids: { sss: "4821", ph: "0093", pag: "7718", tin: "" } },
+  { id: 2, name: "Joseph Villanueva", pos: "Cook", emp: "Regular", basis: "daily", rate: 620, div: 313, start: "2024-01-15", status: "active", login: "None", ids: { sss: "1190", ph: "6602", pag: "3045", tin: "2218" } },
+  { id: 3, name: "Angela Reyes", pos: "Barista", emp: "Regular", basis: "daily", rate: 610, div: 313, start: "2024-06-03", status: "active", login: "angela.r", ids: { sss: "7305", ph: "2287", pag: "9910", tin: "" } },
+  { id: 4, name: "Paolo Santos", pos: "Barista", emp: "Probationary", basis: "daily", rate: 610, div: 313, start: "2025-02-10", status: "active", login: "paolo.s", ids: { sss: "5561", ph: "1478", pag: "2203", tin: "" } },
+  { id: 5, name: "Kim Lopez", pos: "Cashier", emp: "Part-time", basis: "hourly", rate: 78, div: 313, start: "2025-09-01", status: "active", login: "kim.l", ids: { sss: "3342", ph: "8810", pag: "6671", tin: "" } },
+  { id: 6, name: "Rica Mendoza", pos: "Cashier", emp: "Regular", basis: "daily", rate: 600, div: 313, start: "2024-04-22", end: "2025-11-30", status: "resigned", login: "None", ids: { sss: "2019", ph: "4455", pag: "1388", tin: "" } },
+  { id: 7, name: "Noel Garcia", pos: "Kitchen helper", emp: "Contractual", basis: "daily", rate: 580, div: 261, start: "2023-08-14", end: "2024-12-15", status: "resigned", archived: true, login: "None", ids: { sss: "6674", ph: "3021", pag: "5502", tin: "" } },
+];
+const BASIS = { monthly: "Monthly (salary)", daily: "Daily (wages)", hourly: "Hourly (wages)" };
+const PER = { monthly: "month", daily: "day", hourly: "hour" };
+const DIV = { 313: "313, works 6 days a week", 261: "261, works 5 days a week", 365: "365, paid every day" };
+const ORDER = ["Manager", "Cook", "Barista", "Cashier", "Kitchen helper"];
+
+let tab = "active", showArch = false, q = "", open = null, shown = false, empty = false, first = true;
+
+const firstYear = Math.min(...people.map(p => +p.start.slice(0, 4)));
+const lastYear = TODAY.getUTCFullYear();
+const years = Array.from({ length: lastYear - firstYear + 1 }, (_, i) => firstYear + i);
+const axis0 = day(`${firstYear}-01-01`), axis1 = day(`${lastYear + 1}-01-01`);
+const along = d => Math.max(0, Math.min(100, (day(d) - axis0) / (axis1 - axis0) * 100));
+const todayStr = "2026-12-11";
+
+function tenure(p) {
+  const [sy, sm, sd] = p.start.split("-").map(Number);
+  const [ey, em, ed] = (p.end || todayStr).split("-").map(Number);
+  const months = Math.max(0, (ey - sy) * 12 + (em - sm) - (ed < sd ? 1 : 0));
+  const y = Math.floor(months / 12), m = months % 12;
+  return [y ? `${y} yr${y > 1 ? "s" : ""}` : "", m ? `${m} mo${m > 1 ? "s" : ""}` : ""].filter(Boolean).join(" ") || "new this month";
+}
+
+/* A seeded wobbly pencil line, so each person keeps the same stroke on every redraw */
+function rng(seed) { let a = seed * 2654435761 >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function pencil(seed) {
+  const r = rng(seed), n = 36; let d = "";
+  for (let i = 0; i <= n; i++) { const x = (i / n) * 1000, y = 12 + Math.sin(i * .7 + seed) * 1.1 + (r() - .5) * 2.4; d += (i ? "L" : "M") + x.toFixed(1) + " " + y.toFixed(1) + " "; }
+  return d;
+}
+
+const lockIcon = '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+const unlockIcon = '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/></svg>';
+const rate = p => shown ? `${peso(p.rate)} <small>/ ${PER[p.basis]}</small>` : '<span class="sj-ink" role="img" aria-label="Hidden. Enter the Owner PIN to show pay rates."></span>';
+const maskId = (v) => v ? "•••••• " + v : "Not on file";
+
+function visible() {
+  const needle = q.trim().toLowerCase();
+  return people.filter(p => (showArch || !p.archived) && (tab === "all" || p.status === tab) && (!needle || [p.name, p.pos, p.login].some(x => x.toLowerCase().includes(needle))));
+}
+
+function renderTop() {
+  const base = empty ? [] : people.filter(p => showArch || !p.archived);
+  const n = s => base.filter(p => p.status === s).length;
+  $("tabs").innerHTML = [["active", "Active"], ["resigned", "Resigned"], ["all", "All"]].map(([v, l]) =>
+    `<button type="button" role="tab" class="tab" aria-selected="${tab === v}" data-t="${v}">${l}<small>${v === "all" ? base.length : n(v)}</small></button>`).join("");
+  $("tabs").querySelectorAll("button").forEach(b => b.onclick = () => { tab = b.dataset.t; open = null; render(); });
+
+  const act = base.filter(p => p.status === "active");
+  if (!base.length) { $("live").textContent = "nobody on the roster yet"; $("livePay").textContent = ""; }
+  else if (!act.length) { $("live").innerHTML = `<i>${base.length}</i> on record, none on the team now`; $("livePay").textContent = ""; }
+  else {
+    const longest = [...act].sort((a, b) => a.start < b.start ? -1 : 1)[0];
+    $("live").innerHTML = `<i>${act.length}</i> ${act.length === 1 ? "person is" : "people are"} on the team now, the longest for <i>${tenure(longest)}</i>`;
+    const monthly = act.reduce((s, p) => p.basis === "monthly" ? s + p.rate : p.basis === "daily" ? s + p.rate * p.div / 12 : s, 0);
+    const hourly = act.some(p => p.basis === "hourly");
+    $("livePay").innerHTML = shown ? `about <i>${peso(monthly)}</i> a month from monthly and daily rates${hourly ? ", hourly staff not counted" : ""}` : "the monthly pay estimate is hidden with the rates";
+  }
+  $("lockBtn").innerHTML = (shown ? unlockIcon : lockIcon) + (shown ? "Hide pay rates" : "Show pay rates");
+}
+
+function entry(p) {
+  const f = (l, v) => `<div class="sj-field"><span class="lbl">${l}</span><span class="val">${v}</span></div>`;
+  return `<div class="sj-entry" id="entry-${p.id}"><div class="sj-entry-paper">
+    <div class="sj-fields">
+      ${f("full name", p.name)}${f("position", p.pos)}${f("employment", p.emp)}
+      ${f("POS login", p.login)}${f("pay basis", BASIS[p.basis])}${f("rate", rate(p))}
+      ${f(p.end ? "started and left" : "started", fmt(p.start) + (p.end ? " to " + fmt(p.end) : ""))}${f("paid days per year", DIV[p.div])}
+      <div class="sj-ids">${f("SSS number", maskId(p.ids.sss))}${f("PhilHealth number", maskId(p.ids.ph))}${f("Pag-IBIG number", maskId(p.ids.pag))}${f("TIN", maskId(p.ids.tin))}</div>
+    </div>
+    <div class="sj-entry-actions">
+      <button type="button" class="tbtn is-main">Edit details</button>
+      ${p.status === "active" ? '<button type="button" class="sj-link">change rate and see history</button><button type="button" class="sj-link">mark as resigned</button>' : '<button type="button" class="sj-link">reactivate</button>'}
+      <span class="sj-spacer"></span>
+      ${p.status === "resigned" ? `<button type="button" class="sj-link is-warn">${p.archived ? "restore" : "archive"}</button>` : ""}
+    </div></div></div>`;
+}
+
+function row(p) {
+  const x1 = along(p.start), x2 = along(p.end || todayStr);
+  const k = p.archived ? "is-arch" : p.status === "resigned" ? "is-gone" : "";
+  const isOpen = open === p.id;
+  const stamp = p.archived ? '<span class="sj-stamp is-arch">archived</span>' : p.status === "resigned" ? '<span class="sj-stamp is-gone">resigned</span>' : "";
+  const stroke = `<svg class="sj-stroke ${k}" viewBox="0 0 1000 24" preserveAspectRatio="none" style="left:${x1}%;width:${Math.max(0, x2 - x1)}%" aria-hidden="true"><path pathLength="1" class="${first ? "sj-draw" : ""}" d="${pencil(p.id)}"/></svg>`;
+  return `<div class="sj-person ${k} ${isOpen ? "is-open" : ""}" data-id="${p.id}">
+    <div class="sj-who"><button type="button" class="sj-name" aria-expanded="${isOpen}" aria-controls="entry-${p.id}">${p.name}</button>${stamp}<small>Started ${fmt(p.start)}</small></div>
+    <div class="sj-line" style="--n:${years.length}" role="img" aria-label="${p.name}: ${tenure(p)} on the team">
+      ${stroke}<i class="sj-dot ${k}" style="left:${x1}%"></i>
+      ${p.end ? `<svg class="sj-x" style="left:${x2}%" viewBox="0 0 12 12" aria-hidden="true"><path d="m1 1 10 10M11 1 1 11"/></svg>` : ""}
+      <span class="sj-tenure" style="left:${Math.min(x1 + 1.4, 66)}%">${tenure(p)}</span>
+    </div>
+    <div class="sj-basis">${BASIS[p.basis]}</div>
+    <div class="sj-rate">${rate(p)}</div>
+  </div>${isOpen ? entry(p) : ""}`;
+}
+
+function renderRoster() {
+  const items = empty ? [] : visible();
+  $("count").textContent = `${items.length} ${items.length === 1 ? "employee" : "employees"} shown. Government ID numbers are stored encrypted and shown with only the last 4 digits.`;
+  if (!items.length) {
+    const none = empty || !people.length;
+    const [h, t] = none ? ["No one on the roster yet", "Add your first employee to start payroll. Their pay basis and start date go on the form."]
+      : q ? [`No one called “${q}”`, "Check the spelling, or clear the search to see everyone."]
+      : tab === "resigned" ? ["No resigned employees", "People you mark as resigned show up here with their last day."]
+      : ["No employees on this tab", "Switch the tab above to see everyone else."];
+    $("roster").style.marginTop = "";
+    $("roster").innerHTML = `<div class="sj-empty"><div class="sj-empty-scrap"><div class="sj-empty-paper">
+      <h2>${h}</h2><p>${t}</p>
+      ${none ? '<div class="blanks" aria-hidden="true"><div>name <span>_______</span></div><div>position <span>_______</span></div><div>started <span>_______</span></div></div><button type="button" class="tbtn is-main"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add employee</button>' : ""}
+    </div></div></div>`;
+    return;
+  }
+  const groups = ORDER.map(g => [g, items.filter(p => p.pos === g)]).filter(([, a]) => a.length);
+  $("roster").innerHTML = `<div class="sj-cols"><span>Name</span><span class="sj-years" style="--n:${years.length}">${years.map(y => `<span>${y}</span>`).join("")}</span><span>Pay basis</span><span class="sj-r">Rate</span></div>`
+    + groups.map(([g, a]) => `<section class="sj-group" aria-label="${g}"><div class="sj-pos"><span class="sj-tape" style="background:${tapeFor(g)}">${g}</span><small>${a.length} ${a.length > 1 ? "people" : "person"}</small></div><div class="sj-group-paper">${a.map(row).join("")}</div></section>`).join("");
+  $("roster").querySelectorAll(".sj-person").forEach(el => {
+    el.onclick = e => { if (e.target.closest(".sj-ink")) return; const id = +el.dataset.id; open = open === id ? null : id; first = false; renderRoster(); snap(); };
+  });
+  $("roster").querySelectorAll(".sj-ink").forEach(b => b.onclick = e => { e.stopPropagation(); openPin(); });
+  first = false;
+}
+
+/* Keep the rows sitting on the page's ruled lines: start the roster on a line, and round each opened entry up to whole lines */
+function snap() {
+  $("roster").style.marginTop = ""; return;
+  const r = $("roster"); if (matchMedia("(max-width: 1180px)").matches || !r.firstElementChild || r.querySelector(".sj-empty")) { r.style.marginTop = ""; return; }
+  r.style.marginTop = "0px";
+  const off = r.getBoundingClientRect().top - $("page").getBoundingClientRect().top;
+  const lineAt = 13;                       // ruled lines fall at y = 13 mod 30 inside the page
+  r.style.marginTop = (((lineAt - off) % 30) + 30) % 30 + "px";
+  r.querySelectorAll(".sj-entry").forEach(el => { el.style.minHeight = ""; el.style.minHeight = Math.ceil(el.offsetHeight / 30) * 30 + "px"; });
+}
+
+function openPin() { $("pin").classList.add("on"); $("pinIn").value = ""; $("pinErr").textContent = ""; $("pinIn").focus(); }
+function render() { renderTop(); renderRoster(); snap(); }
+
+$("q").oninput = e => { q = e.target.value; open = null; renderRoster(); snap(); };
+const setArch = v => { showArch = v; $("archHide").setAttribute("aria-pressed", !v); $("archShow").setAttribute("aria-pressed", v); open = null; render(); };
+$("archHide").onclick = () => setArch(false);
+$("archShow").onclick = () => setArch(true);
+$("refreshBtn").onclick = () => { first = true; renderRoster(); snap(); };
+$("emptyBtn").onclick = () => { empty = !empty; $("emptyBtn").textContent = empty ? "preview full roster" : "preview empty roster"; open = null; render(); };
+$("lockBtn").onclick = () => { if (shown) { shown = false; render(); } else if ($("pin").classList.contains("on")) $("pin").classList.remove("on"); else openPin(); };
+$("pinForm").onsubmit = e => { e.preventDefault(); if ($("pinIn").value === "1234") { shown = true; $("pin").classList.remove("on"); render(); } else $("pinErr").textContent = "That PIN doesn't match. Try again."; };
+document.addEventListener("keydown", e => { if (e.key === "Escape") $("pin").classList.remove("on"); });
+addEventListener("resize", snap);
+document.fonts && document.fonts.ready.then(snap);
+render();
+</script>
+</body>
+</html>

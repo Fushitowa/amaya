@@ -214,6 +214,57 @@ export async function getAccountsAndAssetsReport(rawFrom, rawTo) {
     pnlSource = periodLines;
   }
 
+  // Voids that cross the period edge, so the slip can explain them (the books are not changed):
+  //  - earlier: sold BEFORE the period, voided INSIDE it. Makes this period's sales look negative.
+  //  - later:   sold INSIDE the period, voided AFTER it. This period still shows the full sale.
+  const findCrossPeriodVoids = async (conditions, params) => {
+    const [voidRows] = await pool.query(
+      `SELECT o.id AS order_id, o.order_number, o.order_status, o.created_at, o.voided_at, o.void_reason,
+              COALESCE(SUM(CASE WHEN coa.report_section IN ('revenue', 'contra_revenue') THEN jel.debit - jel.credit END), 0.00) AS sales_reversed,
+              COALESCE(SUM(CASE WHEN coa.report_section = 'cogs' THEN jel.credit - jel.debit END), 0.00) AS cogs_reversed
+         FROM journal_entries je
+         JOIN journal_entries orig ON orig.id = je.reverses_entry_id
+         JOIN journal_entry_lines jel ON jel.journal_entry_id = je.id
+         JOIN chart_of_accounts coa ON coa.id = jel.account_id
+         JOIN orders o ON o.id = je.order_id
+        WHERE je.is_reversal = 1 AND je.order_id IS NOT NULL AND ${conditions.join(" AND ")}
+        GROUP BY o.id, o.order_number, o.order_status, o.created_at, o.voided_at, o.void_reason
+       HAVING sales_reversed <> 0 OR cogs_reversed <> 0
+        ORDER BY MAX(je.entry_date) DESC, o.id DESC`,
+      params,
+    );
+    return voidRows.map((r) => ({
+      orderNumber: r.order_number,
+      status: r.order_status,
+      orderedAt: r.created_at,
+      voidedAt: r.voided_at,
+      reason: r.void_reason || null,
+      salesReversed: round2(r.sales_reversed),
+      cogsReversed: round2(r.cogs_reversed),
+    }));
+  };
+
+  let voidedFromEarlierDays = [];
+  let voidedLater = [];
+  if (from) {
+    const conditions = ["orig.entry_date < ?", "je.entry_date >= ?"];
+    const params = [`${from} 00:00:00`, `${from} 00:00:00`];
+    if (to) {
+      conditions.push("je.entry_date <= ?");
+      params.push(`${to} 23:59:59`);
+    }
+    voidedFromEarlierDays = await findCrossPeriodVoids(conditions, params);
+  }
+  if (to) {
+    const conditions = ["orig.entry_date <= ?", "je.entry_date > ?"];
+    const params = [`${to} 23:59:59`, `${to} 23:59:59`];
+    if (from) {
+      conditions.push("orig.entry_date >= ?");
+      params.push(`${from} 00:00:00`);
+    }
+    voidedLater = await findCrossPeriodVoids(conditions, params);
+  }
+
   const allTimePnl = summarizeIncomeStatementLines(accounts, { clampSections: false });
   const pnl = (from || to) ? summarizeIncomeStatementLines(pnlSource, { clampSections: false }) : allTimePnl;
   const netSalesRevenue = pnl.netSales;
@@ -291,6 +342,8 @@ export async function getAccountsAndAssetsReport(rawFrom, rawTo) {
       baseCapitalMoney,
       netProfitAfterSale,
       netSalesRevenue,
+      voidedFromEarlierDays,
+      voidedLater,
       cogs: pnl.cogs,
       operatingExpenses: pnl.totalOperatingExpenses,
       totalOperatingExpenses: pnl.totalOperatingExpenses,
@@ -579,7 +632,15 @@ export async function getDailyReconciliationReport({ from: rawFrom, to: rawTo, p
     `SELECT snap.*,
             DATE_FORMAT(snap.business_date, '%Y-%m-%d') AS business_date_formatted,
             COALESCE(u1.display_name, u1.username) AS opened_by_name,
-            COALESCE(u2.display_name, u2.username) AS closed_by_name
+            COALESCE(u2.display_name, u2.username) AS closed_by_name,
+            -- The snapshot's own drawer_variance is a copy taken when a shift closes, so it goes stale if a closed
+            -- shift is corrected afterwards. Read the real figure from the shifts, using the same day window the
+            -- close step uses, and keep the saved copy only for days with no closed shift.
+            (SELECT SUM(cs.variance)
+               FROM cashier_sessions cs
+              WHERE cs.status = 'closed'
+                AND cs.opened_at >= snap.business_date
+                AND cs.opened_at < snap.business_date + INTERVAL 1 DAY) AS live_drawer_variance
        FROM store_daily_asset_snapshots snap
        LEFT JOIN users u1 ON u1.id = snap.opened_by
        LEFT JOIN users u2 ON u2.id = snap.closed_by
@@ -611,7 +672,7 @@ export async function getDailyReconciliationReport({ from: rawFrom, to: rawTo, p
       netOperatingProfit: round2(r.net_operating_profit),
       capitalInjections: round2(r.capital_injections),
       ownerWithdrawals: round2(r.owner_withdrawals),
-      drawerVariance: round2(r.drawer_variance),
+      drawerVariance: round2(r.live_drawer_variance ?? r.drawer_variance),
       spoilageShrinkage: round2(r.spoilage_shrinkage),
       netAssetDelta: r.net_asset_delta != null ? round2(r.net_asset_delta) : null,
       openedByName: r.opened_by_name,

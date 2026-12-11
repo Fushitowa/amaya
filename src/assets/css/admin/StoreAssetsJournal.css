@@ -1,0 +1,165 @@
+/* Store total asset value: one loose notebook sheet, shredded along its bottom edge.
+   Design: docs/DESIGN_STYLE_JOURNAL.md. Prototype: docs/prototypes/store-assets-hero-prototype.html.
+   Every selector is scoped under .sa-root (prefix sa-) so nothing leaks into other pages. */
+
+.sa-root {
+  --sa-paper: #fffaf2; --sa-paper-deep: #f3e8d6; --sa-scrap: #fffefb; --sa-desk: #f3ebe3;
+  --sa-cocoa: #3b2619; --sa-brown: #5a3b1e; --sa-amber: #a8651f; --sa-honey: #f8d98a;
+  --sa-rose-line: #e0a99a; --sa-rose: #c9726a; --sa-sage: #4d7a55; --sa-danger: #b4452f;
+  --sa-rule: rgba(139, 94, 60, .15); --sa-dash: #d9c3a6; --sa-muted: #7d6e63;
+  --sa-t-sage: #cfe2c0; --sa-t-butter: #f5dc8c; --sa-t-peach: #f5c9a6; --sa-t-rose: #eebdc2; --sa-t-lilac: #d9cdee;
+  --sa-tear-a: polygon(0 3px, 5% 0, 12% 4px, 21% 1px, 33% 5px, 46% 0, 58% 4px, 71% 1px, 84% 5px, 94% 1px, 100% 4px, 100% calc(100% - 3px), 93% 100%, 82% calc(100% - 4px), 69% calc(100% - 1px), 55% calc(100% - 5px), 41% 100%, 28% calc(100% - 4px), 15% calc(100% - 1px), 6% calc(100% - 4px), 0 calc(100% - 1px));
+  --sa-tear-b: polygon(0 1px, 8% 4px, 19% 0, 31% 4px, 44% 1px, 57% 5px, 68% 0, 80% 4px, 91% 0, 100% 3px, 100% calc(100% - 1px), 90% calc(100% - 5px), 79% 100%, 66% calc(100% - 4px), 52% calc(100% - 1px), 39% calc(100% - 5px), 25% 100%, 13% calc(100% - 3px), 0 calc(100% - 2px));
+
+  position: relative; min-width: 0; margin: 14px 0 3.2rem; color: var(--sa-cocoa);
+  font: 500 14px/1.45 "DM Sans", system-ui, sans-serif;
+}
+.sa-root *, .sa-root *::before, .sa-root *::after { box-sizing: border-box; }
+.sa-root button { font: inherit; color: inherit; cursor: pointer; }
+.sa-root button:focus-visible { outline: 2px solid var(--sa-rose); outline-offset: 3px; }
+.sa-root svg { display: block; flex: none; }
+
+/* ----- the page ----- */
+.sa-body {
+  position: relative; box-shadow: 0 1px 1px rgba(90,59,30,.22), 0 10px 12px rgba(90,59,30,.13); background-color: var(--sa-paper); padding: 34px 40px 14px 84px;
+  background-image:
+    radial-gradient(circle at 34px 15px, var(--sa-desk) 0 7px, rgba(90,59,30,.18) 7.5px, transparent 8.5px),
+    linear-gradient(90deg, transparent 60px, var(--sa-rose-line) 60px, var(--sa-rose-line) 61.5px, transparent 61.5px),
+    repeating-linear-gradient(to bottom, transparent 0 29px, var(--sa-rule) 29px 30px),
+    radial-gradient(rgba(139,94,60,.06) 1px, transparent 1.3px);
+  background-size: 68px 30px, 100% 100%, 100% 100%, 9px 9px;
+  background-repeat: repeat-y, no-repeat, repeat, repeat;
+}
+.sa-tape { position: absolute; z-index: 3; height: 26px; width: 108px; opacity: .92;
+  clip-path: polygon(0 12%, 4% 0, 8% 14%, 12% 0, 16% 12%, 20% 0, 24% 14%, 28% 0, 32% 12%, 36% 0, 40% 14%, 44% 0, 48% 12%, 52% 0, 56% 14%, 60% 0, 64% 12%, 68% 0, 72% 14%, 76% 0, 80% 12%, 84% 0, 88% 14%, 92% 0, 96% 12%, 100% 0, 100% 88%, 96% 100%, 92% 86%, 88% 100%, 84% 88%, 80% 100%, 76% 86%, 72% 100%, 68% 88%, 64% 100%, 60% 86%, 56% 100%, 52% 88%, 48% 100%, 44% 86%, 40% 100%, 36% 88%, 32% 100%, 28% 86%, 24% 100%, 20% 88%, 16% 100%, 12% 86%, 8% 100%, 4% 88%, 0 100%); }
+.sa-tape.is-pink { background: repeating-linear-gradient(45deg, rgba(232,169,160,.92) 0 7px, rgba(244,196,190,.92) 7px 14px); top: -11px; left: 118px; transform: rotate(-3deg); }
+.sa-tape.is-tan { background: repeating-linear-gradient(45deg, rgba(232,166,64,.78) 0 7px, rgba(245,200,120,.78) 7px 14px); top: -10px; right: 70px; transform: rotate(2.5deg); }
+
+/* ----- shredded edge: separate strips of different lengths, each curled a little ----- */
+.sa-shreds { filter: drop-shadow(0 5px 4px rgba(90,59,30,.18)); display: flex; gap: 2px; align-items: flex-start; position: relative; margin-top: -1px; height: var(--sa-maxh, 90px); }
+.sa-strip {
+  flex: 1 1 0; min-width: 0; height: var(--h); transform-origin: 50% 0; transform: rotate(var(--r));
+  background:
+    linear-gradient(90deg, rgba(90,59,30,.07), transparent 26%, transparent 70%, rgba(90,59,30,.09)),
+    linear-gradient(to bottom, var(--sa-paper) 0, var(--sa-paper) 30%, var(--sa-paper-deep) 100%);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--j1)), 55% 100%, 0 calc(100% - var(--j2)));
+  animation: sa-feed .6s cubic-bezier(.2,.8,.3,1) backwards; animation-delay: calc(var(--i) * 16ms);
+}
+.sa-strip.is-curl { transform: rotate(var(--r)) skewX(var(--k)); }
+@keyframes sa-feed { from { transform: rotate(0deg) scaleY(.05); opacity: .2; } to { transform: rotate(var(--r)) scaleY(1); opacity: 1; } }
+.sa-bits { position: absolute; left: 0; right: 0; bottom: -26px; height: 40px; pointer-events: none; }
+.sa-bits i { position: absolute; display: block; background: var(--sa-paper); box-shadow: 0 1px 2px rgba(90,59,30,.25); }
+
+/* ----- header ----- */
+.sa-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+.sa-title-group { display: flex; gap: 16px; align-items: flex-start; min-width: 0; }
+.sa-icon { position: relative; width: 54px; height: 54px; flex: none; display: grid; place-items: center; transform: rotate(-4deg); filter: drop-shadow(0 2px 1px rgba(90,59,30,.25)); isolation: isolate; color: var(--sa-cocoa); }
+.sa-icon::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--sa-honey); clip-path: var(--sa-tear-b); }
+.sa-mini-tape { position: absolute; top: -6px; right: -6px; width: 22px; height: 11px; transform: rotate(32deg); background: repeating-linear-gradient(45deg, rgba(232,169,160,.95) 0 4px, rgba(244,196,190,.95) 4px 8px); }
+.sa-root h2.sa-h { margin: 0; font: 700 30px/1.15 "Playfair Display", Georgia, serif; letter-spacing: -.01em; color: var(--sa-cocoa); }
+.sa-sub { margin: 4px 0 0; font-size: 13px; color: var(--sa-muted); max-width: 52ch; }
+.sa-actions { display: flex; gap: 12px; align-items: center; }
+.sa-menu-wrap { position: relative; }
+
+.sa-btn { position: relative; isolation: isolate; border: 0; background: none; padding: 11px 18px; min-height: 44px; display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 13.5px; color: var(--sa-cocoa); filter: drop-shadow(0 2px 1px rgba(90,59,30,.3)); transition: transform .12s; }
+.sa-btn::before { content: ""; position: absolute; inset: 0; z-index: -1; background: #fff4e0; clip-path: var(--sa-tear-a); }
+.sa-btn.is-main { color: #fff3e0; }
+.sa-btn.is-main::before { background: var(--sa-cocoa); clip-path: var(--sa-tear-b); }
+.sa-btn:hover:not(:disabled) { transform: rotate(-1deg); }
+.sa-btn:active:not(:disabled) { transform: translateY(2px); filter: drop-shadow(0 0 1px rgba(90,59,30,.3)); }
+.sa-btn:disabled { opacity: .7; cursor: default; }
+.sa-btn .is-spinning { animation: sa-spin .8s linear infinite; }
+@keyframes sa-spin { to { transform: rotate(360deg); } }
+
+.sa-menu { position: absolute; right: 0; top: calc(100% + 10px); z-index: 20; width: 292px; filter: drop-shadow(0 8px 12px rgba(90,59,30,.28)); transform: rotate(.6deg); }
+.sa-menu-paper { background: var(--sa-scrap); padding: 18px 20px 24px; clip-path: polygon(0 4px, 6% 0, 15% 5px, 28% 0, 41% 4px, 55% 0, 68% 5px, 82% 1px, 93% 5px, 100% 0, 100% calc(100% - 14px), 94% calc(100% - 4px), 85% calc(100% - 13px), 74% calc(100% - 2px), 63% calc(100% - 12px), 51% calc(100% - 3px), 40% calc(100% - 14px), 28% calc(100% - 2px), 17% calc(100% - 12px), 7% calc(100% - 4px), 0 calc(100% - 11px)); }
+.sa-menu button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 10px 6px; min-height: 44px; }
+.sa-menu button + button { border-top: 1px dashed var(--sa-dash); }
+.sa-menu strong { display: block; font: 700 22px/1.1 "Caveat", cursive; color: var(--sa-cocoa); }
+.sa-menu small { color: var(--sa-muted); font-size: 12.5px; }
+.sa-menu button:hover strong { color: var(--sa-rose); }
+
+/* ----- the big number ----- */
+.sa-total-row { display: flex; align-items: flex-end; gap: 22px; flex-wrap: wrap; margin-top: 30px; }
+.sa-total-label { font-size: 13px; color: var(--sa-brown); margin: 0 0 2px; font-weight: 600; }
+.sa-total { margin: 0 0 0 -4px; display: inline; font: 700 68px/1.05 "Playfair Display", Georgia, serif; letter-spacing: -.02em; color: var(--sa-cocoa); background: linear-gradient(transparent 58%, var(--sa-honey) 58%, var(--sa-honey) 92%, transparent 92%); padding: 0 8px 0 4px; }
+.sa-stamp { font: 700 21px/1 "Caveat", cursive; color: var(--sa-sage); border: 2px solid var(--sa-sage); padding: 5px 12px 6px; margin-bottom: 12px; display: inline-flex; gap: 6px; align-items: center; opacity: .92; transform: rotate(-4deg); animation: sa-thump .45s cubic-bezier(.3,1.6,.5,1) both; }
+.sa-stamp.is-review { color: var(--sa-danger); border-color: var(--sa-danger); }
+@keyframes sa-thump { from { transform: rotate(-4deg) scale(1.5); opacity: 0; } to { transform: rotate(-4deg) scale(1); opacity: .92; } }
+
+.sa-waiting { display: inline-flex; flex-direction: column; margin-top: 22px; padding: 10px 30px 11px 22px; background: var(--sa-t-peach); max-width: 100%; transform: rotate(-.6deg);
+  clip-path: polygon(0 0, 100% 0, 98% 12%, 100% 24%, 98% 36%, 100% 48%, 98% 60%, 100% 72%, 98% 84%, 100% 100%, 0 100%, 2% 88%, 0 76%, 2% 64%, 0 52%, 2% 40%, 0 28%, 2% 16%); }
+.sa-waiting b { font-size: 14px; }
+.sa-waiting span { font-size: 12.5px; color: var(--sa-brown); }
+.sa-error { display: flex; gap: 8px; align-items: center; margin-top: 26px; color: var(--sa-danger); font-weight: 600; }
+
+/* ----- the sum, written on the page ----- */
+.sa-sum-wrap { margin-top: 30px; border-top: 1px dashed var(--sa-dash); padding-top: 18px; }
+.sa-sum { display: flex; align-items: flex-end; justify-content: space-between; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.sa-sum li { display: flex; flex-direction: column; min-width: 0; }
+.sa-sum .sa-op { flex: none; width: 26px; text-align: center; font: 700 34px/1 "Caveat", cursive; color: var(--sa-rose); align-self: flex-end; padding-bottom: 4px; }
+.sa-term-label { font-size: 12.5px; color: var(--sa-brown); font-weight: 600; }
+.sa-term-val { font: 700 28px/1.15 "Caveat", cursive; color: var(--sa-cocoa); white-space: nowrap; }
+.sa-term.is-sub .sa-term-val { background: linear-gradient(transparent 52%, rgba(248,217,138,.85) 52%, rgba(248,217,138,.85) 90%, transparent 90%); padding: 0 6px; margin-left: -6px; align-self: flex-start; }
+.sa-term.is-net .sa-term-val { background: linear-gradient(transparent 52%, rgba(207,226,192,.95) 52%, rgba(207,226,192,.95) 90%, transparent 90%); }
+.sa-term .sa-term-val.is-loss { background: linear-gradient(transparent 52%, rgba(238,189,194,.95) 52%, rgba(238,189,194,.95) 90%, transparent 90%); color: var(--sa-danger); }
+.sa-ink { display: inline-block; width: 92px; height: 26px; vertical-align: -4px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 92 26'%3E%3Cpath d='M3 18 C14 4 22 22 33 8 S52 20 62 6 S80 18 89 9 M5 12 C20 22 30 4 44 15 S68 3 88 17' fill='none' stroke='%235a3b1e' stroke-opacity='.55' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E") center/100% 100% no-repeat; }
+.sa-sum-help { margin: 16px 0 0; font-size: 13px; color: var(--sa-muted); max-width: 70ch; }
+.sa-sum-notes { display: block; margin-top: 6px; }
+.sa-sum-notes span { display: block; }
+.sa-lock-row { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; margin-top: 16px; }
+.sa-link { border: 0; background: none; padding: 8px 4px; min-height: 44px; color: var(--sa-amber); font-weight: 700; text-decoration: underline dashed; text-underline-offset: 4px; }
+
+/* ----- where the money is: soft taped scraps, each with its own small shred ----- */
+.sa-where { margin-top: 30px; border-top: 1px dashed var(--sa-dash); padding-top: 18px; }
+.sa-groups { display: grid; grid-template-columns: 1fr; gap: 30px; }
+.sa-group-cap { margin: 0 0 16px; font: 600 20px/1 "Caveat", cursive; color: var(--sa-amber); display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.sa-group-cap small { font: 500 12.5px "DM Sans", sans-serif; color: var(--sa-muted); }
+.sa-notes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; align-items: stretch; }
+.sa-note { --p: #f7e3a0; --pd: #ecd48a; --tape: var(--sa-t-butter); position: relative; display: flex; flex-direction: column; min-width: 0; transform: rotate(var(--tilt, 0deg)); filter: drop-shadow(0 1px 1px rgba(90,59,30,.2)) drop-shadow(0 7px 8px rgba(90,59,30,.13)); transition: transform .2s; will-change: transform; }
+.sa-note:hover { transform: rotate(0deg) translateY(-3px); }
+.sa-note:nth-child(1) { --tilt: -1.1deg; } .sa-note:nth-child(2) { --tilt: .9deg; } .sa-note:nth-child(3) { --tilt: -.6deg; } .sa-note:nth-child(4) { --tilt: 1.2deg; }
+.sa-note.c-butter { --p: #f7e3a0; --pd: #ecd48a; --tape: var(--sa-t-butter); }
+.sa-note.c-lilac  { --p: #e7def5; --pd: #d8cbea; --tape: var(--sa-t-lilac); }
+.sa-note.c-sage   { --p: #d6e8c8; --pd: #c3d9b2; --tape: var(--sa-t-sage); }
+.sa-note.c-rose   { --p: #f6cdc9; --pd: #e9b5b0; --tape: var(--sa-t-rose); }
+.sa-note.c-cream  { --p: #f6efe2; --pd: #e8dcc6; --tape: var(--sa-t-peach); }
+.sa-note-body { position: relative; flex: 1; background-color: var(--p); padding: 28px 16px 8px; background-image: radial-gradient(rgba(139,94,60,.07) 1px, transparent 1.3px); background-size: 8px 8px; clip-path: polygon(0 4px, 7% 0, 18% 3px, 31% 0, 46% 4px, 60% 0, 74% 3px, 88% 0, 100% 3px, 100% 100%, 0 100%); }
+.sa-tape-name { position: absolute; z-index: 2; top: -10px; left: 50%; translate: -50% 0; transform: rotate(var(--tt, -2deg)); background: var(--tape); padding: 3px 16px 4px; font: 700 18px/1.15 "Caveat", cursive; color: var(--sa-cocoa); white-space: nowrap; display: inline-flex; gap: 6px; align-items: center;
+  clip-path: polygon(0 0, 100% 0, 97% 25%, 100% 50%, 97% 75%, 100% 100%, 0 100%, 3% 75%, 0 50%, 3% 25%); }
+.sa-note:nth-child(even) .sa-tape-name { --tt: 1.6deg; }
+.sa-n-val { font: 700 27px/1.1 "Playfair Display", Georgia, serif; margin: 0; word-break: break-word; color: var(--sa-cocoa); }
+.sa-n-line { margin: 8px 0 0; font-size: 12.5px; color: var(--sa-brown); }
+.sa-n-line b { font-weight: 700; color: var(--sa-cocoa); }
+.sa-n-wait { margin: 8px 0 0; font: 700 18px/1.15 "Caveat", cursive; color: var(--sa-amber); }
+.sa-note .sa-shreds { gap: 1.5px; filter: none; }
+.sa-note .sa-strip { animation: none; background: linear-gradient(90deg, rgba(90,59,30,.06), transparent 28%, transparent 72%, rgba(90,59,30,.08)), linear-gradient(to bottom, var(--p) 0, var(--p) 26%, var(--pd) 100%); }
+
+/* ----- smaller screens ----- */
+@media (max-width: 900px) {
+  .sa-notes { grid-template-columns: repeat(2, 1fr); }
+  .sa-sum { flex-direction: column; align-items: stretch; gap: 0; }
+  .sa-sum .sa-op { display: none; }
+  .sa-sum li.sa-term { flex-direction: row; align-items: baseline; justify-content: space-between; gap: 12px; padding: 8px 0 7px 22px; border-bottom: 1px dashed var(--sa-dash); position: relative; }
+  .sa-sum li.sa-term::before { content: attr(data-op); position: absolute; left: 0; top: 4px; font: 700 28px/1 "Caveat", cursive; color: var(--sa-rose); }
+  .sa-term.is-sub .sa-term-val { margin-left: 0; align-self: auto; }
+}
+@media (max-width: 640px) {
+  .sa-body { padding: 26px 18px 10px 38px; background-image:
+      linear-gradient(90deg, transparent 22px, var(--sa-rose-line) 22px, var(--sa-rose-line) 23.5px, transparent 23.5px),
+      repeating-linear-gradient(to bottom, transparent 0 29px, var(--sa-rule) 29px 30px),
+      radial-gradient(rgba(139,94,60,.06) 1px, transparent 1.3px);
+    background-size: 100% 100%, 100% 100%, 9px 9px; background-repeat: no-repeat, repeat, repeat; }
+  .sa-root h2.sa-h { font-size: 25px; }
+  .sa-total { font-size: 46px; }
+  .sa-actions { width: 100%; }
+  .sa-actions > * { flex: 1; }
+  .sa-actions .sa-btn { width: 100%; justify-content: center; }
+  .sa-menu { right: auto; left: 0; width: min(292px, 86vw); }
+  .sa-tape.is-pink { left: 40px; } .sa-tape.is-tan { right: 24px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sa-root *, .sa-root *::before, .sa-root *::after { animation: none !important; transition: none !important; }
+  .sa-note, .sa-stamp, .sa-btn { transform: none; }
+}

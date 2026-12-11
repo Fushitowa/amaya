@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useMemo, useRef } from "react";
+import { memo, useEffect, useState, useCallback, useMemo, useRef } from "react";
 import {
   Coins,
   Landmark,
@@ -22,6 +22,7 @@ import NetIncomePinModal from "./NetIncomePinModal.jsx";
 import { createClientRequestId } from "../utils/clientRequestId.js";
 import "../assets/css/admin/FinancialManagement.css";
 import "../assets/css/admin/WithdrawModal.css";
+import "../assets/css/admin/StoreAssetsJournal.css";
 import { dateTimeFormat, numberFormat } from "../../shared/intlCache.js";
 
 function peso(val) {
@@ -131,6 +132,85 @@ function WithdrawDoodle({ kind }) {
   );
 }
 
+// Seeded random numbers, so a shredded edge keeps the same shape on every render.
+function seeded(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function makeStrips(seed, count, min, max) {
+  const rnd = seeded(seed);
+  let h = min + rnd() * (max - min);
+  const strips = [];
+  for (let i = 0; i < count; i += 1) {
+    h += (rnd() - 0.5) * (max - min) * 0.7;
+    if (rnd() < 0.12) h = max * (0.85 + rnd() * 0.15);
+    h = Math.min(max, Math.max(min, h));
+    strips.push({
+      h: h.toFixed(1),
+      r: ((rnd() - 0.5) * (max > 40 ? 5.5 : 4)).toFixed(2),
+      k: ((rnd() - 0.5) * 8).toFixed(1),
+      j1: (1 + rnd() * 5).toFixed(1),
+      j2: (1 + rnd() * 5).toFixed(1),
+      curl: rnd() < 0.3,
+    });
+  }
+  return strips;
+}
+
+// The shredded bottom edge: separate paper strips of different lengths. The strip count follows the width.
+const Shreds = memo(function Shreds({ seed, w, min, max, feedKey }) {
+  const ref = useRef(null);
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    let frame = 0;
+    const measure = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => setCount(Math.max(6, Math.round(el.clientWidth / (w + 2)))));
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return () => cancelAnimationFrame(frame);
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => { cancelAnimationFrame(frame); ro.disconnect(); };
+  }, [w]);
+  const strips = useMemo(() => makeStrips(seed, count, min, max), [seed, count, min, max]);
+  return (
+    <div className="sa-shreds" ref={ref} style={{ "--sa-maxh": `${max + 8}px` }} aria-hidden="true">
+      {strips.map((s, i) => (
+        <i
+          key={`${feedKey}-${i}`}
+          className={`sa-strip${s.curl ? " is-curl" : ""}`}
+          style={{ "--h": `${s.h}px`, "--r": `${s.r}deg`, "--k": `${s.k}deg`, "--j1": `${s.j1}px`, "--j2": `${s.j2}px`, "--i": i }}
+        />
+      ))}
+    </div>
+  );
+});
+
+// A few bits of paper that fell on the desk below the shredded edge.
+const SHEET_BITS = (() => {
+  const r = seeded(99);
+  return Array.from({ length: 9 }, () => ({
+    left: `${(5 + r() * 90).toFixed(1)}%`,
+    top: `${(r() * 22).toFixed(0)}px`,
+    width: `${(6 + r() * 9).toFixed(0)}px`,
+    height: `${(3 + r() * 6).toFixed(0)}px`,
+    transform: `rotate(${(r() * 180 - 90).toFixed(0)}deg)`,
+    opacity: (0.75 + r() * 0.25).toFixed(2),
+  }));
+})();
+const SheetBits = memo(function SheetBits() {
+  return <div className="sa-bits" aria-hidden="true">{SHEET_BITS.map((b, i) => <i key={i} style={b} />)}</div>;
+});
+
 export default function StoreAssetsHeroCard() {
   const netIncomePin = useNetIncomePin();
   const [loading, setLoading] = useState(true);
@@ -139,6 +219,7 @@ export default function StoreAssetsHeroCard() {
   const [error, setError] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isActionMenuOpen, setIsActionMenuOpen] = useState(false);
+  const [feedKey, setFeedKey] = useState(0);
   const actionMenuRef = useRef(null);
   const capitalRequestIdRef = useRef(null);
 
@@ -504,7 +585,9 @@ export default function StoreAssetsHeroCard() {
   const grossProfit = Number(summary.grossProfit !== undefined ? summary.grossProfit : (totalSales - cogs));
   // While the Net Income PIN is locked the API hides COGS, expenses and profit (null).
   const profitLocked = Boolean(summary.profitLocked);
-  const shownPeso = (value) => (profitLocked ? "₱••••••" : peso(value));
+  const hiddenInk = <span className="sa-ink" role="img" aria-label="Hidden until you enter your PIN" />;
+  const shownPeso = (value) => (profitLocked ? hiddenInk : peso(value));
+  const netIncomeShown = netIncomePin.unlocked && summary.netIncome != null;
   const isNegativeProfit = !profitLocked && grossProfit < 0;
   // Plain-words reasons the ingredient cost here can differ from "today's sales minus ingredients
   // used" on the dashboard sticky note. Hidden while the PIN lock hides the figures.
@@ -518,221 +601,215 @@ export default function StoreAssetsHeroCard() {
 
   return (
     <>
-      <section className="store-assets-hero-card" aria-label="Amaya Store Total Assets Overview">
-        <div className="store-assets-hero-header">
-          <div className="store-assets-title-group">
-            <div className="store-assets-icon-badge">
-              <Wallet size={24} strokeWidth={2} />
-            </div>
-            <div>
-              <h2>Store Total Asset Value</h2>
-              <p className="store-assets-subtitle">Owner-confirmed store money (excludes unsold inventory &amp; unconfirmed counter cash)</p>
-            </div>
-          </div>
+      <section className="sa-root" aria-label="Amaya store total assets overview">
+        <i className="sa-tape is-pink" aria-hidden="true" />
+        <i className="sa-tape is-tan" aria-hidden="true" />
 
-          <div className="store-assets-actions">
-            <button
-              type="button"
-              className="btn-financial-action"
-              onClick={() => fetchFinancialAccounts()}
-              disabled={refreshing}
-              title="Refresh financial balances"
-              aria-label="Refresh asset balances"
-            >
-              <RefreshCw size={14} className={refreshing ? "animate-spin" : ""} />
-              <span>{refreshing ? "Updating..." : "Refresh"}</span>
-            </button>
+        <div className="sa-body">
+          <header className="sa-head">
+            <div className="sa-title-group">
+              <div className="sa-icon" aria-hidden="true">
+                <Wallet size={26} strokeWidth={2} />
+                <i className="sa-mini-tape" />
+              </div>
+              <div>
+                <h2 className="sa-h">Store total asset value</h2>
+                <p className="sa-sub">Money the owner has confirmed. It leaves out unsold stock and counter cash you haven&apos;t confirmed yet.</p>
+              </div>
+            </div>
 
-            <div className="store-assets-action-menu-wrap" ref={actionMenuRef}>
+            <div className="sa-actions">
               <button
                 type="button"
-                className="btn-financial-action btn-financial-primary"
-                aria-haspopup="menu"
-                aria-expanded={isActionMenuOpen}
-                onClick={() => setIsActionMenuOpen((prev) => !prev)}
+                className="sa-btn"
+                onClick={() => { fetchFinancialAccounts(); setFeedKey((k) => k + 1); }}
+                disabled={refreshing}
+                title="Refresh financial balances"
+                aria-label="Refresh asset balances"
               >
-                <PlusCircle size={14} />
-                <span>+ Capital / Withdraw</span>
-                <ChevronDown size={14} />
+                <RefreshCw size={15} className={refreshing ? "is-spinning" : ""} />
+                <span>{refreshing ? "Updating…" : "Refresh"}</span>
               </button>
 
-              {isActionMenuOpen && (
-                <div className="store-assets-dropdown-menu" role="menu" aria-label="Capital and withdrawal options">
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="store-assets-dropdown-item"
-                    onClick={() => handleOpenModal("opening_balance")}
-                  >
-                    <PlusCircle size={15} />
-                    <div className="store-assets-dropdown-text">
-                      <strong>Register Capital</strong>
-                      <small>Add initial or store expansion funds</small>
-                    </div>
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="store-assets-dropdown-item"
-                    onClick={() => handleOpenModal("withdraw")}
-                  >
-                    <ArrowDownToLine size={15} />
-                    <div className="store-assets-dropdown-text">
-                      <strong>Withdraw</strong>
-                      <small>3-day audit &amp; owner cash-out</small>
-                    </div>
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {error ? (
-          <div style={{ color: "#ffd2d2", fontSize: "0.85rem", padding: "0.5rem 0" }}>
-            <AlertCircle size={15} style={{ display: "inline", verticalAlign: "middle", marginRight: "6px" }} />
-            {error}
-          </div>
-        ) : (
-          <>
-            <div className="store-assets-main-metric">
-              <span className="store-assets-total-amount">
-                {loading ? "Calculating..." : peso(summary.totalConfirmedMoney ?? summary.totalLiquidAssets ?? 0)}
-              </span>
-              {!loading && summary.recordsCheck && (
-                summary.recordsCheck.ok ? (
-                  <span className="store-assets-tag" title="Every journal entry balances, and the stock value in the books equals your Inventory page.">
-                    <CheckCircle2 size={13} />
-                    Matches your records
-                  </span>
-                ) : (
-                  <span
-                    className="store-assets-tag"
-                    style={{ background: "rgba(255, 196, 0, 0.18)", borderColor: "rgba(255, 196, 0, 0.6)" }}
-                    title={`Needs review: ${summary.recordsCheck.issues.join("; ")}.`}
-                  >
-                    <AlertCircle size={13} />
-                    Needs review: {summary.recordsCheck.issues.join("; ")}
-                  </span>
-                )
-              )}
-              {!loading && unconfirmedCounterCash > 0 && (
-                <div className="store-assets-unconfirmed-callout" role="status">
-                  <span>
-                    ⏳ {peso(unconfirmedCounterCash)} in Counter awaiting Owner Confirmation ({unconfirmedOrdersCount || 1} order{unconfirmedOrdersCount === 1 ? "" : "s"} — confirm on Cashier to add to Total Money)
-                  </span>
-                </div>
-              )}
-              {!loading && (
-                <>
-                <div className="store-assets-equation-bar" aria-label="Store assets breakdown formula">
-                  <div className="store-assets-eq-item">
-                    <span className="store-assets-eq-label">Total Sales</span>
-                    <strong className="store-assets-eq-val">{peso(totalSales)}</strong>
-                  </div>
-                  <span className="store-assets-eq-op" aria-hidden="true">−</span>
-                  <div className="store-assets-eq-item">
-                    <span className="store-assets-eq-label" title="What the ingredients for the food you sold cost you, plus any spoiled food or stock count corrections.">Ingredient cost</span>
-                    <strong className="store-assets-eq-val">{shownPeso(cogs)}</strong>
-                  </div>
-                  <span className="store-assets-eq-op" aria-hidden="true">=</span>
-                  <div className={`store-assets-eq-item is-total ${isNegativeProfit ? "is-loss" : "is-profit"}`}>
-                    <span className="store-assets-eq-label" title="Sales minus ingredient cost.">Profit after ingredients</span>
-                    <strong className="store-assets-eq-val">{shownPeso(grossProfit)}</strong>
-                  </div>
-                  <span className="store-assets-eq-op" aria-hidden="true">−</span>
-                  <div className="store-assets-eq-item">
-                    <span className="store-assets-eq-label" title="Everyday costs of running the store, like rent, salaries and electricity.">Running expenses</span>
-                    <strong className="store-assets-eq-val">{shownPeso(summary.totalOperatingExpenses ?? summary.operatingExpenses ?? 0)}</strong>
-                  </div>
-                  <span className="store-assets-eq-op" aria-hidden="true">−</span>
-                  <div className="store-assets-eq-item">
-                    <span className="store-assets-eq-label" title="Equipment wearing out over time, plus income tax.">Equipment wear &amp; tax</span>
-                    <strong className="store-assets-eq-val">{shownPeso(Number(summary.depreciation || 0) + Number(summary.tax || 0))}</strong>
-                  </div>
-                  <span className="store-assets-eq-op" aria-hidden="true">=</span>
-                  <div className="store-assets-eq-item is-total is-profit">
-                    <span className="store-assets-eq-label">Net Income</span>
-                    <strong className="store-assets-eq-val">{netIncomePin.unlocked && summary.netIncome != null ? peso(summary.netIncome) : "₱••••••"}</strong>
-                  </div>
-                </div>
-                <p className="store-assets-eq-help">
-                  Sales, minus what the ingredients cost, minus the costs of running the store, is what you take home.
-                  {costNotes.length > 0 && (
-                    <>
-                      {" "}Ingredient cost here also counts changes from stock checks, so it can differ from the profit on today&apos;s sales card:
-                      <span className="store-assets-eq-help-list">
-                        {costNotes.map((note) => <span key={note}>• {note}</span>)}
-                      </span>
-                    </>
-                  )}
-                </p>
-                <button type="button" className="net-income-gate-button" onClick={() => netIncomePin.unlocked ? netIncomePin.lock() : netIncomePin.setModalOpen(true)}>
-                  {netIncomePin.unlocked ? "🔒 Lock / Hide Net Income" : "🔒 View Net Income"}
+              <div className="sa-menu-wrap" ref={actionMenuRef}>
+                <button
+                  type="button"
+                  className="sa-btn is-main"
+                  aria-haspopup="menu"
+                  aria-expanded={isActionMenuOpen}
+                  onClick={() => setIsActionMenuOpen((prev) => !prev)}
+                >
+                  <PlusCircle size={15} />
+                  <span>Add capital or withdraw</span>
+                  <ChevronDown size={15} />
                 </button>
-                {netIncomePin.unlocked && <button type="button" className="net-income-gate-button" onClick={() => netIncomePin.setModalOpen(true)}>Change PIN</button>}
-                </>
-              )}
-            </div>
 
-            <div className="store-assets-chips-grid">
-              <div className="store-asset-chip">
-                <span className="chip-label">
-                  <Coins size={12} />
-                  Cash in Counter
-                </span>
-                <span className="chip-value">{peso(summary.cashDrawer)}</span>
-                {unconfirmedCounterCash > 0 && (
-                  <span className="chip-subnote is-pending">
-                    Pending Owner Confirm: {peso(unconfirmedCounterCash)}
-                    {confirmedCashDrawer > 0 ? ` · Confirmed: ${peso(confirmedCashDrawer)}` : ""}
-                  </span>
+                {isActionMenuOpen && (
+                  <div className="sa-menu" role="menu" aria-label="Capital and withdrawal options">
+                    <div className="sa-menu-paper">
+                      <button type="button" role="menuitem" onClick={() => handleOpenModal("opening_balance")}>
+                        <strong>Add capital</strong>
+                        <small>Put in starting or expansion money</small>
+                      </button>
+                      <button type="button" role="menuitem" onClick={() => handleOpenModal("withdraw")}>
+                        <strong>Withdraw</strong>
+                        <small>Check the last 3 days, then take your share</small>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </header>
+
+          {error ? (
+            <div className="sa-error" role="alert">
+              <AlertCircle size={16} />
+              <span>{error}</span>
+            </div>
+          ) : (
+            <>
+              <div className="sa-total-row">
+                <div>
+                  <p className="sa-total-label">Total money in the store right now</p>
+                  <h3 className="sa-total">{loading ? "Counting…" : peso(summary.totalConfirmedMoney ?? summary.totalLiquidAssets ?? 0)}</h3>
+                </div>
+                {!loading && summary.recordsCheck && (
+                  summary.recordsCheck.ok ? (
+                    <span key={`stamp-${feedKey}`} className="sa-stamp" title="Every journal entry balances, and the stock value in the books equals your Inventory page.">
+                      <CheckCircle2 size={17} strokeWidth={2.6} />
+                      <span>Matches your records</span>
+                    </span>
+                  ) : (
+                    <span key={`stamp-${feedKey}`} className="sa-stamp is-review" title={`Needs review: ${summary.recordsCheck.issues.join("; ")}.`}>
+                      <AlertCircle size={17} strokeWidth={2.6} />
+                      <span>Needs review: {summary.recordsCheck.issues.join("; ")}</span>
+                    </span>
+                  )
                 )}
               </div>
 
-              <div className="store-asset-chip">
-                <span className="chip-label">
-                  <Smartphone size={12} />
-                  GCash Wallet
-                </span>
-                <span className="chip-value">{peso(summary.gcash)}</span>
-              </div>
+              {!loading && unconfirmedCounterCash > 0 && (
+                <div className="sa-waiting" role="status">
+                  <b>{peso(unconfirmedCounterCash)} in the counter is waiting for your OK</b>
+                  <span>{unconfirmedOrdersCount || 1} order{unconfirmedOrdersCount === 1 || !unconfirmedOrdersCount ? "" : "s"}. Confirm {unconfirmedOrdersCount > 1 ? "them" : "it"} on the Cashier page to add {unconfirmedOrdersCount > 1 ? "them" : "it"} to the total.</span>
+                </div>
+              )}
 
-              <div className="store-asset-chip">
-                <span className="chip-label">
-                  <Landmark size={12} />
-                  Store Bank
-                </span>
-                <span className="chip-value">{peso(summary.bank)}</span>
-              </div>
+              {!loading && (
+                <div className="sa-sum-wrap">
+                  <ol className="sa-sum" aria-label="How your take-home is worked out">
+                    <li className="sa-term" data-op="">
+                      <span className="sa-term-label">Total sales</span>
+                      <span className="sa-term-val">{peso(totalSales)}</span>
+                    </li>
+                    <li className="sa-op" aria-hidden="true">−</li>
+                    <li className="sa-term" data-op="−">
+                      <span className="sa-term-label" title="What the ingredients for the food you sold cost you, plus any spoiled food or stock count corrections.">Ingredient cost</span>
+                      <span className="sa-term-val">{shownPeso(cogs)}</span>
+                    </li>
+                    <li className="sa-op" aria-hidden="true">=</li>
+                    <li className="sa-term is-sub" data-op="=">
+                      <span className="sa-term-label" title="Sales minus ingredient cost.">Profit after ingredients</span>
+                      <span className={`sa-term-val${isNegativeProfit ? " is-loss" : ""}`}>{shownPeso(grossProfit)}</span>
+                    </li>
+                    <li className="sa-op" aria-hidden="true">−</li>
+                    <li className="sa-term" data-op="−">
+                      <span className="sa-term-label" title="Everyday costs of running the store, like rent, salaries and electricity.">Running expenses</span>
+                      <span className="sa-term-val">{shownPeso(summary.totalOperatingExpenses ?? summary.operatingExpenses ?? 0)}</span>
+                    </li>
+                    <li className="sa-op" aria-hidden="true">−</li>
+                    <li className="sa-term" data-op="−">
+                      <span className="sa-term-label" title="Equipment wearing out over time, plus income tax.">Equipment wear and tax</span>
+                      <span className="sa-term-val">{shownPeso(Number(summary.depreciation || 0) + Number(summary.tax || 0))}</span>
+                    </li>
+                    <li className="sa-op" aria-hidden="true">=</li>
+                    <li className="sa-term is-sub is-net" data-op="=">
+                      <span className="sa-term-label">Net income</span>
+                      <span className={`sa-term-val${netIncomeShown && Number(summary.netIncome) < 0 ? " is-loss" : ""}`}>{netIncomeShown ? peso(summary.netIncome) : hiddenInk}</span>
+                    </li>
+                  </ol>
+                  <p className="sa-sum-help">
+                    Sales, minus what the ingredients cost, minus the costs of running the store, is what you take home.
+                    {costNotes.length > 0 && (
+                      <>
+                        {" "}Ingredient cost here also counts changes from stock checks, so it can differ from the profit on today&apos;s sales card:
+                        <span className="sa-sum-notes">
+                          {costNotes.map((note) => <span key={note}>• {note}</span>)}
+                        </span>
+                      </>
+                    )}
+                  </p>
+                  <div className="sa-lock-row">
+                    <button type="button" className="sa-btn" onClick={() => (netIncomePin.unlocked ? netIncomePin.lock() : netIncomePin.setModalOpen(true))}>
+                      <LockKeyhole size={15} aria-hidden="true" />
+                      <span>{netIncomePin.unlocked ? "Hide net income" : "View net income"}</span>
+                    </button>
+                    {netIncomePin.unlocked && <button type="button" className="sa-link" onClick={() => netIncomePin.setModalOpen(true)}>Change PIN</button>}
+                  </div>
+                </div>
+              )}
 
-              <div className="store-asset-chip">
-                <span className="chip-label">
-                  <PiggyBank size={12} />
-                  Owner Reserve
-                </span>
-                <span className="chip-value">{peso(summary.reserve)}</span>
+              <div className="sa-where">
+                <div className="sa-groups">
+                  <div>
+                    <p className="sa-group-cap">counted in your total <small>money you can use</small></p>
+                    <div className="sa-notes">
+                      <div className="sa-note c-butter">
+                        <span className="sa-tape-name"><Coins size={14} strokeWidth={2.2} />Cash in counter</span>
+                        <div className="sa-note-body">
+                          <p className="sa-n-val">{peso(summary.cashDrawer)}</p>
+                          {unconfirmedCounterCash > 0 && <p className="sa-n-wait">waiting for your OK: {peso(unconfirmedCounterCash)}</p>}
+                          {unconfirmedCounterCash > 0 && confirmedCashDrawer > 0 && <p className="sa-n-line">you&apos;ve confirmed <b>{peso(confirmedCashDrawer)}</b></p>}
+                        </div>
+                        <Shreds seed={11} w={12} min={8} max={26} feedKey={feedKey} />
+                      </div>
+                      <div className="sa-note c-lilac">
+                        <span className="sa-tape-name"><Smartphone size={14} strokeWidth={2.2} />GCash wallet</span>
+                        <div className="sa-note-body"><p className="sa-n-val">{peso(summary.gcash)}</p></div>
+                        <Shreds seed={23} w={12} min={8} max={26} feedKey={feedKey} />
+                      </div>
+                      <div className="sa-note c-sage">
+                        <span className="sa-tape-name"><Landmark size={14} strokeWidth={2.2} />Store bank</span>
+                        <div className="sa-note-body"><p className="sa-n-val">{peso(summary.bank)}</p></div>
+                        <Shreds seed={37} w={12} min={8} max={26} feedKey={feedKey} />
+                      </div>
+                      <div className="sa-note c-rose">
+                        <span className="sa-tape-name"><PiggyBank size={14} strokeWidth={2.2} />Owner reserve</span>
+                        <div className="sa-note-body"><p className="sa-n-val">{peso(summary.reserve)}</p></div>
+                        <Shreds seed={41} w={12} min={8} max={26} feedKey={feedKey} />
+                      </div>
+                    </div>
+                  </div>
+                  <div>
+                    <p className="sa-group-cap">not counted in your total <small>kept for reference</small></p>
+                    <div className="sa-notes">
+                      <div className="sa-note c-cream">
+                        <span className="sa-tape-name"><Package size={14} strokeWidth={2.2} />Live inventory</span>
+                        <div className="sa-note-body">
+                          <p className="sa-n-val">{peso(summary.liveInventoryValue)}</p>
+                          <p className="sa-n-line">Unsold stock. You only get this money when it sells.</p>
+                        </div>
+                        <Shreds seed={53} w={12} min={8} max={26} feedKey={feedKey} />
+                      </div>
+                      <div className="sa-note c-cream">
+                        <span className="sa-tape-name"><Coffee size={14} strokeWidth={2.2} />Equipment</span>
+                        <div className="sa-note-body">
+                          <p className="sa-n-val">{peso(summary.nonCurrentEquipment)}</p>
+                          <p className="sa-n-line">What your kitchen and espresso gear is worth.</p>
+                        </div>
+                        <Shreds seed={67} w={12} min={8} max={26} feedKey={feedKey} />
+                      </div>
+                    </div>
+                  </div>
+                </div>
               </div>
+            </>
+          )}
+        </div>
 
-              <div className="store-asset-chip">
-                <span className="chip-label">
-                  <Package size={12} />
-                  Live Inventory
-                </span>
-                <span className="chip-value">{peso(summary.liveInventoryValue)}</span>
-                <span className="chip-subnote">Unsold stock (not in total money)</span>
-              </div>
-
-              <div className="store-asset-chip">
-                <span className="chip-label">
-                  <Coffee size={12} />
-                  Equipment
-                </span>
-                <span className="chip-value">{peso(summary.nonCurrentEquipment)}</span>
-              </div>
-            </div>
-          </>
-        )}
+        <Shreds seed={7} w={18} min={22} max={86} feedKey={feedKey} />
+        <SheetBits />
       </section>
 
       {/* Capital Registration & Owner Audit Withdrawal Modal: a notebook page tied with a ribbon */}

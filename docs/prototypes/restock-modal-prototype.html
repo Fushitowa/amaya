@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Restock modal — journal prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&family=Caveat:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper:#fffaf4; --honey:#f8d98a; --honey-soft:#fbecd0; --honey-deep:#efd3a2;
+    --cocoa:#3b2619; --brown:#5a3b1e; --amber:#a8651f; --ink:#2d1f1a; --muted:#7a6360;
+    --rule:#ecdcc0; --margin:#e3a58a; --rose:#e8a9a0; --rose-deep:#c9726a; --sage:#5f8a6e; --over:#b4452f;
+    --serif:"Playfair Display",Georgia,serif; --sans:"DM Sans",system-ui,sans-serif; --hand:"Caveat","Segoe Print",cursive;
+    --line-h:34px;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; padding:22px 14px 70px; background:#c9b5a8; font-family:var(--sans); color:var(--ink); }
+  button, input { font-family:inherit; }
+  button { cursor:pointer; }
+  :focus-visible { outline:2px solid var(--amber); outline-offset:3px; border-radius:4px; }
+
+  /* demo switcher (not part of the design) */
+  .demo { max-width:600px; margin:0 auto 14px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; font-size:12px; color:#4a3a33; }
+  .demo button { padding:5px 12px; border:1px solid #a98f7f; border-radius:99px; background:#e6d6c8; color:#4a3a33; font-size:12px; }
+  .demo button[aria-pressed="true"] { background:#3b2619; color:#fff; border-color:#3b2619; }
+
+  /* ===== The page ===== */
+  .sheet { max-width:600px; margin:0 auto; filter:drop-shadow(0 26px 22px rgba(59,38,25,.35)); }
+  .page {
+    position:relative; background:var(--paper); padding:0 0 46px;
+    background-image:repeating-linear-gradient(transparent 0 calc(var(--line-h) - 1px), var(--rule) calc(var(--line-h) - 1px) var(--line-h));
+    background-position:0 118px; background-color:var(--paper);
+  }
+  .page::before { content:""; position:absolute; top:0; bottom:0; left:40px; width:1.5px; background:var(--margin); opacity:.6; pointer-events:none; }
+
+  .holes { display:flex; justify-content:space-around; padding:14px 60px 0; }
+  .holes i { width:15px; height:15px; border-radius:50%; background:#c9b5a8; box-shadow:inset 0 2px 3px rgba(59,38,25,.35); }
+
+  .washi { position:absolute; top:-9px; left:50%; width:150px; height:26px; margin-left:-75px; transform:rotate(-2deg);
+    background:repeating-linear-gradient(135deg, rgba(232,169,160,.9) 0 9px, rgba(255,246,238,.9) 9px 18px); box-shadow:0 1px 2px rgba(59,38,25,.2); opacity:.95; }
+  .washi::before, .washi::after { content:""; position:absolute; top:0; bottom:0; width:5px; background:var(--paper); clip-path:polygon(0 0,100% 12%,40% 30%,100% 50%,30% 70%,100% 88%,0 100%); }
+  .washi::before { left:-1px; } .washi::after { right:-1px; transform:scaleX(-1); }
+
+  .close { position:absolute; top:30px; right:22px; width:34px; height:34px; display:grid; place-items:center; border:0; background:none; color:var(--brown); border-radius:50%; }
+  .close:hover { background:var(--honey-soft); }
+  .close svg { width:16px; height:16px; stroke:currentColor; stroke-width:2; fill:none; stroke-linecap:round; }
+
+  .head { padding:20px 64px 0 62px; }
+  .head h1 { margin:0; font:700 30px/1.1 var(--serif); color:var(--cocoa); letter-spacing:-.3px; }
+  .head .item { position:relative; display:inline-block; margin-top:2px; font:700 27px/1.2 var(--hand); color:var(--amber); }
+  .head .item svg { position:absolute; left:-3px; right:0; bottom:-5px; width:calc(100% + 8px); height:8px; }
+  .head .item svg path { fill:none; stroke:var(--rose); stroke-width:3; stroke-linecap:round; }
+
+  .content { padding:22px 40px 0 62px; }
+
+  /* ----- shelf gauge: a pencil-drawn level line ----- */
+  .shelf { margin:0 0 8px; }
+  .shelf-line { display:flex; justify-content:space-between; align-items:baseline; font-size:13.5px; color:var(--brown); font-weight:600; }
+  .shelf-line b { color:var(--ink); font-variant-numeric:tabular-nums; }
+  .gauge { position:relative; height:14px; margin:7px 0 14px; }
+  .gauge::before { content:""; position:absolute; left:0; right:0; top:6px; height:2px; background:repeating-linear-gradient(90deg, #c4934f 0 6px, transparent 6px 10px); }
+  .gauge .have, .gauge .add { position:absolute; top:3px; height:8px; border-radius:6px 3px 5px 3px; transition:width .35s cubic-bezier(.3,1.3,.5,1), left .35s; }
+  .gauge .have { left:0; background:var(--sage); }
+  .gauge .add { background:repeating-linear-gradient(135deg, var(--honey) 0 5px, #f3c765 5px 9px); box-shadow:0 0 0 1px rgba(168,101,31,.35); }
+  .gauge .add.over { background:repeating-linear-gradient(135deg, var(--rose) 0 5px, #f3beb7 5px 9px); box-shadow:0 0 0 1px rgba(180,69,47,.5); }
+  .gauge .max { position:absolute; right:0; top:-3px; bottom:-3px; width:2px; background:var(--brown); }
+  .gauge .max::after { content:"max"; position:absolute; right:5px; top:15px; font:700 15px/1 var(--hand); color:var(--brown); }
+
+  /* ----- section lines ----- */
+  .ask { margin:0; min-height:var(--line-h); display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-size:14px; color:var(--brown); font-weight:600; }
+  .modes { display:inline-flex; gap:8px; }
+  .modes button { position:relative; padding:3px 16px 4px; border:2px solid transparent; background:none; font:700 24px/1.2 var(--hand); color:#8a5a2b;
+    border-radius:60% 40% 55% 45% / 50% 60% 40% 50%; transition:color .15s, border-color .15s, transform .15s; }
+  .modes button:hover { color:var(--brown); }
+  .modes button[aria-checked="true"] { color:var(--cocoa); border-color:var(--rose-deep); transform:rotate(-2deg); }
+  .modes button[aria-checked="true"]:nth-child(2) { transform:rotate(1.5deg); border-radius:45% 55% 40% 60% / 55% 45% 60% 40%; }
+
+  /* ----- the big handwritten number ----- */
+  .amount { display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin:0; min-height:calc(var(--line-h) * 2); }
+  .step { width:38px; height:38px; border-radius:50%; border:1.5px dashed var(--rose-deep); background:none; color:var(--rose-deep); display:grid; place-items:center; transition:transform .12s, background .15s; }
+  .step:hover { background:rgba(232,169,160,.25); }
+  .step:active { transform:scale(.9); }
+  .step svg { width:16px; height:16px; stroke:currentColor; stroke-width:2.4; fill:none; stroke-linecap:round; }
+  .num { width:112px; border:0; border-bottom:2px solid var(--brown); background:transparent; padding:0 2px; text-align:center; outline:0;
+    font:700 54px/1.05 var(--hand); color:var(--cocoa); -moz-appearance:textfield; }
+  .num::-webkit-outer-spin-button, .num::-webkit-inner-spin-button { -webkit-appearance:none; margin:0; }
+  .num:focus { border-bottom-color:var(--rose-deep); }
+  .num::placeholder { color:#d9a35c; }
+  .times { font:600 26px/1.1 var(--hand); color:var(--amber); }
+  .times b { color:var(--brown); font-weight:700; }
+
+  /* tally of little bags, one per pack */
+  .tally { display:flex; flex-wrap:wrap; gap:2px 3px; min-height:var(--line-h); align-items:center; margin:0; }
+  .tally svg { width:26px; height:30px; animation:pop .28s cubic-bezier(.3,1.6,.5,1) both; }
+  .tally .more { font:700 20px var(--hand); color:var(--muted); margin-left:4px; }
+  @keyframes pop { from { transform:scale(.3) rotate(-14deg); opacity:0; } to { transform:none; opacity:1; } }
+
+  /* ----- fill-in-the-blank details ----- */
+  .blank { display:flex; align-items:baseline; gap:8px; flex-wrap:wrap; min-height:var(--line-h); font-size:14px; color:var(--brown); font-weight:700; }
+  .blank label { white-space:nowrap; }
+  .blank input { flex:1; min-width:90px; border:0; border-bottom:2px dashed #d9a35c; background:transparent; padding:0 2px; outline:0;
+    font:600 22px/1.15 var(--hand); color:var(--cocoa); }
+  .blank input:focus { border-bottom:2px solid var(--rose-deep); background:linear-gradient(transparent 60%, rgba(248,217,138,.45) 60%); }
+  .blank input::placeholder { color:#a9743a; opacity:.75; font-weight:600; }
+  .blank .peso { font:700 26px var(--hand); color:var(--rose-deep); }
+  .blank .grow { flex:1 1 140px; display:flex; align-items:baseline; gap:8px; }
+  .detail-note { margin:0; font:700 21px/1.1 var(--hand); color:#3f7a56; }
+
+  /* ----- the torn scrap: the log entry ----- */
+  .scrap-wrap { position:relative; margin:22px 4px 0 0; transform:rotate(-1.4deg); filter:drop-shadow(0 6px 5px rgba(59,38,25,.22)); transition:transform .3s; }
+  .scrap { position:relative; padding:20px 24px 24px; background:#fffefb; clip-path:var(--tear); transition:background .3s; }
+  .scrap.over { background:#fff1ec; }
+  .tape { position:absolute; top:-12px; left:50%; width:86px; height:24px; margin-left:-43px; transform:rotate(4deg); z-index:2;
+    background:repeating-linear-gradient(90deg, rgba(232,166,64,.78) 0 8px, rgba(255,255,255,.7) 8px 16px); box-shadow:0 1px 2px rgba(59,38,25,.18); }
+  .scrap-top { display:flex; justify-content:space-between; align-items:baseline; gap:10px; border-bottom:1.5px dashed #e6d3ad; padding-bottom:6px; }
+  .scrap-top strong { font:700 24px/1 var(--hand); color:var(--brown); }
+  .scrap-top span { font-size:12px; color:var(--muted); }
+  .entry { display:flex; align-items:baseline; justify-content:space-between; gap:12px; flex-wrap:wrap; padding-top:10px; }
+  .entry .plus { font:700 30px/1.1 var(--serif); color:var(--cocoa); font-variant-numeric:tabular-nums; }
+  .entry .plus em { font-style:normal; font-size:16px; color:var(--muted); font-weight:600; font-family:var(--sans); margin-left:3px; }
+  .entry .after { font-size:14px; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .entry .after b { font:700 22px var(--serif); color:var(--cocoa); padding:0 6px; background:linear-gradient(transparent 55%, var(--honey) 55%, var(--honey) 92%, transparent 92%); }
+  .scrap.over .after b { background:linear-gradient(transparent 55%, #f3beb7 55%, #f3beb7 92%, transparent 92%); }
+  .scrap-note { margin:6px 0 0; font:600 20px/1.15 var(--hand); color:var(--sage); }
+  .scrap.over .scrap-note { color:var(--over); }
+  .scrap-empty { margin:0; padding-top:10px; font:600 22px/1.2 var(--hand); color:var(--amber); }
+
+  /* ----- actions ----- */
+  .actions { display:flex; align-items:center; justify-content:flex-end; gap:22px; padding:26px 40px 0 62px; }
+  .cancel { border:0; background:none; font:700 14px var(--sans); color:var(--brown); text-decoration:underline; text-decoration-style:dotted; text-underline-offset:4px; }
+  .cancel:hover { color:var(--brown); }
+  .confirm { padding:11px 26px 12px; border:0; border-radius:99px 99px 99px 99px; background:var(--brown); color:#fff; font:700 15px var(--sans);
+    box-shadow:0 3px 0 #3b2619, 0 10px 16px -8px rgba(59,38,25,.6); transition:transform .12s, box-shadow .12s, background .2s; }
+  .confirm:hover { background:#6b4624; }
+  .confirm:active { transform:translateY(3px); box-shadow:0 0 0 #3b2619; }
+  .confirm:disabled { background:#c99a6a; box-shadow:0 3px 0 #a87a4c; opacity:.85; cursor:not-allowed; }
+  .stamp { position:fixed; left:50%; top:50%; padding:10px 22px; border:3px solid var(--rose-deep); border-radius:10px; color:var(--rose-deep); font:700 34px var(--hand);
+    transform:translate(-50%,-50%) rotate(-8deg) scale(1.6); opacity:0; pointer-events:none; background:rgba(255,250,244,.85); }
+  .stamp.go { animation:stamp 1.1s ease-out both; }
+  @keyframes stamp { 0% { opacity:0; transform:translate(-50%,-50%) rotate(-8deg) scale(1.8); } 25% { opacity:1; transform:translate(-50%,-50%) rotate(-8deg) scale(1); } 80% { opacity:1; } 100% { opacity:0; } }
+
+  @media (max-width:520px) {
+    .head { padding-left:54px; padding-right:54px; } .head h1 { font-size:26px; }
+    .content, .actions { padding-left:54px; padding-right:22px; }
+    .page::before { left:34px; }
+    .num { width:92px; font-size:46px; }
+  }
+  @media (prefers-reduced-motion:reduce) { * { animation:none !important; transition:none !important; } }
+</style>
+</head>
+<body>
+
+<div class="demo" role="group" aria-label="Demo item (prototype only)">
+  <span>Demo item:</span>
+  <button type="button" data-item="0" aria-pressed="true">Milk Tea Powder (bags)</button>
+  <button type="button" data-item="1" aria-pressed="false">Paper Cups (boxes)</button>
+  <button type="button" data-item="2" aria-pressed="false">Syrup (no pack size)</button>
+</div>
+
+<div class="sheet" id="sheet">
+  <form class="page" id="form" role="dialog" aria-modal="true" aria-labelledby="t" autocomplete="off">
+    <span class="washi" aria-hidden="true"></span>
+    <div class="holes" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <button type="button" class="close" aria-label="Close restock form"><svg viewBox="0 0 16 16"><path d="M3 3l10 10M13 3L3 13"/></svg></button>
+
+    <header class="head">
+      <h1 id="t">Restock</h1>
+      <span class="item"><span id="itemName">Milk Tea Powder</span>
+        <svg viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true"><path d="M1 5 C 15 1, 30 8, 48 4 S 80 2, 99 5"/></svg></span>
+    </header>
+
+    <div class="content">
+      <div class="shelf">
+        <div class="shelf-line"><span>On the shelf <b id="have">56 g</b></span><span>room for <b id="room">444 g</b> more</span></div>
+        <div class="gauge" aria-hidden="true"><div class="have" id="gHave"></div><div class="add" id="gAdd"></div><div class="max"></div></div>
+      </div>
+
+      <p class="ask" id="askRow" style="margin-top:12px">
+        <span>Add stock by</span>
+        <span class="modes" role="radiogroup" aria-label="Add stock by" id="modes"></span>
+      </p>
+
+      <div class="amount" id="amountRow">
+        <button type="button" class="step" id="minus" aria-label="Less"><svg viewBox="0 0 16 16"><path d="M3 8h10"/></svg></button>
+        <input class="num" id="num" type="number" inputmode="decimal" min="0.01" step="any" placeholder="0" aria-label="Amount to add" required>
+        <button type="button" class="step" id="plus" aria-label="More"><svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg></button>
+        <span class="times" id="times"></span>
+      </div>
+      <div class="tally" id="tally" aria-hidden="true"></div>
+
+      <div class="blank" style="margin-top:10px">
+        <label for="paid">Paid</label><span class="peso">₱</span>
+        <input id="paid" type="number" min="0" step="0.01" inputmode="decimal" placeholder="total for this batch (optional)">
+      </div>
+      <p class="detail-note" id="costNote" hidden></p>
+      <div class="blank">
+        <div class="grow"><label for="sup">from</label><input id="sup" type="text" maxlength="120" placeholder="supplier"></div>
+        <div class="grow"><label for="ref">receipt no.</label><input id="ref" type="text" maxlength="80" placeholder="INV-2026-041"></div>
+      </div>
+
+      <div class="scrap-wrap" id="scrapWrap">
+        <span class="tape" aria-hidden="true"></span>
+        <div class="scrap" id="scrap" aria-live="polite">
+          <div class="scrap-top"><strong>Log entry</strong><span id="today"></span></div>
+          <div id="scrapBody"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button type="button" class="cancel">Cancel</button>
+      <button type="submit" class="confirm" id="confirm">Confirm restock</button>
+    </div>
+  </form>
+</div>
+<div class="stamp" id="stamp" aria-hidden="true">Restocked!</div>
+
+<script>
+const ITEMS = [
+  { name:"Milk Tea Powder", unit:"g",   qty:56,  max:500,  packUnit:"bag", packSize:250, cost:0.42 },
+  { name:"Paper Cups",      unit:"pcs", qty:120, max:1000, packUnit:"box", packSize:50,  cost:3.1 },
+  { name:"Brown Sugar Syrup", unit:"ml", qty:300, max:2000, packUnit:null, packSize:0,  cost:0.18 },
+];
+const $ = (id) => document.getElementById(id);
+const fmt = (n) => Number(n).toLocaleString(undefined, { maximumFractionDigits:2 });
+const plural = (w) => /(s|x|ch|sh)$/i.test(w) ? w + "es" : w + "s";
+let item, mode, value = "";
+
+/* torn / shredded edges, generated so every piece of paper is different */
+function tornPath(teeth, amp) {
+  const top = [], bot = [];
+  for (let i = 0; i <= teeth; i++) { const x = (i / teeth * 100).toFixed(2); top.push(`${x}% ${(Math.random() * amp).toFixed(1)}px`); }
+  for (let i = teeth; i >= 0; i--) { const x = (i / teeth * 100).toFixed(2); bot.push(`${x}% calc(100% - ${(Math.random() * amp).toFixed(1)}px)`); }
+  return `polygon(${top.concat(bot).join(",")})`;
+}
+function shredPath() {            /* page bottom cut into uneven paper strips */
+  const pts = ["0 -24px", "100% -24px"]; let x = 100;
+  const strips = [];
+  while (x > 0) { const w = 2 + Math.random() * 3.2; strips.push([Math.max(0, x - w), x, 6 + Math.random() * 30]); x -= w; }
+  strips.forEach(([a, b, h]) => { pts.push(`${b.toFixed(2)}% calc(100% - ${h.toFixed(0)}px)`, `${a.toFixed(2)}% calc(100% - ${(h + (Math.random() * 3 - 1.5)).toFixed(0)}px)`); });
+  return `polygon(${pts.join(",")})`;
+}
+const bag = `<svg viewBox="0 0 26 30"><path d="M5 9 L21 9 L23 27 Q13 29.5 3 27 Z" fill="#f8d98a" stroke="#a8651f" stroke-width="1.6" stroke-linejoin="round"/><path d="M5 9 Q13 5 21 9" fill="none" stroke="#a8651f" stroke-width="1.6" stroke-linecap="round"/><path d="M9 17 q4 3 8 0" fill="none" stroke="#c9726a" stroke-width="1.8" stroke-linecap="round"/><path d="M11 4 l2-3 2 3" fill="none" stroke="#e8a9a0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+function setItem(i) {
+  item = ITEMS[i]; mode = item.packSize > 1 ? "pack" : "unit"; value = "";
+  $("itemName").textContent = item.name;
+  document.querySelectorAll(".demo button").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.item === i)));
+  $("have").textContent = `${fmt(item.qty)} ${item.unit}`;
+  $("room").textContent = `${fmt(item.max - item.qty)} ${item.unit}`;
+  const hasPack = item.packSize > 1;
+  $("askRow").hidden = !hasPack;
+  $("modes").innerHTML = hasPack
+    ? `<button type="button" role="radio" data-m="pack">${plural(item.packUnit)}</button><button type="button" role="radio" data-m="unit">${item.unit}</button>` : "";
+  $("paid").value = ""; $("sup").value = ""; $("ref").value = "";
+  render();
+}
+function addQty() { const v = Number(value); if (!(v > 0)) return 0; return mode === "pack" ? Math.round(v * item.packSize * 100) / 100 : v; }
+
+function render() {
+  const hasPack = item.packSize > 1, packMode = hasPack && mode === "pack", add = addQty();
+  document.querySelectorAll("#modes button").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.m === mode)));
+  $("num").value = value;
+  $("num").setAttribute("aria-label", packMode ? `How many ${plural(item.packUnit)}` : `Amount to add in ${item.unit}`);
+  $("times").innerHTML = packMode ? `<b>${plural(item.packUnit)}</b> × ${fmt(item.packSize)} ${item.unit}` : `<b>${item.unit}</b> to add`;
+
+  const n = packMode ? Math.floor(Number(value) || 0) : 0, frac = packMode && (Number(value) % 1) > 0;
+  $("tally").innerHTML = packMode && add > 0 ? bag.repeat(Math.min(n, 10)) + (frac ? `<span class="more">+ a bit</span>` : "") + (n > 10 ? `<span class="more">+${n - 10}</span>` : "") : "";
+  if (!(packMode && add > 0)) $("tally").style.minHeight = "0"; else $("tally").style.minHeight = "";
+
+  const total = item.qty + add, over = add > 0 && total > item.max;
+  $("gHave").style.width = (item.qty / item.max * 100) + "%";
+  const addPct = Math.min(add / item.max * 100, 100 - item.qty / item.max * 100);
+  $("gAdd").style.left = (item.qty / item.max * 100) + "%"; $("gAdd").style.width = Math.max(addPct, 0) + "%";
+  $("gAdd").classList.toggle("over", over);
+
+  const paid = Number($("paid").value);
+  const cn = $("costNote");
+  if (paid > 0 && add > 0) { cn.hidden = false; cn.textContent = `that's about ₱${(paid / add).toFixed(2)} per ${item.unit}`; } else cn.hidden = true;
+
+  const s = $("scrap"); s.classList.toggle("over", over);
+  $("scrapBody").innerHTML = add > 0
+    ? `<div class="entry"><span class="plus">+ ${fmt(add)}<em>${item.unit}</em></span><span class="after">${fmt(item.qty)} → <b>${fmt(total)}</b> ${item.unit}</span></div>
+       <p class="scrap-note">${over ? `${fmt(total - item.max)} ${item.unit} over the max. You can still save it.` : (total === item.max ? "Shelf will be exactly full." : `${fmt(item.max - total)} ${item.unit} of room left.`)}</p>`
+    : `<p class="scrap-empty">Nothing written yet. Pick an amount and the new stock shows up here.</p>`;
+  $("confirm").disabled = !(add > 0);
+}
+
+$("modes").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; mode = b.dataset.m; value = ""; render(); });
+$("num").addEventListener("input", (e) => { value = e.target.value; render(); });
+$("paid").addEventListener("input", render);
+const stepSize = () => (mode === "pack" && item.packSize > 1) ? 1 : (item.unit === "pcs" ? 10 : 50);
+$("plus").addEventListener("click", () => { value = String((Number(value) || 0) + stepSize()); render(); });
+$("minus").addEventListener("click", () => { const v = (Number(value) || 0) - stepSize(); value = v > 0 ? String(v) : ""; render(); });
+document.querySelector(".demo").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setItem(+b.dataset.item); });
+$("form").addEventListener("submit", (e) => { e.preventDefault(); const st = $("stamp"); st.classList.remove("go"); void st.offsetWidth; st.classList.add("go"); });
+
+$("today").textContent = new Date().toLocaleDateString(undefined, { month:"short", day:"numeric", year:"numeric" });
+$("scrap").style.setProperty("--tear", tornPath(46, 5));
+$("form").style.clipPath = shredPath();
+setItem(0);
+</script>
+</body>
+</html>

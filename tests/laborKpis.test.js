@@ -115,7 +115,7 @@ describe("Labor on the dashboard, reports and budgets (payroll plan Phase 3)", (
     assert.equal(created.status, 201, JSON.stringify(created.data));
     run = created.data.run;
     assert.equal(run.contributionSplit, "per_cutoff");
-    const approved = await post(`/api/payroll/runs/${run.id}/approve`, {});
+    const approved = await post(`/api/payroll/runs/${run.id}/approve`, { confirmUnmarked: true });
     assert.equal(approved.status, 200, JSON.stringify(approved.data));
     run = approved.data.run;
     accrualTotal = round2(run.totals.gross + run.totals.employerContributions + run.totals.thirteenthMonth);

@@ -7,6 +7,7 @@ import { encryptField, maskField } from "../utils/fieldCrypto.js";
 import { formatDbDateOnly } from "../../../shared/manilaDate.js";
 import { hasValidNetIncomeAccess } from "./finances.js";
 import payrollRunRoutes from "./payrollRuns.js";
+import payrollAttendanceRoutes from "./payrollAttendance.js";
 
 /**
  * Payroll — Phase 1: the employee master file (Staff list) and pay-rate history.
@@ -372,6 +373,7 @@ router.post("/employees/:id/unarchive", async (request, response) => {
   response.json({ message: "Employee restored to the list.", employee: await loadEmployee(pool, id, hasValidNetIncomeAccess(request)) });
 });
 
+router.use(payrollAttendanceRoutes);
 router.use(payrollRunRoutes);
 
 export default router;

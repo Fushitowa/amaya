@@ -264,6 +264,7 @@ function OrderDetailsModal({
   const totalUnits = orderItems.reduce((sum, entry) => sum + Number(entry.quantity || 0), 0);
   const orderTotal = Number(displayOrder.total || 0);
   const paymentMethod = displayOrder.paymentMethod || "Cash";
+  const gcashReference = paymentMethod === "GCash" ? /GCash ref (\d{13})(?!\d)/i.exec(String(displayOrder.notes || ""))?.[1] || null : null;
   const statusEvents = Array.isArray(displayOrder.statusEvents) ? displayOrder.statusEvents : [];
   const consumptions = Array.isArray(displayOrder.consumptions) ? displayOrder.consumptions : [];
   const operationalIngredients =
@@ -961,6 +962,12 @@ function OrderDetailsModal({
                       {getPaymentMethodLabel(displayOrder)} · {getPaymentStatusLabel(displayOrder)}
                     </span>
                   </div>
+                  {paymentMethod === "GCash" && (
+                    <div className="odm-cost-row">
+                      <span>GCash Reference</span>
+                      <strong>{gcashReference || "Not recorded"}</strong>
+                    </div>
+                  )}
                   {String(paymentMethod).toLowerCase() === "cash" ? (
                     <>
                       <div className="odm-cost-row">

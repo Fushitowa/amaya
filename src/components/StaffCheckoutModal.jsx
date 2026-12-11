@@ -28,6 +28,11 @@ const QUICK_CASH = [50, 100, 200, 500, 1000];
 
 const peso = (value) => `₱${Number(value || 0).toFixed(2)}`;
 
+// Manual GCash (no gateway): the shop's own QR image lives in /public, and the cashier types
+// the 13-digit reference number from the customer's GCash receipt.
+const SHOP_GCASH_QR_SRC = "/gcash-shop-qr.png";
+const GCASH_REF_PATTERN = /^\d{13}$/;
+
 const GCASH_POLL_MS = 3000;
 const PAID_PAUSE_MS = 1200;
 
@@ -96,6 +101,8 @@ export default function StaffCheckoutModal({
   const [gcashCancelArmed, setGcashCancelArmed] = useState(false);
   const [gcashBusy, setGcashBusy] = useState(false);
   const [gcashError, setGcashError] = useState("");
+  const [gcashRef, setGcashRef] = useState("");
+  const [shopQrMissing, setShopQrMissing] = useState(false);
   const gcashReceiptContextRef = useRef(null);
   const orderRequestIdRef = useRef(null);
   const dialogRef = useRef(null);
@@ -257,8 +264,12 @@ export default function StaffCheckoutModal({
     [order],
   );
 
-  const canConfirm = order.length > 0 && !isShort && !isSubmitting && !shiftGateBlocked;
   const useGcashGateway = selectedPayment === "GCash" && gcashGatewayEnabled;
+  const useManualGcash = selectedPayment === "GCash" && !gcashGatewayEnabled;
+  const gcashRefClean = gcashRef.replace(/\s+/g, "");
+  const gcashRefValid = GCASH_REF_PATTERN.test(gcashRefClean);
+  const canConfirm =
+    order.length > 0 && !isShort && !isSubmitting && !shiftGateBlocked && (!useManualGcash || gcashRefValid);
 
   // ---------------------------------------------------------------- save
   const handleConfirmOrder = async () => {
@@ -269,6 +280,7 @@ export default function StaffCheckoutModal({
 
     const baseNotes = String(notes || "").trim();
     const combinedNotes = [
+      useManualGcash ? `GCash ref ${gcashRefClean}` : "",
       baseNotes,
       itemInstructionsSummary && !baseNotes.includes(itemInstructionsSummary) ? itemInstructionsSummary : "",
     ]
@@ -447,6 +459,7 @@ export default function StaffCheckoutModal({
   if (isShort) confirmHint = `They still need to pay ${peso(shortBy)}.`;
   else if (shiftGateBlocked) confirmHint = "Open your shift to take payment.";
   else if (useGcashGateway) confirmHint = "The order is saved when the QR appears. It's paid only once GCash confirms.";
+  else if (useManualGcash && !gcashRefValid) confirmHint = "Type the 13-digit GCash reference number to continue.";
   else if (!isCash) confirmHint = `Check the ${selectedPayment} payment went through first.`;
 
   return (
@@ -615,6 +628,37 @@ export default function StaffCheckoutModal({
                 <p>
                   Press <strong>Show GCash QR</strong>. The customer scans it with GCash and pays <strong>{peso(grandTotal)}</strong>. The receipt opens by itself once the payment arrives.
                 </p>
+              </section>
+            ) : useManualGcash ? (
+              <section className="pos-step pos-gcash-manual" aria-live="polite">
+                <div className="pos-gcash-manual-qr">
+                  {shopQrMissing ? (
+                    <p>The shop QR isn&apos;t set up yet. Ask the owner to add <code>gcash-shop-qr.png</code>.</p>
+                  ) : (
+                    <img src={SHOP_GCASH_QR_SRC} alt="Shop GCash QR code" onError={() => setShopQrMissing(true)} />
+                  )}
+                </div>
+                <div className="pos-gcash-manual-info">
+                  <h3>Ask them to scan and pay {peso(grandTotal)}</h3>
+                  <p>Then look at their GCash receipt and type the 13-digit reference number below.</p>
+                  <label className="pos-gcash-ref">
+                    <span>GCash reference number</span>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="off"
+                      maxLength={17}
+                      value={gcashRef}
+                      onChange={(e) => setGcashRef(e.target.value.replace(/[^\d\s]/g, ""))}
+                      onKeyDown={(e) => { if (e.key === "Enter") handleConfirmOrder(); }}
+                      placeholder="13 digits"
+                      aria-invalid={gcashRefClean.length > 0 && !gcashRefValid}
+                    />
+                  </label>
+                  {gcashRefClean.length > 0 && !gcashRefValid && (
+                    <small className="pos-gcash-ref-error">{gcashRefClean.length} of 13 digits</small>
+                  )}
+                </div>
               </section>
             ) : (
               <section className="pos-step pos-step-nocash" aria-live="polite">

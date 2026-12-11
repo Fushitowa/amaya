@@ -22,6 +22,7 @@ import {
   Trash2,
   UserCog,
   Users,
+  CalendarCheck,
   Utensils,
   Wallet,
   HeartPulse,
@@ -129,6 +130,7 @@ const NAV_BY_ROLE = {
           ],
         },
         { key: "menu", to: "/admin/menu", label: "Menu Management", Icon: Utensils },
+        { key: "attendance", to: "/admin/attendance", label: "Attendance", Icon: CalendarCheck },
       ],
     },
     {

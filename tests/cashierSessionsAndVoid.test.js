@@ -893,7 +893,7 @@ describe("Tala Suite: Cashier Auth, RBAC, Shared Consumptions, Non-Destructive V
     const gcashOrder = await server.requestJson("/api/orders", {
       method: "POST",
       token: staff.token,
-      body: { type: "Takeout", paymentMethod: "GCash", items: [{ productId: prodId, size: "Regular", quantity: 1 }] },
+      body: { type: "Takeout", paymentMethod: "GCash", notes: `GCash ref ${String(Date.now()).padStart(13, "0").slice(-13)}`, items: [{ productId: prodId, size: "Regular", quantity: 1 }] },
     });
     assert.equal(gcashOrder.status, 201);
     assert.equal(gcashOrder.data.sessionId, sessionId);

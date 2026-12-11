@@ -110,6 +110,16 @@ describe("Payroll runs post to the ledger (payroll plan P2.2–P2.8)", () => {
     });
     assert.equal(topUp.status, 201, JSON.stringify(topUp.data));
 
+    // Days now come from the attendance sheet, not from POS shifts or a guess.
+    const marks = [
+      ...["2026-03-09", "2026-03-10", "2026-03-11", "2026-03-12", "2026-03-13", "2026-03-14"].map((date) => ({ employeeId: daily.id, date, status: "present" })),
+      { employeeId: daily.id, date: "2026-03-15", status: "day_off" },
+      ...["2026-03-02", "2026-03-03", "2026-03-04", "2026-03-05", "2026-03-06"].map((date) => ({ employeeId: hourly.id, date, status: "present" })),
+      { employeeId: monthly.id, date: "2026-03-02", status: "absent" },
+    ];
+    const saved = await api("/attendance", { method: "PUT", body: { marks } });
+    assert.equal(saved.status, 200, JSON.stringify(saved.data));
+
     const created = await api("/runs", { method: "POST", body: { periodStart: "2026-03-10" } });
     assert.equal(created.status, 201, JSON.stringify(created.data));
     run = created.data.run;
@@ -120,9 +130,12 @@ describe("Payroll runs post to the ledger (payroll plan P2.2–P2.8)", () => {
     assert.equal(run.lines.length, 3);
 
     const byEmployee = (id) => run.lines.find((line) => line.employeeId === id);
-    assert.equal(byEmployee(daily.id).daysWorked, 6, "scheduled Mon–Sat from Mar 9");
-    assert.match(byEmployee(daily.id).prefillNote, /Scheduled days/);
-    assert.equal(byEmployee(hourly.id).hoursWorked, 0);
+    assert.equal(byEmployee(daily.id).daysWorked, 6, "6 days marked present from Mar 9");
+    assert.match(byEmployee(daily.id).prefillNote, /From attendance: 6 present, 1 day off/);
+    assert.equal(byEmployee(daily.id).attendance.notMarked, 0, "every day since the start date is marked");
+    assert.equal(byEmployee(hourly.id).hoursWorked, 40, "5 present days x 8 hours");
+    assert.equal(byEmployee(monthly.id).daysAbsent, 1, "one absent day fills the Absent box");
+    assert.ok(run.unmarkedWarnings.some((w) => w.employeeName === byEmployee(hourly.id).employeeName), "hourly has unmarked days");
 
     const dup = await api("/runs", { method: "POST", body: { periodStart: "2026-03-02" } });
     assert.equal(dup.status, 409, "one live run per cut-off");
@@ -143,11 +156,39 @@ describe("Payroll runs post to the ledger (payroll plan P2.2–P2.8)", () => {
     assert.equal(bad.status, 400);
   });
 
-  it("approves into one balanced accrual entry and three payables", async () => {
+  it("asks for a confirm before approving while days are not marked", async () => {
     const res = await api(`/runs/${run.id}/approve`, { method: "POST", body: {} });
+    assert.equal(res.status, 409, JSON.stringify(res.data));
+    assert.match(res.data.message, /not marked/);
+    assert.ok(res.data.details.unmarkedDays.length > 0);
+  });
+
+  it("refreshes a draft from attendance and locks attendance once approved", async () => {
+    const hourlyLine = () => run.lines.find((l) => l.employeeId === hourly.id);
+    await api(`/runs/${run.id}/lines/${hourlyLine().id}`, { method: "PATCH", body: { hoursWorked: 40, otHours: 2 } });
+    const mark = await api("/attendance", { method: "PUT", body: { marks: [{ employeeId: hourly.id, date: "2026-03-07", status: "present", otHours: 2 }] } });
+    assert.equal(mark.status, 200, JSON.stringify(mark.data));
+    const refreshed = await api(`/runs/${run.id}/refresh-attendance`, { method: "POST", body: {} });
+    assert.equal(refreshed.status, 200, JSON.stringify(refreshed.data));
+    run = refreshed.data.run;
+    assert.equal(hourlyLine().hoursWorked, 48, "6 present days x 8 hours");
+    assert.equal(hourlyLine().otHours, 2);
+    // Put the figures the later tests expect back (40 hours, 2 OT).
+    const reset = await api(`/runs/${run.id}/lines/${hourlyLine().id}`, { method: "PATCH", body: { hoursWorked: 40, otHours: 2 } });
+    run = reset.data.run;
+  });
+
+  it("approves into one balanced accrual entry and three payables", async () => {
+    const res = await api(`/runs/${run.id}/approve`, { method: "POST", body: { confirmUnmarked: true } });
     assert.equal(res.status, 200, JSON.stringify(res.data));
     run = res.data.run;
     assert.equal(run.status, "approved");
+
+    const locked = await api("/attendance", { method: "PUT", body: { marks: [{ employeeId: hourly.id, date: "2026-03-08", status: "present" }] } });
+    assert.equal(locked.status, 409, "an approved cut-off locks its attendance");
+    assert.match(locked.data.message, /Void that payroll run/);
+    const lockedClear = await api(`/attendance/${hourly.id}/2026-03-07`, { method: "DELETE" });
+    assert.equal(lockedClear.status, 409);
 
     const lines = await entryLines(run.accrualJournalEntryId);
     const debit = round2(Object.values(lines).reduce((s, l) => s + l.debit, 0));
@@ -231,12 +272,12 @@ describe("Payroll runs post to the ledger (payroll plan P2.2–P2.8)", () => {
   });
 
   it("accrues the 13th month and pays it out per employee", async () => {
-    let res = await api(`/runs/${run.id}/approve`, { method: "POST", body: {} });
+    let res = await api(`/runs/${run.id}/approve`, { method: "POST", body: { confirmUnmarked: true } });
     assert.equal(res.status, 200, JSON.stringify(res.data));
     const second = await api("/runs", { method: "POST", body: { periodStart: SECOND.start } });
     assert.equal(second.status, 201, JSON.stringify(second.data));
     runIds.add(second.data.run.id);
-    res = await api(`/runs/${second.data.run.id}/approve`, { method: "POST", body: {} });
+    res = await api(`/runs/${second.data.run.id}/approve`, { method: "POST", body: { confirmUnmarked: true } });
     assert.equal(res.status, 200, JSON.stringify(res.data));
 
     const report = await api("/thirteenth-month?year=2026");

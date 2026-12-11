@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sizes step: profit sticky prototype (v2)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=DM+Sans:wght@500;600;700&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#fffaf2; --scrap:#fffefb; --desk:#f3ebe3;
+  --cocoa:#3b2619; --brown:#5a3b1e; --amber:#a8651f;
+  --honey:#f8d98a; --rose:#c9726a; --sage:#4d7a55; --danger:#b4452f;
+  --dash:#d9c3a6; --muted:#7d6e63; --thin:#b9791f;
+  --note-good:#d6e8c8; --note-thin:#f7e3a0; --note-loss:#f4c4c0; --note-empty:#f1e8d8;
+
+  /* torn edges for the input scraps (3 variants) */
+  --tear-a:polygon(0 3px,6% 0,14% 2px,24% 0,35% 3px,47% 1px,58% 3px,70% 0,82% 2px,93% 0,100% 3px,100% calc(100% - 3px),94% 100%,83% calc(100% - 2px),71% 100%,60% calc(100% - 3px),48% calc(100% - 1px),36% 100%,24% calc(100% - 3px),12% calc(100% - 1px),4% 100%,0 calc(100% - 3px));
+  --tear-b:polygon(0 1px,8% 3px,17% 0,29% 2px,40% 0,52% 3px,63% 1px,75% 3px,86% 0,95% 2px,100% 0,100% calc(100% - 2px),92% calc(100% - 1px),81% 100%,69% calc(100% - 3px),57% 100%,45% calc(100% - 2px),33% 100%,21% calc(100% - 3px),10% calc(100% - 1px),0 100%);
+  --tear-c:polygon(0 2px,5% 0,13% 3px,22% 1px,33% 3px,44% 0,55% 2px,67% 0,79% 3px,90% 1px,100% 3px,100% calc(100% - 1px),96% 100%,85% calc(100% - 3px),73% calc(100% - 1px),61% 100%,50% calc(100% - 2px),38% calc(100% - 1px),26% 100%,15% calc(100% - 3px),6% calc(100% - 1px),0 calc(100% - 2px));
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--desk);color:var(--cocoa);font:500 14px/1.45 "DM Sans",system-ui,sans-serif;padding:24px 16px 64px}
+.proto-bar{max-width:980px;margin:0 auto 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.proto-bar button{font:600 13px "DM Sans";color:var(--cocoa);background:var(--scrap);border:1px dashed var(--amber);padding:6px 12px;cursor:pointer}
+button:focus-visible{outline:2px solid var(--rose);outline-offset:2px}
+
+.modal{max-width:980px;margin:0 auto;background:var(--paper);border-top:3px solid var(--amber);box-shadow:0 10px 30px rgba(59,38,25,.14)}
+.modal-head{padding:22px 28px 14px;border-bottom:1px solid var(--dash)}
+.modal-head h1{margin:0;font:700 26px "Playfair Display",serif}
+.modal-head p{margin:2px 0 0;color:var(--muted);font-size:13px}
+.body{padding:22px 28px 30px}
+.body h2{margin:0;font:700 18px "DM Sans"}
+.body .sub{margin:2px 0 8px;color:var(--muted);font-size:13px}
+
+/* one size entry: inputs on the left, sticky note on the right */
+.left{display:flex;flex-direction:column;gap:18px;min-width:0}
+.size{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:10px 34px;padding:22px 0 26px;border-bottom:1px dashed var(--dash);align-items:start}
+.size:last-of-type{border-bottom:0}
+.fields{display:grid;grid-template-columns:1.4fr 1.3fr .8fr;gap:16px}
+.f label{display:block;font-size:12px;font-weight:600;color:var(--brown);margin:0 0 12px 2px}
+
+/* torn-paper input scrap */
+.tin{position:relative;display:flex;align-items:center;min-height:44px;
+  filter:drop-shadow(0 1.5px 1px rgba(59,38,25,.22)) drop-shadow(0 4px 5px rgba(59,38,25,.07));transition:filter .15s}
+.tin .paper{position:absolute;inset:0;background:var(--scrap);clip-path:var(--tear-a);transition:background .15s;
+  background-image:linear-gradient(transparent 33px,rgba(139,94,60,.16) 33px,rgba(139,94,60,.16) 34px,transparent 34px),
+    radial-gradient(rgba(139,94,60,.14) .8px,transparent 1.2px),radial-gradient(rgba(139,94,60,.09) .8px,transparent 1.2px);
+  background-size:100% 100%,17px 13px,23px 19px;background-position:0 0,3px 4px,9px 2px}
+.f:nth-child(2) .tin .paper{clip-path:var(--tear-b)}
+.f:nth-child(3) .tin .paper{clip-path:var(--tear-c)}
+.f:nth-child(1) .tin{transform:rotate(-.4deg)}
+.f:nth-child(2) .tin{transform:rotate(.3deg)}
+.f:nth-child(3) .tin{transform:rotate(-.25deg)}
+.tin::before{content:"";position:absolute;top:-8px;left:14px;width:42px;height:15px;z-index:2;pointer-events:none;transform:rotate(-5deg);
+  background:repeating-linear-gradient(115deg,#f5c9a6 0 6px,#fde6d2 6px 11px);clip-path:polygon(0 0,100% 0,96% 50%,100% 100%,0 100%,4% 50%)}
+.f:nth-child(2) .tin::before{background:repeating-linear-gradient(115deg,#f5dc8c 0 6px,#fdf2c9 6px 11px);transform:rotate(4deg);left:auto;right:16px}
+.f:nth-child(3) .tin::before{background:repeating-linear-gradient(115deg,#d9cdee 0 6px,#efe9f8 6px 11px);transform:rotate(-3deg)}
+.tin:focus-within::before{transform:rotate(0) translateY(-2px)}
+.tin .unit{position:relative;padding-left:15px;font:700 26px Caveat,cursive;color:var(--amber);line-height:1}
+.tin input{position:relative;width:100%;min-width:0;background:transparent;border:0;outline:0;color:var(--cocoa);
+  font:700 24px Caveat,cursive;padding:9px 14px 5px;min-height:46px;letter-spacing:.2px}
+.tin .unit + input{padding-left:8px}
+.tin input::placeholder{color:#b3a392;font-weight:500}
+.tin:focus-within{filter:drop-shadow(0 1px 0 var(--rose)) drop-shadow(0 -1px 0 var(--rose)) drop-shadow(1px 0 0 var(--rose)) drop-shadow(-1px 0 0 var(--rose)) drop-shadow(0 4px 5px rgba(59,38,25,.1))}
+.tin:focus-within .paper{background-color:#fff4d4}
+.tin.derived .paper{background-color:#f6efe2}
+.tin.derived input{color:var(--muted)}
+.priceout{font:700 21px Caveat,cursive;color:var(--amber);margin:5px 0 0 3px;line-height:1.1;white-space:nowrap}
+
+/* set price by + remove */
+.mode{border-top:1px dashed var(--dash);padding-top:12px}
+.mlabel{display:block;font-size:12px;font-weight:600;color:var(--brown);margin:0 0 0 2px}
+.pick{display:flex;gap:2px;flex-wrap:wrap;margin-left:-12px}
+.pick button{font:700 24px Caveat,cursive;color:var(--muted);background:none;border:0;padding:3px 16px 1px;cursor:pointer;position:relative;min-height:44px}
+.pick button[aria-pressed=true]{color:var(--cocoa)}
+.pick button[aria-pressed=true]::before{content:"";position:absolute;inset:3px 0;border:2.5px solid var(--rose);border-radius:60% 40% 55% 45% / 50% 60% 40% 50%;transform:rotate(-2deg)}
+.pick button:hover{color:var(--cocoa)}
+.rm{margin-top:auto;align-self:flex-start;position:relative;isolation:isolate;display:inline-flex;align-items:center;gap:8px;
+  font:700 21px Caveat,cursive;color:var(--danger);background:none;border:0;cursor:pointer;min-height:44px;padding:4px 18px 2px 14px;
+  filter:drop-shadow(0 1.5px 1px rgba(59,38,25,.25));transform:rotate(-1.2deg);transition:transform .15s}
+.rm::before{content:"";position:absolute;inset:0;z-index:-1;background:#f9d3cd;clip-path:var(--tear-b)}
+.rm::after{content:"";position:absolute;left:34px;right:16px;bottom:9px;height:9px;z-index:-1;background:rgba(201,114,106,.38);transform:rotate(-.8deg)}
+.rm .x{display:inline-grid;place-items:center;width:20px;height:20px;border:2px solid var(--danger);font:700 15px/1 "DM Sans";transform:rotate(6deg)}
+.rm:hover{transform:rotate(0) translateY(-1px)}
+.rm:active{transform:translateY(1px)}
+
+/* ---- the profit sticky note, pinned on the right ---- */
+.sticky-col{align-self:start}
+.sticky{position:relative;transform:rotate(1.4deg);transform-origin:50% 0;
+  filter:drop-shadow(0 2px 1.5px rgba(59,38,25,.22)) drop-shadow(0 10px 10px rgba(59,38,25,.1))}
+.sticky .paper{padding:26px 20px 38px;background:var(--note-good);
+  background-image:linear-gradient(transparent 31px,rgba(59,38,25,.07) 31px,rgba(59,38,25,.07) 32px,transparent 32px);background-size:100% 32px;
+  clip-path:polygon(0 0,100% 0,100% calc(100% - 20px),94% calc(100% - 20px),94% calc(100% - 6px),88% calc(100% - 6px),88% calc(100% - 16px),80% calc(100% - 16px),80% calc(100% - 2px),73% calc(100% - 2px),73% calc(100% - 14px),64% calc(100% - 14px),64% calc(100% - 5px),56% calc(100% - 5px),56% calc(100% - 19px),47% calc(100% - 19px),47% 100%,39% 100%,39% calc(100% - 12px),30% calc(100% - 12px),30% calc(100% - 4px),22% calc(100% - 4px),22% calc(100% - 17px),13% calc(100% - 17px),13% calc(100% - 7px),6% calc(100% - 7px),6% calc(100% - 15px),0 calc(100% - 15px))}
+.thin .paper{background-color:var(--note-thin)}
+.loss .paper{background-color:var(--note-loss)}
+.empty .paper{background-color:var(--note-empty)}
+.pin{position:absolute;top:-6px;left:50%;width:15px;height:15px;margin-left:-8px;border-radius:50%;z-index:3;
+  background:radial-gradient(circle at 35% 30%,#e98a82,#b4452f 70%);box-shadow:0 2px 2px rgba(0,0,0,.3)}
+.sticky-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.cost{font:700 21px Caveat,cursive;color:var(--amber);line-height:1.1;white-space:nowrap}
+.stamp{font:700 19px Caveat,cursive;border:2.5px solid currentColor;padding:1px 10px 0;transform:rotate(-5deg);white-space:nowrap;opacity:.92;line-height:1.2}
+.stamp.pop{animation:thump .28s ease-out}
+@keyframes thump{0%{transform:rotate(-5deg) scale(1.5);opacity:0}70%{transform:rotate(-5deg) scale(.94)}100%{transform:rotate(-5deg) scale(1)}}
+.good .stamp{color:var(--sage)} .thin .stamp{color:var(--thin)} .loss .stamp{color:var(--danger)}
+.keep-l{display:block;margin-top:8px;font:600 21px Caveat,cursive;color:var(--brown);line-height:1}
+.keep{display:inline-block;margin-top:2px;font:700 36px/1.05 "Playfair Display",serif;padding:0 5px 0 2px;
+  background:linear-gradient(transparent 55%,var(--honey) 55%,var(--honey) 92%,transparent 92%)}
+.loss .keep{color:var(--danger);background:linear-gradient(transparent 55%,#f0a89c 55%,#f0a89c 92%,transparent 92%)}
+.say{margin:6px 0 12px;font:600 20px/1.12 Caveat,cursive;color:var(--brown)}
+.gauge{height:10px;border:1px dashed rgba(90,59,30,.45);position:relative;background:rgba(255,255,255,.55)}
+.gauge b{position:absolute;inset:0 auto 0 0;width:0;transition:width .35s ease;
+  background:repeating-linear-gradient(135deg,var(--sage) 0 5px,#6c9a74 5px 9px)}
+.thin .gauge b{background:repeating-linear-gradient(135deg,#e8b84a 0 5px,#d9a032 5px 9px)}
+.loss .gauge b{background:repeating-linear-gradient(135deg,#d98c7e 0 5px,#c9726a 5px 9px)}
+.gauge-l{display:flex;justify-content:space-between;font-size:11px;color:var(--brown);margin-top:3px}
+.empty .keep-l,.empty .keep,.empty .gauge,.empty .gauge-l,.empty .stamp{display:none}
+.empty .say{margin:10px 0 0}
+
+.help{margin:12px 0 0;color:var(--muted);font-size:13px;max-width:600px}
+.foot{display:flex;justify-content:space-between;align-items:center;padding:14px 28px;background:#f8f0e2;border-top:1px solid var(--dash);color:var(--muted);font-size:13px}
+
+@media (max-width:820px){
+  .size{grid-template-columns:1fr}
+  .sticky-col{max-width:340px}
+}
+@media (max-width:560px){
+  .body,.modal-head,.foot{padding-left:16px;padding-right:16px}
+  .fields{grid-template-columns:1fr 1fr}
+  .fields .f:first-child{grid-column:1/-1}
+  .sticky-col{max-width:none}
+}
+@media (prefers-reduced-motion:reduce){
+  .stamp.pop{animation:none}
+  .gauge b,.tin,.tin .paper{transition:none}
+}
+</style>
+</head>
+<body>
+
+<div class="proto-bar">
+  <strong>Prototype v2:</strong> type in any scrap, or change "set price by".
+  <button id="toggleIng" type="button">Pretend no ingredients yet</button>
+</div>
+
+<div class="modal" role="group" aria-label="Edit menu item">
+  <div class="modal-head">
+    <h1>Edit menu item</h1>
+    <p>Burger Overload</p>
+  </div>
+  <div class="body">
+    <h2>Sizes</h2>
+    <p class="sub">Give each size its own price. The sticky note beside each size shows what you keep.</p>
+    <div id="sizes"></div>
+    <p class="help">Portion × sets how much bigger a size is than the first one. Cost for each size is the base cost (₱<span id="baseCost">35.44</span>) times its portion. Prices round up to the next peso.</p>
+  </div>
+  <div class="foot"><span>Step 2 of 5</span><span>Next: Ingredients</span></div>
+</div>
+
+<script>
+const BASE = 35.44;
+let hasIng = true;
+const rows = [
+  {name:"Regular", factor:1,   price:100, mode:"price", target:""},
+  {name:"Large",   factor:1.5, price:75,  mode:"price", target:""},
+  {name:"Jumbo",   factor:2,   price:65,  mode:"price", target:""}
+];
+const peso = n => "₱" + (Math.round(n*100)/100).toLocaleString("en-PH",{minimumFractionDigits:2,maximumFractionDigits:2});
+const costOf = r => hasIng ? BASE * r.factor : 0;
+
+function derive(r){
+  const cost = costOf(r), t = parseFloat(r.target);
+  if (r.mode === "profit" && !isNaN(t)) r.price = Math.ceil(cost + t);
+  if (r.mode === "margin" && !isNaN(t) && t < 95) r.price = Math.ceil(cost / (1 - t/100));
+}
+function status(r){
+  if (!hasIng) return "empty";
+  const cost = costOf(r);
+  if (r.price <= cost) return "loss";
+  return (r.price - cost) / r.price < 0.30 ? "thin" : "good";
+}
+const stampText = {good:"healthy", thin:"thin", loss:"losing money", empty:""};
+
+function stickyInner(r){
+  const s = status(r), cost = costOf(r), profit = r.price - cost;
+  const margin = r.price > 0 ? profit / r.price : 0;
+  const say = s === "empty" ? "Add ingredients to see your real profit."
+    : s === "loss" ? `You lose ${peso(-profit)} on every one you sell.`
+    : `About ${Math.round(margin*100)} out of every 100 pesos is yours.`;
+  return `<span class="pin" aria-hidden="true"></span>
+    <div class="paper">
+      <div class="sticky-top"><span class="cost">costs ${peso(cost)}</span>
+        <span class="stamp" aria-label="Profit status: ${stampText[s]}">${stampText[s]}</span></div>
+      <span class="keep-l">${s==="loss"?"you lose":"you keep"}</span>
+      <span class="keep">${peso(Math.abs(profit))}</span>
+      <div class="say">${say}</div>
+      <div class="gauge" aria-hidden="true"><b style="width:${Math.max(0,Math.min(100,margin*100))}%"></b></div>
+      <div class="gauge-l" aria-hidden="true"><span>₱0</span><span>price ${peso(r.price)}</span></div>
+    </div>`;
+}
+
+function priceField(r,i){
+  if (r.mode === "price") return `
+    <div class="f"><label for="p${i}">Price</label>
+      <div class="tin"><span class="paper"></span><span class="unit" aria-hidden="true">₱</span>
+        <input id="p${i}" type="number" min="0" step="0.01" value="${r.price}" data-i="${i}" data-k="price"></div></div>`;
+  const label = r.mode === "profit" ? "Profit you want" : "Margin you want";
+  const unit = r.mode === "profit" ? "₱" : "%";
+  return `
+    <div class="f"><label for="p${i}">${label}</label>
+      <div class="tin"><span class="paper"></span><span class="unit" aria-hidden="true">${unit}</span>
+        <input id="p${i}" type="number" min="0" step="${r.mode==="profit"?"0.5":"1"}" value="${r.target}" placeholder="${r.mode==="profit"?"e.g. 65":"e.g. 60"}" data-i="${i}" data-k="target"></div>
+      <div class="priceout" data-priceout="${i}">price will be ${peso(r.price)}</div></div>`;
+}
+
+function rowHTML(r,i){
+  derive(r);
+  return `<div class="size" data-row="${i}">
+    <div class="left">
+    <div class="fields">
+      <div class="f"><label for="n${i}">Size name</label>
+        <div class="tin"><span class="paper"></span><input id="n${i}" type="text" value="${r.name}" placeholder="e.g. Large" data-i="${i}" data-k="name"></div></div>
+      ${priceField(r,i)}
+      <div class="f"><label for="f${i}">Portion ×</label>
+        <div class="tin"><span class="paper"></span><input id="f${i}" type="number" min="0.1" max="10" step="0.05" value="${r.factor}" data-i="${i}" data-k="factor"></div></div>
+    </div>
+    <div class="mode"><span class="mlabel" id="m${i}">I want to enter my</span>
+      <div class="pick" role="group" aria-labelledby="m${i}">
+        ${["price","profit","margin"].map(m=>`<button type="button" data-i="${i}" data-mode="${m}" aria-pressed="${r.mode===m}">${m}</button>`).join("")}
+      </div>
+    </div>
+    <button class="rm" type="button" aria-label="Remove ${r.name}"><span class="x" aria-hidden="true">×</span>remove this size</button>
+    </div>
+    <div class="sticky-col"><div class="sticky ${status(r)}" id="note${i}">${stickyInner(r)}</div></div>
+  </div>`;
+}
+
+const root = document.getElementById("sizes");
+function renderAll(){ root.innerHTML = rows.map(rowHTML).join(""); }
+
+function refreshNote(i){
+  const r = rows[i]; derive(r);
+  const el = document.getElementById("note"+i), prev = el.className;
+  el.className = "sticky " + status(r);
+  el.innerHTML = stickyInner(r);
+  if (prev !== el.className) el.querySelector(".stamp").classList.add("pop");
+  const out = root.querySelector(`[data-priceout="${i}"]`);
+  if (out) out.textContent = "price will be " + peso(r.price);
+}
+
+root.addEventListener("input", e => {
+  const t = e.target; if (!t.dataset.k) return;
+  const r = rows[t.dataset.i], k = t.dataset.k;
+  if (k === "name") { r.name = t.value; return; }
+  if (k === "price") r.price = parseFloat(t.value) || 0;
+  else if (k === "target") r.target = t.value;
+  else if (k === "factor") r.factor = Math.max(0.1, parseFloat(t.value) || 1);
+  refreshNote(+t.dataset.i);
+});
+root.addEventListener("click", e => {
+  const b = e.target.closest("button[data-mode]"); if (!b) return;
+  const r = rows[b.dataset.i]; r.mode = b.dataset.mode; r.target = "";
+  renderAll();
+});
+document.getElementById("toggleIng").addEventListener("click", e => {
+  hasIng = !hasIng;
+  e.target.textContent = hasIng ? "Pretend no ingredients yet" : "Bring ingredients back";
+  renderAll();
+});
+renderAll();
+</script>
+</body>
+</html>

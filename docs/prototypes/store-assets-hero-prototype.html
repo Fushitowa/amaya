@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Store total asset value: shredded notebook sheet (prototype)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=DM+Sans:wght@500;600;700&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+<style>
+/* ===== Tokens (docs/DESIGN_STYLE_JOURNAL.md) ===== */
+:root {
+  --paper: #fffaf2; --paper-deep: #f3e8d6; --scrap: #fffefb; --desk: #f3ebe3;
+  --cocoa: #3b2619; --brown: #5a3b1e; --amber: #a8651f; --honey: #f8d98a;
+  --rose-line: #e0a99a; --rose: #c9726a; --sage: #4d7a55; --danger: #b4452f;
+  --rule: rgba(139, 94, 60, .15); --dash: #d9c3a6; --muted: #7d6e63;
+  --t-sage: #cfe2c0; --t-butter: #f5dc8c; --t-peach: #f5c9a6; --t-rose: #eebdc2; --t-lilac: #d9cdee;
+  --tear-a: polygon(0 3px, 5% 0, 12% 4px, 21% 1px, 33% 5px, 46% 0, 58% 4px, 71% 1px, 84% 5px, 94% 1px, 100% 4px, 100% calc(100% - 3px), 93% 100%, 82% calc(100% - 4px), 69% calc(100% - 1px), 55% calc(100% - 5px), 41% 100%, 28% calc(100% - 4px), 15% calc(100% - 1px), 6% calc(100% - 4px), 0 calc(100% - 1px));
+  --tear-b: polygon(0 1px, 8% 4px, 19% 0, 31% 4px, 44% 1px, 57% 5px, 68% 0, 80% 4px, 91% 0, 100% 3px, 100% calc(100% - 1px), 90% calc(100% - 5px), 79% 100%, 66% calc(100% - 4px), 52% calc(100% - 1px), 39% calc(100% - 5px), 25% 100%, 13% calc(100% - 3px), 0 calc(100% - 2px));
+}
+* { box-sizing: border-box; }
+html { background: var(--desk); }
+body {
+  margin: 0; padding: 36px 20px 72px; background: var(--desk); color: var(--cocoa);
+  font: 500 14px/1.45 "DM Sans", system-ui, sans-serif;
+  background-image: radial-gradient(rgba(139,94,60,.07) 1px, transparent 1.2px); background-size: 14px 14px;
+}
+.stage { max-width: 1180px; margin: 0 auto; }
+.demo-switch { max-width: 1180px; margin: 0 auto 18px; font-size: 12px; color: var(--muted); }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--rose); outline-offset: 3px; }
+svg { display: block; }
+.ico { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+/* ===== The sheet: one loose page, shredded along its bottom edge ===== */
+.sheet { position: relative; filter: drop-shadow(0 1px 1px rgba(90,59,30,.22)) drop-shadow(0 12px 14px rgba(90,59,30,.15)); }
+.sheet-body {
+  position: relative; background-color: var(--paper); padding: 34px 40px 14px 84px;
+  background-image:
+    radial-gradient(circle at 34px 15px, var(--desk) 0 7px, rgba(90,59,30,.18) 7.5px, transparent 8.5px),
+    linear-gradient(90deg, transparent 60px, var(--rose-line) 60px, var(--rose-line) 61.5px, transparent 61.5px),
+    repeating-linear-gradient(to bottom, transparent 0 29px, var(--rule) 29px 30px),
+    radial-gradient(rgba(139,94,60,.06) 1px, transparent 1.3px);
+  background-size: 68px 30px, 100% 100%, 100% 100%, 9px 9px;
+  background-repeat: repeat-y, no-repeat, repeat, repeat;
+}
+.tape { position: absolute; z-index: 3; height: 26px; width: 108px; opacity: .92; }
+.tape.is-pink { background: repeating-linear-gradient(45deg, rgba(232,169,160,.92) 0 7px, rgba(244,196,190,.92) 7px 14px); }
+.tape.is-tan { background: repeating-linear-gradient(45deg, rgba(232,166,64,.78) 0 7px, rgba(245,200,120,.78) 7px 14px); }
+.tape { clip-path: polygon(0 12%, 4% 0, 8% 14%, 12% 0, 16% 12%, 20% 0, 24% 14%, 28% 0, 32% 12%, 36% 0, 40% 14%, 44% 0, 48% 12%, 52% 0, 56% 14%, 60% 0, 64% 12%, 68% 0, 72% 14%, 76% 0, 80% 12%, 84% 0, 88% 14%, 92% 0, 96% 12%, 100% 0, 100% 88%, 96% 100%, 92% 86%, 88% 100%, 84% 88%, 80% 100%, 76% 86%, 72% 100%, 68% 88%, 64% 100%, 60% 86%, 56% 100%, 52% 88%, 48% 100%, 44% 86%, 40% 100%, 36% 88%, 32% 100%, 28% 86%, 24% 100%, 20% 88%, 16% 100%, 12% 86%, 8% 100%, 4% 88%, 0 100%); }
+.sheet .tape.t1 { top: -11px; left: 118px; transform: rotate(-3deg); }
+.sheet .tape.t2 { top: -10px; right: 70px; transform: rotate(2.5deg); }
+
+/* Real shredding: separate strips of different lengths, each curled a little */
+.shreds { display: flex; gap: 2px; align-items: flex-start; position: relative; margin-top: -1px; height: var(--maxh); }
+.strip {
+  flex: 1 1 0; min-width: 0; height: var(--h); transform-origin: 50% 0; transform: rotate(var(--r));
+  background:
+    linear-gradient(90deg, rgba(90,59,30,.07), transparent 26%, transparent 70%, rgba(90,59,30,.09)),
+    linear-gradient(to bottom, var(--paper) 0, var(--paper) 30%, var(--paper-deep) 100%);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--j1)), 55% 100%, 0 calc(100% - var(--j2)));
+}
+.strip.is-curl { transform: rotate(var(--r)) skewX(var(--k)); }
+.shreds.is-feeding .strip { animation: feed .6s cubic-bezier(.2,.8,.3,1) both; animation-delay: calc(var(--i) * 16ms); }
+@keyframes feed { from { transform: rotate(0deg) scaleY(.05); opacity: .2; } to { transform: rotate(var(--r)) scaleY(1); opacity: 1; } }
+
+/* little bits that fell on the desk */
+.bits { position: absolute; left: 0; right: 0; bottom: -26px; height: 40px; pointer-events: none; }
+.bits i { position: absolute; display: block; background: var(--paper); box-shadow: 0 1px 2px rgba(90,59,30,.25); }
+
+/* ===== Header ===== */
+.head { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+.title-group { display: flex; gap: 16px; align-items: flex-start; min-width: 0; }
+.icon-scrap { position: relative; width: 54px; height: 54px; flex: none; display: grid; place-items: center; transform: rotate(-4deg); filter: drop-shadow(0 2px 1px rgba(90,59,30,.25)); isolation: isolate; }
+.icon-scrap::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--honey); clip-path: var(--tear-b); }
+.icon-scrap .ico { width: 26px; height: 26px; color: var(--cocoa); }
+.icon-scrap .mini-tape { position: absolute; top: -6px; right: -6px; width: 22px; height: 11px; transform: rotate(32deg); background: repeating-linear-gradient(45deg, rgba(232,169,160,.95) 0 4px, rgba(244,196,190,.95) 4px 8px); }
+h1 { margin: 0; font: 700 30px/1.15 "Playfair Display", Georgia, serif; letter-spacing: -.01em; }
+.sub { margin: 4px 0 0; font-size: 13px; color: var(--muted); max-width: 52ch; }
+.head-actions { display: flex; gap: 12px; align-items: center; position: relative; }
+
+/* torn paper buttons */
+.tbtn { position: relative; isolation: isolate; border: 0; background: none; padding: 11px 18px; min-height: 44px; display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 13.5px; color: var(--cocoa); filter: drop-shadow(0 2px 1px rgba(90,59,30,.3)); transition: transform .12s; }
+.tbtn::before { content: ""; position: absolute; inset: 0; z-index: -1; background: #fff4e0; clip-path: var(--tear-a); }
+.tbtn.is-main { color: #fff3e0; }
+.tbtn.is-main::before { background: var(--cocoa); clip-path: var(--tear-b); }
+.tbtn:hover { transform: rotate(-1deg); }
+.tbtn:active { transform: translateY(2px); filter: drop-shadow(0 0 1px rgba(90,59,30,.3)); }
+.tbtn .ico { width: 15px; height: 15px; }
+.tbtn.is-spin .ico.refresh { animation: spin .7s linear; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.menu { position: absolute; right: 0; top: calc(100% + 10px); z-index: 20; width: 292px; filter: drop-shadow(0 8px 12px rgba(90,59,30,.28)); transform: rotate(.6deg); }
+.menu[hidden] { display: none; }
+.menu-paper { background: var(--scrap); padding: 18px 20px 24px; clip-path: polygon(0 4px, 6% 0, 15% 5px, 28% 0, 41% 4px, 55% 0, 68% 5px, 82% 1px, 93% 5px, 100% 0, 100% calc(100% - 14px), 94% calc(100% - 4px), 85% calc(100% - 13px), 74% calc(100% - 2px), 63% calc(100% - 12px), 51% calc(100% - 3px), 40% calc(100% - 14px), 28% calc(100% - 2px), 17% calc(100% - 12px), 7% calc(100% - 4px), 0 calc(100% - 11px)); }
+.menu button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 10px 6px; }
+.menu button + button { border-top: 1px dashed var(--dash); }
+.menu strong { display: block; font: 700 22px/1.1 "Caveat", cursive; color: var(--cocoa); }
+.menu small { color: var(--muted); font-size: 12.5px; }
+.menu button:hover strong { color: var(--rose); }
+
+/* ===== The big number ===== */
+.total-row { display: flex; align-items: flex-end; gap: 22px; flex-wrap: wrap; margin-top: 30px; }
+.total-label { font-size: 13px; color: var(--brown); margin: 0 0 2px; font-weight: 600; }
+.total { margin: 0; font: 700 68px/1.05 "Playfair Display", Georgia, serif; letter-spacing: -.02em; display: inline; background: linear-gradient(transparent 58%, var(--honey) 58%, var(--honey) 92%, transparent 92%); padding: 0 8px 0 4px; margin-left: -4px; }
+.stamp { font: 700 21px/1 "Caveat", cursive; color: var(--sage); border: 2px solid var(--sage); padding: 5px 12px 6px; transform: rotate(-4deg); margin-bottom: 12px; display: inline-flex; gap: 6px; align-items: center; opacity: .92; }
+.stamp.is-review { color: var(--danger); border-color: var(--danger); }
+.stamp .ico { width: 17px; height: 17px; stroke-width: 2.6; }
+.stamp.thump { animation: thump .45s cubic-bezier(.3,1.6,.5,1) both; }
+@keyframes thump { from { transform: rotate(-4deg) scale(1.5); opacity: 0; } to { transform: rotate(-4deg) scale(1); opacity: .92; } }
+
+/* the waiting-cash note, written on a strip of peach tape */
+.waiting { position: relative; display: inline-flex; flex-direction: column; margin-top: 22px; padding: 10px 30px 11px 22px; background: var(--t-peach); max-width: 100%; transform: rotate(-.6deg);
+  clip-path: polygon(0 0, 100% 0, 98% 12%, 100% 24%, 98% 36%, 100% 48%, 98% 60%, 100% 72%, 98% 84%, 100% 100%, 0 100%, 2% 88%, 0 76%, 2% 64%, 0 52%, 2% 40%, 0 28%, 2% 16%); }
+.waiting b { font-size: 14px; }
+.waiting span { font-size: 12.5px; color: var(--brown); }
+
+/* ===== The sum, written on the page ===== */
+.sum-wrap { margin-top: 30px; border-top: 1px dashed var(--dash); padding-top: 18px; }
+.sum { display: flex; align-items: flex-end; justify-content: space-between; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.sum li { display: flex; flex-direction: column; gap: 0; min-width: 0; }
+.sum .op { font: 700 34px/1 "Caveat", cursive; color: var(--rose); align-self: end; padding-bottom: 4px; }
+.term-label { font-size: 12.5px; color: var(--brown); font-weight: 600; }
+.sum .op { flex: none; width: 26px; text-align: center; }
+.term-val { font: 700 28px/1.15 "Caveat", cursive; color: var(--cocoa); white-space: nowrap; }
+.term.is-sub .term-val { background: linear-gradient(transparent 52%, rgba(248,217,138,.85) 52%, rgba(248,217,138,.85) 90%, transparent 90%); padding: 0 6px; margin-left: -6px; align-self: flex-start; }
+.term.is-net .term-val { background: linear-gradient(transparent 52%, rgba(207,226,192,.95) 52%, rgba(207,226,192,.95) 90%, transparent 90%); }
+.term.is-net .term-val.is-loss { background: linear-gradient(transparent 52%, rgba(238,189,194,.95) 52%, rgba(238,189,194,.95) 90%, transparent 90%); color: var(--danger); }
+.ink { display: inline-block; width: 92px; height: 26px; vertical-align: -4px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 92 26'%3E%3Cpath d='M3 18 C14 4 22 22 33 8 S52 20 62 6 S80 18 89 9 M5 12 C20 22 30 4 44 15 S68 3 88 17' fill='none' stroke='%235a3b1e' stroke-opacity='.55' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E") center/100% 100% no-repeat; }
+.sum-help { margin: 16px 0 0; font-size: 13px; color: var(--muted); max-width: 70ch; }
+.lock-row { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; margin-top: 16px; }
+.link { border: 0; background: none; padding: 8px 4px; min-height: 44px; color: var(--amber); font-weight: 700; text-decoration: underline dashed; text-underline-offset: 4px; }
+
+/* ===== Where the money is: soft taped scraps, each with its own tiny shred ===== */
+.where { margin-top: 30px; border-top: 1px dashed var(--dash); padding-top: 18px; }
+.groups { display: grid; grid-template-columns: 1fr; gap: 30px; }
+.group-cap { margin: 0 0 16px; font: 600 20px/1 "Caveat", cursive; color: var(--amber); display: flex; align-items: baseline; gap: 10px; }
+.group-cap small { font: 500 12.5px "DM Sans", sans-serif; color: var(--muted); }
+.notes { display: grid; gap: 16px; align-items: stretch; }
+.g-in .notes { grid-template-columns: repeat(4, 1fr); }
+.g-out .notes { grid-template-columns: repeat(4, 1fr); }
+.note { --p: #f7e3a0; --pd: #ecd48a; --tape: var(--t-butter); position: relative; display: flex; flex-direction: column; transform: rotate(var(--tilt, 0deg)); filter: drop-shadow(0 1px 1px rgba(90,59,30,.2)) drop-shadow(0 7px 8px rgba(90,59,30,.13)); transition: transform .2s; }
+.note:hover { transform: rotate(0deg) translateY(-3px); }
+.note:nth-child(1) { --tilt: -1.1deg; } .note:nth-child(2) { --tilt: .9deg; } .note:nth-child(3) { --tilt: -.6deg; } .note:nth-child(4) { --tilt: 1.2deg; }
+.note.c-butter { --p: #f7e3a0; --pd: #ecd48a; --tape: var(--t-butter); }
+.note.c-lilac  { --p: #e7def5; --pd: #d8cbea; --tape: var(--t-lilac); }
+.note.c-sage   { --p: #d6e8c8; --pd: #c3d9b2; --tape: var(--t-sage); }
+.note.c-rose   { --p: #f6cdc9; --pd: #e9b5b0; --tape: var(--t-rose); }
+.note.c-cream  { --p: #f6efe2; --pd: #e8dcc6; --tape: var(--t-peach); }
+.note-body { position: relative; flex: 1; background: var(--p); padding: 28px 16px 8px; background-image: radial-gradient(rgba(139,94,60,.07) 1px, transparent 1.3px); background-size: 8px 8px; clip-path: polygon(0 4px, 7% 0, 18% 3px, 31% 0, 46% 4px, 60% 0, 74% 3px, 88% 0, 100% 3px, 100% 100%, 0 100%); }
+.note .tape-name { position: absolute; z-index: 2; top: -10px; left: 50%; translate: -50% 0; transform: rotate(var(--tt, -2deg)); background: var(--tape); padding: 3px 16px 4px; font: 700 18px/1.15 "Caveat", cursive; color: var(--cocoa); white-space: nowrap; display: inline-flex; gap: 6px; align-items: center;
+  clip-path: polygon(0 0, 100% 0, 97% 25%, 100% 50%, 97% 75%, 100% 100%, 0 100%, 3% 75%, 0 50%, 3% 25%); box-shadow: none; }
+.note .tape-name .ico { width: 14px; height: 14px; stroke-width: 2.2; }
+.note:nth-child(even) .tape-name { --tt: 1.6deg; }
+.n-val { font: 700 27px/1.1 "Playfair Display", Georgia, serif; margin: 0; word-break: break-word; }
+.n-line { margin: 8px 0 0; font-size: 12.5px; color: var(--brown); }
+.n-line b { font-weight: 700; color: var(--cocoa); }
+.n-wait { margin: 8px 0 0; font: 700 18px/1.15 "Caveat", cursive; color: var(--amber); }
+.note .shreds { gap: 1.5px; margin-top: -1px; }
+.note .strip { background: linear-gradient(90deg, rgba(90,59,30,.06), transparent 28%, transparent 72%, rgba(90,59,30,.08)), linear-gradient(to bottom, var(--p) 0, var(--p) 26%, var(--pd) 100%); }
+.g-out .note-body { background-color: var(--p); }
+
+/* ===== Small screens: the same sheet, stacked ===== */
+@media (max-width: 900px) {
+  .g-in .notes, .g-out .notes { grid-template-columns: repeat(2, 1fr); }
+  .sum { flex-direction: column; align-items: stretch; gap: 0; }
+  .sum .op { display: none; }
+  .sum li.term { flex-direction: row; align-items: baseline; justify-content: space-between; gap: 12px; padding: 8px 0 7px 22px; border-bottom: 1px dashed var(--dash); position: relative; }
+  .sum li.term::before { content: attr(data-op); position: absolute; left: 0; top: 4px; font: 700 28px/1 "Caveat", cursive; color: var(--rose); }
+  .term-val { font-size: 28px; }
+  .term.is-sub .term-val { margin-left: 0; align-self: auto; }
+}
+@media (max-width: 640px) {
+  body { padding: 18px 12px 64px; }
+  .sheet-body { padding: 26px 18px 10px 38px; background-image:
+    linear-gradient(90deg, transparent 22px, var(--rose-line) 22px, var(--rose-line) 23.5px, transparent 23.5px),
+    repeating-linear-gradient(to bottom, transparent 0 29px, var(--rule) 29px 30px),
+    radial-gradient(rgba(139,94,60,.06) 1px, transparent 1.3px);
+    background-size: 100% 100%, 100% 100%, 9px 9px; background-repeat: no-repeat, repeat, repeat; }
+  h1 { font-size: 25px; }
+  .total { font-size: 46px; }
+  .head-actions { width: 100%; }
+  .head-actions .tbtn { flex: 1; justify-content: center; }
+  .head-actions > div { flex: 1; display: flex; }
+  .menu { right: auto; left: 0; width: min(292px, 86vw); }
+  .sheet .tape.t1 { left: 40px; } .sheet .tape.t2 { right: 24px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .note, .stamp, .tbtn { transform: none; }
+}
+</style>
+</head>
+<body>
+<p class="demo-switch" id="demoSwitch">Prototype with sample numbers. Try: <button class="link" data-state="ok" style="min-height:auto;padding:0">matches records</button> · <button class="link" data-state="review" style="min-height:auto;padding:0">needs review</button> · <button class="link" data-state="calm" style="min-height:auto;padding:0">nothing waiting</button></p>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5"/><path d="M16 13.5h.01"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-15.5-6.3L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 15.5 6.3L21 16"/><path d="M16 16h5v5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 8v5M12 17h.01"/><path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+  <symbol id="i-coins" viewBox="0 0 24 24"><circle cx="8" cy="8" r="5"/><path d="M18.1 10.4A5 5 0 1 1 10.4 18"/><path d="M7 6h1v4"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M12 18h.01"/></symbol>
+  <symbol id="i-bank" viewBox="0 0 24 24"><path d="M3 21h18M5 21V10M19 21V10M9 21V10M15 21V10M3 10l9-6 9 6"/></symbol>
+  <symbol id="i-piggy" viewBox="0 0 24 24"><path d="M19 10a7 6 0 0 0-14 1c0 2 1 3.5 2 4.5V19h3v-1.5h4V19h3v-3.5c1-.8 2-2 2-3.5h2v-3z"/><path d="M15.5 10.5h.01"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></symbol>
+  <symbol id="i-cup" viewBox="0 0 24 24"><path d="M5 8h12v6a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5z"/><path d="M17 10h1.5a2.5 2.5 0 0 1 0 5H17M8 3v2M12 3v2"/></symbol>
+</svg>
+
+<div class="stage">
+  <section class="sheet" aria-label="Store total asset value">
+    <i class="tape is-pink t1" aria-hidden="true"></i>
+    <i class="tape is-tan t2" aria-hidden="true"></i>
+
+    <div class="sheet-body">
+      <header class="head">
+        <div class="title-group">
+          <div class="icon-scrap" aria-hidden="true"><svg class="ico"><use href="#i-wallet"/></svg><i class="mini-tape"></i></div>
+          <div>
+            <h1>Store total asset value</h1>
+            <p class="sub">Money the owner has confirmed. It leaves out unsold stock and counter cash you haven't confirmed yet.</p>
+          </div>
+        </div>
+        <div class="head-actions">
+          <button class="tbtn" id="refresh" type="button"><svg class="ico refresh"><use href="#i-refresh"/></svg><span>Refresh</span></button>
+          <div style="position:relative">
+            <button class="tbtn is-main" id="menuBtn" type="button" aria-haspopup="menu" aria-expanded="false"><svg class="ico"><use href="#i-plus"/></svg><span>Add capital or withdraw</span><svg class="ico"><use href="#i-down"/></svg></button>
+            <div class="menu" id="menu" role="menu" hidden>
+              <div class="menu-paper">
+                <button type="button" role="menuitem"><strong>Add capital</strong><small>Put in starting or expansion money</small></button>
+                <button type="button" role="menuitem"><strong>Withdraw</strong><small>Check the last 3 days, then take your share</small></button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div class="total-row">
+        <div>
+          <p class="total-label">Total money in the store right now</p>
+          <h2 class="total" id="total">₱8,785.00</h2>
+        </div>
+        <span class="stamp thump" id="stamp"><svg class="ico"><use href="#i-check"/></svg><span>Matches your records</span></span>
+      </div>
+
+      <div class="waiting" id="waiting" role="status">
+        <b>₱40.00 in the counter is waiting for your OK</b>
+        <span>1 order. Confirm it on the Cashier page to add it to the total.</span>
+      </div>
+
+      <div class="sum-wrap">
+        <ol class="sum" aria-label="How your take-home is worked out" id="sum"></ol>
+        <p class="sum-help">Sales, minus what the ingredients cost, minus the costs of running the store, is what you take home.</p>
+        <div class="lock-row">
+          <button class="tbtn" id="lockBtn" type="button"><svg class="ico"><use href="#i-lock"/></svg><span id="lockText">View net income</span></button>
+          <button class="link" id="pinBtn" type="button" hidden>Change PIN</button>
+        </div>
+      </div>
+
+      <div class="where">
+        <div class="groups">
+          <div class="group g-in">
+            <p class="group-cap">counted in your total <small>money you can use</small></p>
+            <div class="notes">
+              <div class="note c-butter"><span class="tape-name"><svg class="ico"><use href="#i-coins"/></svg>Cash in counter</span>
+                <div class="note-body"><p class="n-val">₱8,735.00</p><p class="n-wait" id="cashWait">waiting for your OK: ₱40.00</p><p class="n-line" id="cashOk">you've confirmed <b>₱8,695.00</b></p></div>
+                <div class="shreds" data-seed="11" data-w="10" data-min="8" data-max="26"></div></div>
+              <div class="note c-lilac"><span class="tape-name"><svg class="ico"><use href="#i-phone"/></svg>GCash wallet</span>
+                <div class="note-body"><p class="n-val">₱90.00</p></div>
+                <div class="shreds" data-seed="23" data-w="10" data-min="8" data-max="26"></div></div>
+              <div class="note c-sage"><span class="tape-name"><svg class="ico"><use href="#i-bank"/></svg>Store bank</span>
+                <div class="note-body"><p class="n-val">₱0.00</p></div>
+                <div class="shreds" data-seed="37" data-w="10" data-min="8" data-max="26"></div></div>
+              <div class="note c-rose"><span class="tape-name"><svg class="ico"><use href="#i-piggy"/></svg>Owner reserve</span>
+                <div class="note-body"><p class="n-val">₱0.00</p></div>
+                <div class="shreds" data-seed="41" data-w="10" data-min="8" data-max="26"></div></div>
+            </div>
+          </div>
+          <div class="group g-out">
+            <p class="group-cap">not counted in your total <small>kept for reference</small></p>
+            <div class="notes">
+              <div class="note c-cream"><span class="tape-name"><svg class="ico"><use href="#i-box"/></svg>Live inventory</span>
+                <div class="note-body"><p class="n-val">₱114,437.10</p><p class="n-line">Unsold stock. You only get this money when it sells.</p></div>
+                <div class="shreds" data-seed="53" data-w="10" data-min="8" data-max="26"></div></div>
+              <div class="note c-cream"><span class="tape-name"><svg class="ico"><use href="#i-cup"/></svg>Equipment</span>
+                <div class="note-body"><p class="n-val">₱0.00</p><p class="n-line">What your kitchen and espresso gear is worth.</p></div>
+                <div class="shreds" data-seed="67" data-w="10" data-min="8" data-max="26"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="shreds" id="heroShreds" data-seed="7" data-w="15" data-min="22" data-max="86" aria-hidden="true"></div>
+    <div class="bits" aria-hidden="true" id="bits"></div>
+  </section>
+</div>
+
+<script>
+// ----- seeded random, so a sheet keeps the same shredded edge on every render -----
+function seeded(seed) { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+function buildShreds(el, feeding) {
+  const seed = +el.dataset.seed, target = +el.dataset.w, min = +el.dataset.min, max = +el.dataset.max;
+  const n = Math.max(6, Math.round(el.clientWidth / (target + 2)));
+  const rnd = seeded(seed);
+  el.style.setProperty('--maxh', (max + 8) + 'px');
+  el.innerHTML = '';
+  let h = min + rnd() * (max - min);
+  for (let i = 0; i < n; i++) {
+    // a wandering length with the odd long strand, like a real shredder
+    h += (rnd() - 0.5) * (max - min) * 0.7;
+    if (rnd() < 0.12) h = max * (0.85 + rnd() * 0.15);
+    h = Math.min(max, Math.max(min, h));
+    const s = document.createElement('i');
+    s.className = 'strip' + (rnd() < 0.3 ? ' is-curl' : '');
+    s.style.setProperty('--h', h.toFixed(1) + 'px');
+    s.style.setProperty('--r', ((rnd() - 0.5) * (max > 40 ? 5.5 : 4)).toFixed(2) + 'deg');
+    s.style.setProperty('--k', ((rnd() - 0.5) * 8).toFixed(1) + 'deg');
+    s.style.setProperty('--j1', (1 + rnd() * 5).toFixed(1) + 'px');
+    s.style.setProperty('--j2', (1 + rnd() * 5).toFixed(1) + 'px');
+    s.style.setProperty('--i', i);
+    el.appendChild(s);
+  }
+  el.classList.remove('is-feeding');
+  if (feeding) { void el.offsetWidth; el.classList.add('is-feeding'); }
+}
+function buildAll(feeding) { document.querySelectorAll('.shreds').forEach(el => buildShreds(el, feeding)); }
+
+function buildBits() {
+  const r = seeded(99), box = document.getElementById('bits'); box.innerHTML = '';
+  for (let i = 0; i < 9; i++) {
+    const b = document.createElement('i');
+    const w = 6 + r() * 9, h = 3 + r() * 6;
+    b.style.cssText = `left:${(5 + r() * 90).toFixed(1)}%;top:${(r() * 22).toFixed(0)}px;width:${w.toFixed(0)}px;height:${h.toFixed(0)}px;transform:rotate(${(r() * 180 - 90).toFixed(0)}deg);opacity:${(.75 + r() * .25).toFixed(2)}`;
+    box.appendChild(b);
+  }
+}
+
+// ----- the sum (locked shows pencil scribbles, never fake zeros) -----
+const SAMPLE = { sales: 8825, cogs: 3120, expenses: 1900, wear: 400 };
+let unlocked = false, mode = 'ok';
+const peso = n => '₱' + n.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function renderSum() {
+  const s = SAMPLE, gross = s.sales - s.cogs, net = gross - s.expenses - s.wear;
+  const ink = '<span class="ink" role="img" aria-label="Hidden until you enter your PIN"></span>';
+  const v = x => unlocked ? peso(x) : ink;
+  const term = (label, val, cls, op) => `<li class="term ${cls || ''}" data-op="${op}"><span class="term-label">${label}</span><span class="term-val ${cls === 'is-net' && net < 0 && unlocked ? 'is-loss' : ''}">${val}</span></li>`;
+  const o = c => `<li class="op" aria-hidden="true">${c}</li>`;
+  document.getElementById('sum').innerHTML =
+    term('Total sales', peso(s.sales), '', '') + o('−') +
+    term('Ingredient cost', v(s.cogs), '', '−') + o('=') +
+    term('Profit after ingredients', v(gross), 'is-sub', '=') + o('−') +
+    term('Running expenses', v(s.expenses), '', '−') + o('−') +
+    term('Equipment wear and tax', v(s.wear), '', '−') + o('=') +
+    term('Net income', v(net), 'is-net is-sub', '=');
+  document.getElementById('lockText').textContent = unlocked ? 'Hide net income' : 'View net income';
+  document.getElementById('pinBtn').hidden = !unlocked;
+}
+document.getElementById('lockBtn').addEventListener('click', () => { unlocked = !unlocked; renderSum(); });
+
+// ----- demo states -----
+function setMode(m) {
+  mode = m;
+  const stamp = document.getElementById('stamp');
+  const waiting = document.getElementById('waiting');
+  const calm = m === 'calm';
+  waiting.hidden = calm;
+  document.getElementById('cashWait').hidden = calm;
+  document.getElementById('cashOk').hidden = calm;
+  if (m === 'review') { stamp.className = 'stamp is-review thump'; stamp.innerHTML = '<svg class="ico"><use href="#i-alert"/></svg><span>Needs review: stock value is off by ₱120.00</span>'; }
+  else { stamp.className = 'stamp thump'; stamp.innerHTML = '<svg class="ico"><use href="#i-check"/></svg><span>Matches your records</span>'; }
+  document.getElementById('total').textContent = calm ? '₱8,745.00' : '₱8,785.00';
+}
+document.getElementById('demoSwitch').addEventListener('click', e => { const b = e.target.closest('[data-state]'); if (b) setMode(b.dataset.state); });
+
+// ----- refresh feeds the sheet through again -----
+const refresh = document.getElementById('refresh');
+refresh.addEventListener('click', () => {
+  refresh.classList.add('is-spin'); setTimeout(() => refresh.classList.remove('is-spin'), 750);
+  buildAll(true);
+  const st = document.getElementById('stamp'); st.classList.remove('thump'); void st.offsetWidth; st.classList.add('thump');
+});
+
+// ----- dropdown -----
+const mb = document.getElementById('menuBtn'), menu = document.getElementById('menu');
+mb.addEventListener('click', () => { menu.hidden = !menu.hidden; mb.setAttribute('aria-expanded', String(!menu.hidden)); });
+document.addEventListener('mousedown', e => { if (!menu.hidden && !menu.contains(e.target) && !mb.contains(e.target)) { menu.hidden = true; mb.setAttribute('aria-expanded', 'false'); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { menu.hidden = true; mb.setAttribute('aria-expanded', 'false'); } });
+
+renderSum(); buildAll(true); buildBits();
+let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => buildAll(false), 120); });
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => buildAll(false));
+</script>
+</body>
+</html>

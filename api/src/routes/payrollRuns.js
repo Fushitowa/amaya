@@ -11,7 +11,9 @@ import {
 } from "../utils/ledgerService.js";
 import { parsePositiveIntId } from "../utils/validation.js";
 import { formatDbDateOnly } from "../../../shared/manilaDate.js";
-import { computePayrollLine, countWorkingDays, cutoffFor, isStandardCutoff } from "../../../shared/payrollComputation.js";
+import { computePayrollLine, cutoffFor, isStandardCutoff } from "../../../shared/payrollComputation.js";
+import { describeAttendance } from "../../../shared/attendance.js";
+import { attendanceSummaryFor } from "./payrollAttendance.js";
 import { getPayrollRates } from "../../../shared/payrollRates.js";
 import { normalizeContributionSplit } from "../../../shared/costTargets.js";
 import { hasValidNetIncomeAccess } from "./finances.js";
@@ -84,29 +86,33 @@ async function rateOn(connection, employeeId, date) {
   return row ? Number(row.rate) : null;
 }
 
-/** Days / hours / OT from closed POS shifts of a linked login, split per Manila calendar day. */
-async function shiftAttendance(connection, userId, periodStart, periodEnd) {
-  const [rows] = await connection.execute(
-    `SELECT DATE(opened_at) AS work_day, SUM(TIMESTAMPDIFF(MINUTE, opened_at, closed_at)) AS minutes, COUNT(*) AS shifts
-       FROM cashier_sessions
-      WHERE user_id = ? AND status = 'closed' AND closed_at IS NOT NULL
-        AND opened_at >= ? AND opened_at < DATE_ADD(?, INTERVAL 1 DAY)
-      GROUP BY DATE(opened_at)`,
-    [userId, `${periodStart} 00:00:00`, periodEnd],
-  );
-  let days = 0;
-  let regularHours = 0;
-  let otHours = 0;
-  let shifts = 0;
-  for (const row of rows) {
-    const hours = Math.max(0, Number(row.minutes || 0)) / 60;
-    if (hours <= 0) continue;
-    days += 1;
-    shifts += Number(row.shifts || 0);
-    regularHours += Math.min(8, hours);
-    otHours += Math.max(0, hours - 8);
+/** The part of a cut-off an employee was employed (clipped to their start date and last day). */
+function employedRange(employee, periodStart, periodEnd) {
+  const start = formatDbDateOnly(employee.start_date);
+  const employedTo = employee.end_date ? minDate(formatDbDateOnly(employee.end_date), periodEnd) : periodEnd;
+  const from = minDate(periodEnd, start > periodStart ? start : periodStart);
+  return { from, employedTo };
+}
+
+/**
+ * Days / hours / OT / absences for one payroll line, from the attendance sheet.
+ *   daily   : days = present + 0.5 x half days
+ *   hourly  : hours = days worked x 8 (the owner can still edit)
+ *   monthly : absent days (a half day counts 0.5) fill the Absent box
+ * Blank (not marked) days count as 0; payroll warns about them.
+ */
+function fillFromAttendance(employee, summary) {
+  const base = describeAttendance(summary);
+  if (employee.pay_basis === "monthly") {
+    return { daysWorked: 0, hoursWorked: 0, daysAbsent: summary.absent + summary.halfDays * 0.5, otHours: summary.otHours, note: base };
   }
-  return { days, regularHours: round2(regularHours), otHours: round2(otHours), shifts };
+  return {
+    daysWorked: summary.daysWorked,
+    hoursWorked: employee.pay_basis === "hourly" ? summary.daysWorked * 8 : 0,
+    daysAbsent: 0,
+    otHours: summary.otHours,
+    note: base,
+  };
 }
 
 function lineInput(line, periodStart, periodEnd, employee) {
@@ -220,33 +226,17 @@ async function buildDraftLines(connection, run) {
   );
   let added = 0;
   for (const employee of employees) {
-    const employedTo = employee.end_date ? minDate(formatDbDateOnly(employee.end_date), periodEnd) : periodEnd;
+    const { from, employedTo } = employedRange(employee, periodStart, periodEnd);
     const rate = await rateOn(connection, employee.id, employedTo);
     if (rate == null) continue;
-    const from = minDate(periodEnd, formatDbDateOnly(employee.start_date) > periodStart ? formatDbDateOnly(employee.start_date) : periodStart);
-    const scheduledDays = countWorkingDays(from, employedTo, employee.daily_divisor);
-    let daysWorked = 0;
-    let hoursWorked = 0;
-    let otHours = 0;
-    let note = null;
-    if (employee.user_id && employee.pay_basis !== "monthly") {
-      const attendance = await shiftAttendance(connection, employee.user_id, from, employedTo);
-      daysWorked = attendance.days;
-      hoursWorked = attendance.regularHours;
-      otHours = attendance.otHours;
-      note = `From ${attendance.shifts} closed POS shift${attendance.shifts === 1 ? "" : "s"} — check and edit`;
-    } else if (employee.pay_basis === "daily") {
-      daysWorked = scheduledDays;
-      note = `Scheduled days (${scheduledDays}) — check and edit`;
-    } else if (employee.pay_basis === "hourly") {
-      note = "Enter the hours worked";
-    }
+    const summary = await attendanceSummaryFor(connection, employee, from, employedTo);
+    const fill = fillFromAttendance(employee, summary);
     await connection.execute(
       `INSERT INTO payroll_lines (run_id, employee_id, employee_name, position, pay_basis, rate, daily_divisor,
-                                  days_worked, hours_worked, ot_hours, prefill_note)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                                  days_worked, hours_worked, days_absent, ot_hours, prefill_note)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [run.id, employee.id, employee.full_name, employee.position, employee.pay_basis, rate, employee.daily_divisor,
-        daysWorked, hoursWorked, otHours, note],
+        fill.daysWorked, fill.hoursWorked, fill.daysAbsent, fill.otHours, fill.note],
     );
     added += 1;
   }
@@ -306,11 +296,29 @@ async function assertFunds(connection, accountCode, amount) {
   }
 }
 
+/**
+ * Attendance summary per payroll line of a run (by line id), read live so a warning disappears the
+ * moment the owner marks the missing days.
+ */
+async function attendanceByLine(executor, run, lines) {
+  const periodStart = formatDbDateOnly(run.period_start);
+  const periodEnd = formatDbDateOnly(run.period_end);
+  const result = new Map();
+  for (const line of lines) {
+    const [[employee]] = await executor.execute("SELECT * FROM employees WHERE id = ?", [line.employee_id]);
+    if (!employee) continue;
+    const { from, employedTo } = employedRange(employee, periodStart, periodEnd);
+    result.set(Number(line.id), await attendanceSummaryFor(executor, employee, from, employedTo));
+  }
+  return result;
+}
+
 const money = (value) => Number(value || 0);
 const pesoText = (value) => `₱${Number(value || 0).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-function toLine(row) {
+function toLine(row, attendance) {
   return {
+    attendance: attendance || null,
     id: Number(row.id),
     employeeId: Number(row.employee_id),
     employeeName: row.employee_name,
@@ -386,7 +394,11 @@ async function loadRun(executor, id) {
     [id],
   );
   const run = toRun(row);
-  run.lines = lines.map(toLine);
+  const attendance = row.status === "draft" ? await attendanceByLine(executor, row, lines) : new Map();
+  run.lines = lines.map((line) => toLine(line, attendance.get(Number(line.id))));
+  run.unmarkedWarnings = run.lines
+    .filter((line) => line.attendance?.notMarked > 0)
+    .map((line) => ({ lineId: line.id, employeeName: line.employeeName, notMarked: line.attendance.notMarked }));
   run.payables = payables.map((p) => ({
     id: Number(p.id),
     billNumber: p.bill_number,
@@ -466,6 +478,30 @@ router.post("/runs/:id/rebuild", async (request, response) => {
   response.json({ message: "Draft rebuilt from the current staff list.", run: await loadRun(pool, id) });
 });
 
+// Re-read Days, Hours, Absent and OT from the attendance sheet without rebuilding the whole draft.
+router.post("/runs/:id/refresh-attendance", async (request, response) => {
+  const id = parsePositiveIntId(request.params.id, "Payroll run");
+  await inTransaction(async (connection) => {
+    const run = await lockRun(connection, id);
+    if (run.status !== "draft") throw httpError(409, "Only a draft can be refreshed from attendance.");
+    const periodStart = formatDbDateOnly(run.period_start);
+    const periodEnd = formatDbDateOnly(run.period_end);
+    const [lines] = await connection.execute("SELECT id, employee_id FROM payroll_lines WHERE run_id = ?", [id]);
+    for (const line of lines) {
+      const [[employee]] = await connection.execute("SELECT * FROM employees WHERE id = ?", [line.employee_id]);
+      if (!employee) continue;
+      const { from, employedTo } = employedRange(employee, periodStart, periodEnd);
+      const fill = fillFromAttendance(employee, await attendanceSummaryFor(connection, employee, from, employedTo));
+      await connection.execute(
+        "UPDATE payroll_lines SET days_worked = ?, hours_worked = ?, days_absent = ?, ot_hours = ?, prefill_note = ? WHERE id = ?",
+        [fill.daysWorked, fill.hoursWorked, fill.daysAbsent, fill.otHours, fill.note, line.id],
+      );
+    }
+    await recomputeRun(connection, run);
+  });
+  response.json({ message: "Days and overtime refreshed from attendance.", run: await loadRun(pool, id) });
+});
+
 router.delete("/runs/:id", async (request, response) => {
   const id = parsePositiveIntId(request.params.id, "Payroll run");
   await inTransaction(async (connection) => {
@@ -526,6 +562,15 @@ router.post("/runs/:id/approve", async (request, response) => {
     await recomputeRun(connection, run);
     const [lines] = await connection.execute("SELECT * FROM payroll_lines WHERE run_id = ?", [id]);
     if (!lines.length) throw httpError(400, "This run has no employees.");
+    const unmarked = [...(await attendanceByLine(connection, run, lines)).entries()]
+      .filter(([, summary]) => summary.notMarked > 0)
+      .map(([lineId, summary]) => ({ name: lines.find((l) => Number(l.id) === lineId)?.employee_name, notMarked: summary.notMarked }));
+    if (unmarked.length && request.body?.confirmUnmarked !== true) {
+      const names = unmarked.map((u) => `${u.name}: ${u.notMarked} ${u.notMarked === 1 ? "day" : "days"}`).join(", ");
+      const error = httpError(409, `Some days are not marked in attendance (${names}). Unmarked days count as 0. Mark them first, or approve anyway.`);
+      error.details = { unmarkedDays: unmarked };
+      throw error;
+    }
 
     const sum = (pick) => round2(lines.reduce((total, line) => total + pick(line), 0));
     const salaries = sum((l) => (l.pay_basis === "monthly" ? money(l.basic_pay) : 0));

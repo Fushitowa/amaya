@@ -2759,7 +2759,7 @@ body {
     column-gap: 0;
   }
 
-  .admin-dashboard .admin-content > .store-assets-hero-card {
+  .admin-dashboard .admin-content > .sa-root {
     grid-column: 1;
     grid-row: 2;
   }

@@ -575,6 +575,17 @@ export default function FinancialReconciliationCenter({ onOpenNav } = {}) {
         {/* TAB 5: JOURNAL AUDIT */}
         {tabReady && activeTab === "journal" && (
           <>
+          <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: ".5rem", marginBottom: ".6rem", flexWrap: "wrap" }}>
+            {!netIncomePin.unlocked && (
+              <span style={{ fontSize: "0.8rem", color: "#8b5e3c" }}>
+                Amounts for withdrawals, owner's money, cost of goods and similar entries are hidden until you enter the Owner PIN.
+              </span>
+            )}
+            <button type="button" className="net-income-gate-button" onClick={() => netIncomePin.unlocked ? netIncomePin.lock() : netIncomePin.setModalOpen(true)}>
+              <Lock size={14} aria-hidden="true" /> {netIncomePin.unlocked ? "Hide amounts" : "Show amounts"}
+            </button>
+            {netIncomePin.unlocked && <button type="button" className="net-income-gate-button" onClick={() => netIncomePin.setModalOpen(true)}>Change PIN</button>}
+          </div>
           <div className="lb-filters" role="search">
             <label className="lb-field lb-field--grow" htmlFor="fin-journal-search">
               <span>Search notes, references or numbers</span>

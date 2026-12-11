@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inventory management (desktop) — cute journal prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&family=Caveat:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Inventory page, cute journal version. Tokens come from docs/DESIGN_STYLE_JOURNAL.md.
+   Everything is prefixed inv- so it can be ported without leaking. */
+:root {
+  --desk: #f3ebe3;
+  --paper: #fffaf2;
+  --scrap: #fffefb;
+  --cocoa: #3b2619;
+  --brown: #5a3b1e;
+  --amber: #a8651f;
+  --honey: #f8d98a;
+  --margin: #e0a99a;
+  --rose: #c9726a;
+  --sage: #4d7a55;
+  --danger: #b4452f;
+  --rule: rgba(139, 94, 60, .15);
+  --dash: #d9c3a6;
+  --muted: #7d6e63;
+  --tape-sage: #cfe2c0; --tape-butter: #f5dc8c; --tape-peach: #f5c9a6; --tape-rose: #eebdc2; --tape-lilac: #d9cdee;
+  --hand: "Caveat", "Segoe Print", cursive;
+  --serif: "Playfair Display", Georgia, serif;
+  --sans: "DM Sans", system-ui, sans-serif;
+
+  --tear-a: polygon(0 5px, 5% 0, 13% 5px, 22% 1px, 32% 6px, 43% 0, 54% 5px, 65% 1px, 76% 6px, 87% 0, 100% 5px, 100% calc(100% - 5px), 94% 100%, 85% calc(100% - 6px), 73% 100%, 62% calc(100% - 4px), 51% 100%, 39% calc(100% - 6px), 28% 100%, 16% calc(100% - 4px), 7% 100%, 0 calc(100% - 6px));
+  --tear-b: polygon(0 3px, 8% 6px, 17% 0, 29% 5px, 40% 1px, 52% 6px, 63% 0, 74% 5px, 86% 1px, 100% 6px, 100% calc(100% - 6px), 91% 100%, 80% calc(100% - 5px), 69% 100%, 58% calc(100% - 6px), 46% 100%, 35% calc(100% - 4px), 23% 100%, 12% calc(100% - 6px), 0 calc(100% - 2px));
+  --tear-c: polygon(0 6px, 10% 1px, 21% 6px, 33% 0, 45% 5px, 58% 1px, 69% 6px, 81% 0, 100% 4px, 100% calc(100% - 3px), 90% 100%, 78% calc(100% - 6px), 66% 100%, 55% calc(100% - 4px), 42% 100%, 30% calc(100% - 6px), 18% 100%, 8% calc(100% - 5px), 0 calc(100% - 1px));
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--desk); font-family: var(--sans); color: #2d1f1a; -webkit-font-smoothing: antialiased; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px dashed var(--rose); outline-offset: 3px; }
+
+.inv-shell { display: flex; min-height: 100vh; }
+
+/* ---------- Sidebar: plain text, no boxes ---------- */
+.inv-side { flex: 0 0 232px; padding: 22px 18px; background: #fbf4ea; border-right: 1px dashed var(--dash); }
+.inv-brand { display: flex; align-items: baseline; gap: 8px; margin-bottom: 26px; }
+.inv-brand b { font: 700 24px var(--serif); color: var(--cocoa); }
+.inv-brand span { font: 600 18px var(--hand); color: var(--amber); }
+.inv-nav { list-style: none; margin: 0; padding: 0; }
+.inv-nav li { padding: 9px 4px; font-size: 14px; font-weight: 500; color: var(--brown); border-bottom: 1px dashed rgba(217,195,166,.7); }
+.inv-nav li.is-on { font-weight: 700; color: var(--cocoa); }
+.inv-nav li.is-on span { background: linear-gradient(transparent 55%, var(--honey) 55%, var(--honey) 92%, transparent 92%); padding: 0 3px; }
+.inv-nav li.sub { padding-left: 18px; font-size: 13px; color: var(--muted); }
+.inv-me { margin-top: 26px; font: 600 19px var(--hand); color: var(--amber); }
+
+/* ---------- Notebook ---------- */
+.inv-main { flex: 1; min-width: 0; padding: 18px clamp(14px, 2vw, 28px); display: flex; gap: 24px; align-items: flex-start; }
+.inv-book {
+  flex: 1; min-width: 0; display: flex; position: relative;
+  background: var(--paper); border: 1px solid #efe2d0; border-radius: 4px 6px 6px 4px;
+  box-shadow: 3px 3px 0 -1px #f7efe4, 5px 5px 0 -1px #efe2d0, 0 14px 30px -12px rgba(59,38,25,.28);
+}
+.inv-spiral {
+  flex: 0 0 38px;
+  background:
+    radial-gradient(circle at 74% 15px, #4a3426 0 5px, transparent 5.6px) 0 0 / 100% 30px repeat-y,
+    linear-gradient(to bottom, transparent 12px, #8d7960 12px, #d6c5ad 14px, #8d7960 16px, transparent 16px) 0 0 / 82% 30px repeat-y,
+    linear-gradient(90deg, #ecdfcd, #f6ecdd);
+  border-right: 1px solid #efe2d0;
+}
+.inv-page {
+  flex: 1; min-width: 0; padding: 26px 30px 56px 52px; position: relative;
+  background: repeating-linear-gradient(to bottom, transparent 0 29px, var(--rule) 29px 30px);
+  background-position: 0 14px;
+}
+.inv-page::before { content: ""; position: absolute; top: 0; bottom: 0; left: 30px; width: 1px; background: var(--margin); opacity: .75; }
+
+/* ---------- Header: three clean rows ---------- */
+.inv-title { display: flex; align-items: flex-start; gap: 18px; flex-wrap: wrap; }
+.inv-icon {
+  flex: none; width: 58px; height: 58px; margin-top: 2px; position: relative; display: grid; place-items: center;
+  background: var(--honey); clip-path: var(--tear-b); transform: rotate(-4deg); font-size: 28px;
+  filter: drop-shadow(0 3px 2px rgba(59,38,25,.25));
+}
+.inv-icon-wrap { position: relative; flex: none; filter: drop-shadow(0 3px 2px rgba(59,38,25,.22)); }
+.inv-icon-wrap::after { content: ""; position: absolute; top: -8px; left: 14px; width: 30px; height: 13px; transform: rotate(6deg);
+  background: repeating-linear-gradient(135deg, rgba(232,169,160,.92) 0 5px, rgba(246,205,200,.92) 5px 10px); }
+.inv-icon { filter: none; }
+.inv-title-copy { flex: 1 1 320px; min-width: 0; }
+.inv-title h1 { margin: 0; font: 700 38px/1.1 var(--serif); color: var(--cocoa); letter-spacing: -.4px; }
+.inv-sub { margin: 8px 0 0; font-size: 14px; color: var(--muted); max-width: 52ch; line-height: 1.45; }
+.inv-live { margin: 4px 0 0; font: 700 23px var(--hand); color: var(--sage); }
+.inv-live i { font-style: normal; background: linear-gradient(transparent 55%, #dcebc9 55%, #dcebc9 92%, transparent 92%); padding: 0 4px; }
+.inv-title-actions { display: flex; gap: 12px; padding-top: 6px; flex-wrap: wrap; }
+
+/* Torn paper buttons: the paper is a pseudo-element so the drop shadow follows the tear */
+.tbtn {
+  position: relative; border: 0; background: none; padding: 12px 20px; min-height: 44px; isolation: isolate;
+  font-weight: 700; font-size: 14px; display: inline-flex; align-items: center; gap: 8px;
+  filter: drop-shadow(0 2px 1.5px rgba(59,38,25,.32)); transition: transform .12s;
+}
+.tbtn::before { content: ""; position: absolute; inset: 0; z-index: -1; clip-path: var(--tear-a); background: #fff4e0; }
+.tbtn:active { transform: translateY(2px); filter: drop-shadow(0 0 1px rgba(59,38,25,.3)); }
+.tbtn.is-main { color: #fdf0dc; }
+.tbtn.is-main::before { background: var(--cocoa); }
+.tbtn.is-quiet { color: var(--cocoa); }
+.tbtn.is-quiet::before { background: #fff6e7; clip-path: var(--tear-c); }
+.tbtn svg { width: 16px; height: 16px; flex: none; }
+
+/* Tabs row */
+.inv-tabs { display: flex; gap: 6px; margin-top: 26px; border-bottom: 2px solid var(--cocoa); flex-wrap: wrap; }
+.tab { position: relative; border: 0; background: none; padding: 10px 18px 9px; min-height: 44px; font-weight: 600; font-size: 14px; color: var(--brown); isolation: isolate; }
+.tab::before { content: ""; position: absolute; inset: 0; z-index: -1; background: #f6ecdc; clip-path: polygon(0 5px, 12% 0, 26% 4px, 41% 0, 58% 5px, 74% 1px, 90% 4px, 100% 0, 100% 100%, 0 100%); }
+.tab[aria-selected="true"] { color: #fdf0dc; }
+.tab[aria-selected="true"]::before { background: var(--cocoa); }
+.tab:hover:not([aria-selected="true"])::before { background: #f1dfc2; }
+
+/* Filter row: fill-in-the-blank */
+.inv-filters { display: flex; gap: 34px; flex-wrap: wrap; margin-top: 20px; align-items: flex-end; }
+.blank { display: flex; align-items: baseline; gap: 10px; }
+.blank label { font: 600 21px var(--hand); color: var(--amber); white-space: nowrap; }
+.blank input, .blank select {
+  background: none; border: 0; border-bottom: 2px dashed var(--amber); border-radius: 0; padding: 4px 4px 3px; min-height: 36px;
+  font: 700 21px var(--hand); color: var(--cocoa); width: 100%; transition: background .15s, border-color .15s;
+}
+.blank input { width: 250px; }
+.blank select { width: 240px; appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--amber) 50%), linear-gradient(135deg, var(--amber) 50%, transparent 50%); background-position: calc(100% - 12px) 55%, calc(100% - 7px) 55%; background-size: 5px 5px; background-repeat: no-repeat; padding-right: 24px; }
+.blank input:focus, .blank select:focus { outline: 0; border-bottom: 2px solid var(--rose); background-color: rgba(248,217,138,.35); }
+.blank input::placeholder { color: #c8aa86; font-weight: 600; }
+
+/* ---------- Section heading ---------- */
+.inv-sec { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin: 34px 0 6px; flex-wrap: wrap; }
+.inv-sec h2 { margin: 0; font: 700 30px var(--serif); color: var(--cocoa); }
+.inv-sec h2 span { background: linear-gradient(transparent 55%, var(--honey) 55%, var(--honey) 92%, transparent 92%); padding: 0 6px; }
+.inv-sec p { margin: 0; font: 600 21px var(--hand); color: var(--amber); }
+
+/* ---------- THE memorable thing: item scraps taped to the page ---------- */
+.inv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(236px, 1fr)); gap: 40px 30px; padding: 26px 8px 20px; }
+.scrap { position: relative; transform: rotate(var(--tilt, -1deg)); filter: drop-shadow(0 6px 5px rgba(59,38,25,.2)); transition: transform .2s; }
+.scrap:nth-child(3n+2) { margin-top: 16px; --tilt: 1.1deg; }
+.scrap:nth-child(3n) { margin-top: 6px; --tilt: -.5deg; }
+.scrap:nth-child(4n+1) { --tilt: -1.4deg; }
+.scrap:hover, .scrap:focus-within { transform: rotate(0) translateY(-4px); z-index: 2; }
+.scrap-paper { background: var(--scrap); clip-path: var(--tear-a); padding: 16px 14px 20px; }
+.scrap:nth-child(3n+2) .scrap-paper { clip-path: var(--tear-b); }
+.scrap:nth-child(3n) .scrap-paper { clip-path: var(--tear-c); }
+.tape { position: absolute; top: -12px; left: 50%; min-width: 92px; padding: 0 14px; height: 24px; transform-origin: center; translate: -50% 0; transform: rotate(-3deg); z-index: 3;
+  background: var(--tc, var(--tape-butter)); opacity: .92;
+  clip-path: polygon(0 0, 100% 0, 97% 25%, 100% 50%, 97% 75%, 100% 100%, 0 100%, 3% 75%, 0 50%, 3% 25%); }
+.scrap:nth-child(even) .tape { transform: rotate(4deg); }
+.tape b { position: static; display: block; line-height: 24px; text-align: center; white-space: nowrap; font: 700 16px/1 var(--hand); color: rgba(59,38,25,.78); letter-spacing: .2px; }
+
+.pic { height: 118px; position: relative; display: grid; place-items: center; font-size: 56px; background: var(--pc, #f6e6c6); clip-path: var(--tear-c); }
+.pic::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 20% 18%, rgba(255,255,255,.55), transparent 55%); }
+.pic span { filter: drop-shadow(0 4px 3px rgba(59,38,25,.25)); position: relative; z-index: 1; }
+
+.stamp { position: absolute; top: 118px; right: 8px; z-index: 2; transform: rotate(-5deg); padding: 1px 9px; font: 700 19px/1.2 var(--hand); border: 2px solid currentColor; background: rgba(255,254,251,.9); }
+.stamp.ok { color: var(--sage); }
+.stamp.low { color: var(--danger); }
+.stamp.out { color: var(--danger); }
+
+.name { margin: 18px 2px 0; font: 700 20px/1.2 var(--serif); color: var(--cocoa); }
+.price { margin: 4px 2px 0; font-size: 12.5px; color: var(--muted); }
+
+.count { display: flex; align-items: baseline; justify-content: space-between; margin: 14px 2px 0; }
+.count strong { font: 700 38px/1 var(--hand); color: var(--cocoa); }
+.count strong small { font: 600 20px var(--hand); color: var(--amber); margin-left: 4px; }
+.count em { font: 600 20px var(--hand); color: var(--amber); font-style: normal; text-align: right; line-height: 1; }
+.count em small { display: block; font: 500 12px var(--sans); color: var(--muted); margin-top: 3px; }
+
+.gauge { margin: 8px 2px 0; height: 11px; border: 1.5px dashed var(--dash); position: relative; background: rgba(255,250,242,.9); }
+.gauge i { position: absolute; inset: 0 auto 0 0; width: var(--w); background: var(--sage); }
+.gauge.low i { background: repeating-linear-gradient(135deg, var(--honey) 0 4px, #efb866 4px 8px); }
+.gauge.out i { background: repeating-linear-gradient(135deg, var(--margin) 0 4px, var(--rose) 4px 8px); }
+.gauge-note { margin: 3px 2px 0; font: 600 17px var(--hand); color: var(--danger); min-height: 18px; }
+
+.acts { display: flex; align-items: center; gap: 7px; margin-top: 10px; }
+.acts .tbtn.is-main { flex: 1; justify-content: center; padding: 10px 12px; }
+.ibtn { position: relative; width: 36px; height: 36px; border: 0; background: none; display: grid; place-items: center; color: var(--brown); isolation: isolate; filter: drop-shadow(0 1.5px 1px rgba(59,38,25,.28)); flex: none; }
+.ibtn::before { content: ""; position: absolute; inset: 0; z-index: -1; background: #fbeed6; clip-path: var(--tear-b); }
+.ibtn svg { width: 16px; height: 16px; }
+.ibtn:hover::before { background: var(--honey); }
+.ibtn:active { transform: translateY(1.5px); }
+.ibtn.warn { color: var(--danger); }
+
+.done-stamp { position: absolute; top: 40%; left: 50%; z-index: 6; transform: translate(-50%, -50%) rotate(-8deg); padding: 2px 16px; font: 700 34px var(--hand); color: var(--rose); border: 3px solid var(--rose); background: rgba(255,254,251,.94); pointer-events: none; animation: pop 1.6s ease both; }
+@keyframes pop { 0% { transform: translate(-50%, -50%) rotate(-8deg) scale(1.9); opacity: 0; } 14% { transform: translate(-50%, -50%) rotate(-8deg) scale(1); opacity: 1; } 78% { opacity: 1; } 100% { opacity: 0; } }
+
+.inv-empty { grid-column: 1 / -1; text-align: center; padding: 40px 0; font: 600 26px var(--hand); color: var(--amber); }
+
+/* ---------- List view: ruled lines only ---------- */
+.inv-list { padding: 10px 0 0; }
+.row { display: grid; grid-template-columns: 38px 1.6fr 1fr 1.4fr auto; gap: 14px; align-items: center; min-height: 60px; border-bottom: 1px dashed var(--dash); padding: 6px 0; }
+.row .em { font-size: 26px; }
+.row .rn { font: 700 17px var(--serif); color: var(--cocoa); }
+.row .rn small { display: block; font: 500 12px var(--sans); color: var(--muted); margin-top: 2px; }
+.row .rq { font: 700 24px var(--hand); color: var(--cocoa); }
+.row .rq small { font: 600 17px var(--hand); color: var(--amber); }
+
+/* ---------- Right margin: one pinned page of tally lines ---------- */
+.inv-note { flex: 0 0 236px; position: sticky; top: 18px; filter: drop-shadow(0 8px 6px rgba(59,38,25,.22)); transform: rotate(1.3deg); }
+.inv-note .tape { background: var(--tape-rose); top: -12px; }
+.inv-note-paper { background: var(--scrap); clip-path: polygon(0 6px, 6% 0, 15% 5px, 27% 0, 40% 6px, 54% 0, 67% 5px, 80% 1px, 92% 5px, 100% 0, 100% calc(100% - 22px), 94% calc(100% - 8px), 88% calc(100% - 20px), 80% calc(100% - 4px), 72% calc(100% - 18px), 62% calc(100% - 2px), 53% calc(100% - 16px), 44% calc(100% - 6px), 35% calc(100% - 20px), 25% calc(100% - 3px), 16% calc(100% - 17px), 7% calc(100% - 5px), 0 calc(100% - 15px));
+  padding: 26px 20px 44px; background-image: repeating-linear-gradient(to bottom, transparent 0 33px, var(--rule) 33px 34px); }
+.inv-note h3 { margin: 0 0 6px; font: 700 28px var(--hand); color: var(--cocoa); }
+.tally { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-height: 34px; border-bottom: 1.5px dashed var(--dash); padding-bottom: 2px; }
+.tally span { font-size: 13px; color: var(--brown); font-weight: 500; }
+.tally b { font: 700 30px/1 var(--hand); color: var(--cocoa); }
+.tally.good b { color: var(--sage); }
+.tally.bad b { color: var(--danger); }
+.tally.big { display: block; border: 0; padding-top: 14px; }
+.tally.big b { font: 700 30px/1.2 var(--serif); background: linear-gradient(transparent 55%, var(--honey) 55%, var(--honey) 92%, transparent 92%); padding: 0 4px; }
+.tally.big span { display: block; margin-bottom: 4px; }
+.tally.big small { display: block; margin-top: 6px; font: 600 17px var(--hand); color: var(--amber); }
+.doodle { margin-top: 12px; font: 600 20px var(--hand); color: var(--rose); text-align: right; }
+
+/* ---------- Narrow screens ---------- */
+@media (max-width: 1180px) { .inv-main { flex-direction: column; } .inv-note { position: relative; top: 0; flex: none; width: min(100%, 360px); align-self: center; } }
+@media (max-width: 860px) { .inv-side { display: none; } }
+@media (max-width: 560px) {
+  .inv-main { padding: 10px 8px; }
+  .inv-spiral { flex-basis: 24px; }
+  .inv-page { padding: 20px 14px 40px 36px; }
+  .inv-page::before { left: 22px; }
+  .inv-title h1 { font-size: 30px; }
+  .blank { width: 100%; } .blank input, .blank select { width: 100%; }
+  .inv-filters { gap: 12px; }
+  .inv-grid { grid-template-columns: 1fr; padding: 24px 4px 10px; }
+  .row { grid-template-columns: 32px 1fr auto; } .row .rg, .row .rq2 { display: none; }
+  .tab { flex: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .scrap { transform: none !important; transition: none; } .done-stamp { animation: none; opacity: 1; } .tbtn { transition: none; } }
+</style>
+</head>
+<body>
+<div class="inv-shell">
+  <aside class="inv-side" aria-label="Admin menu">
+    <div class="inv-brand"><b>Amaya</b><span>admin portal</span></div>
+    <ul class="inv-nav">
+      <li>Dashboard</li>
+      <li class="is-on"><span>Inventory</span></li>
+      <li class="sub">Inventory ingredients</li>
+      <li class="sub">Waste &amp; spoilage</li>
+      <li>Expenses and payroll</li>
+      <li>Menu management</li>
+      <li>Employee management</li>
+      <li>Reports</li>
+      <li>Archive / trash</li>
+    </ul>
+    <div class="inv-me">markie (admin) ♡</div>
+  </aside>
+
+  <main class="inv-main">
+    <div class="inv-book">
+      <div class="inv-spiral" aria-hidden="true"></div>
+      <section class="inv-page">
+        <!-- Row 1: title -->
+        <header class="inv-title">
+          <div class="inv-icon-wrap" aria-hidden="true"><div class="inv-icon">🧺</div></div>
+          <div class="inv-title-copy">
+            <h1>Inventory management</h1>
+            <p class="inv-sub">Track ingredients, packaging and supplies for your daily operations.</p>
+            <p class="inv-live"><i id="liveNote">57 of 57 in stock</i> ♡</p>
+          </div>
+          <div class="inv-title-actions">
+            <button class="tbtn is-quiet" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="5"/><path d="M5 9v10h14V9M10 13h4"/></svg>View archive</button>
+            <button class="tbtn is-main" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add inventory item</button>
+          </div>
+        </header>
+
+        <!-- Row 2: tabs only -->
+        <div class="inv-tabs" role="tablist" aria-label="View">
+          <button class="tab" role="tab" aria-selected="true" data-view="cards">Cards</button>
+          <button class="tab" role="tab" aria-selected="false" data-view="list">List</button>
+          <button class="tab" role="tab" aria-selected="false" data-view="cats">Manage categories</button>
+        </div>
+
+        <!-- Row 3: fill-in-the-blank filters -->
+        <form class="inv-filters" onsubmit="return false">
+          <div class="blank"><label for="q">looking for</label><input id="q" type="search" placeholder="burger, cheese…" autocomplete="off"></div>
+          <div class="blank"><label for="cat">category</label><select id="cat"></select></div>
+          <div class="blank"><label for="sort">sorted by</label>
+            <select id="sort">
+              <option value="az">name A to Z</option>
+              <option value="za">name Z to A</option>
+              <option value="low">lowest stock first</option>
+              <option value="high">most stock first</option>
+            </select>
+          </div>
+        </form>
+
+        <div class="inv-sec"><h2><span id="secTitle">All categories</span></h2><p id="secCount">57 items pinned</p></div>
+        <div id="out"></div>
+      </section>
+    </div>
+
+    <!-- Margin page: replaces five sticky-note boxes with one tally page -->
+    <aside class="inv-note" aria-label="Inventory overview">
+      <div class="tape"><b>overview</b></div>
+      <div class="inv-note-paper">
+        <h3>Inventory overview</h3>
+        <div class="tally"><span>Items tracked</span><b>57</b></div>
+        <div class="tally good"><span>Ready to use</span><b>57</b></div>
+        <div class="tally"><span>Above maximum</span><b>0</b></div>
+        <div class="tally bad"><span>Out of stock</span><b>0</b></div>
+        <div class="tally big"><span>Inventory asset value</span><b>₱36,691.45</b><small>57 active supplies &amp; ingredients</small></div>
+        <p class="doodle">all stocked up ✿</p>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<script>
+const ITEMS = [
+  { n: 'Burger Bun',            c: 'Burger',    e: '🍔', bg: '#f7dcae', tape: 'butter', price: '₱2.50 / pcs', pack: '2 pack (10 pcs)', have: 180,   max: 260,  u: 'pcs', val: 450.00 },
+  { n: 'Cap dome',              c: 'Cups & Lids', e: '🥤', bg: '#dfd3f0', tape: 'lilac',  price: '₱1.00 / pcs', pack: '1 pack (50 pcs)', have: 482,   max: 485,  u: 'pcs', val: 482.00 },
+  { n: 'Caramel Macchiato Powder', c: 'Drinks',  e: '☕', bg: '#f1d9bd', tape: 'peach',  price: '₱0.20 / g',   pack: '1 pack (300 g)',  have: 956,   max: 990,  u: 'g',   val: 191.20 },
+  { n: 'Caramel Syrup',         c: 'Condiment', e: '🍯', bg: '#f8d98a', tape: 'butter', price: '₱0.208 / g',  pack: '1 pack (1000 g)', have: 4648,  max: 4670, u: 'g',   val: 966.78 },
+  { n: 'Cheese',                c: 'Burger',    e: '🧀', bg: '#fbe5a6', tape: 'butter', price: '₱2.75 / pcs', pack: '1 pack (24 pcs)', have: 388,   max: 390,  u: 'pcs', val: 1067.00 },
+  { n: 'Cheese powder',         c: 'Condiment', e: '🌽', bg: '#f9cf9a', tape: 'peach',  price: '₱0.175 / g',  pack: '1 pack (200 g)',  have: 56,    max: 200,  u: 'g',   val: 9.80 },
+  { n: 'Cheese sauce',          c: 'Condiment', e: '🥣', bg: '#fbe0a0', tape: 'sage',   price: '₱0.132 / kg', pack: '1 jar (1514 kg)', have: 7570,  max: 7570, u: 'kg',  val: 1000.00 },
+  { n: 'Cheese Sauce (3.5L)',   c: 'Condiment', e: '🥫', bg: '#c9dcf0', tape: 'rose',   price: '₱0.134 / g',  pack: '1 can (3500 g)',  have: 17314, max: 17330,u: 'g',   val: 2325.03 }
+];
+const TAPE = { sage: 'var(--tape-sage)', butter: 'var(--tape-butter)', peach: 'var(--tape-peach)', rose: 'var(--tape-rose)', lilac: 'var(--tape-lilac)' };
+const ICON = {
+  withdraw: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 20h14"/></svg>',
+  waste:    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
+  history:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 3-6.2M4 4v4h4M12 8v4l3 2"/></svg>',
+  edit:     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/></svg>',
+  archive:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="5"/><path d="M5 9v10h14V9M10 13h4"/></svg>'
+};
+const fmt = n => n.toLocaleString('en-PH');
+const money = n => '₱' + n.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const state = { q: '', cat: 'all', sort: 'az', view: 'cards' };
+
+const catSel = document.getElementById('cat');
+const cats = [...new Set(ITEMS.map(i => i.c))];
+catSel.innerHTML = `<option value="all">All categories (${ITEMS.length})</option>` +
+  cats.map(c => `<option value="${c}">${c} (${ITEMS.filter(i => i.c === c).length})</option>`).join('');
+
+function status(i) {
+  const pct = i.have / i.max;
+  if (i.have <= 0) return 'out';
+  return pct < .5 ? 'low' : 'ok';
+}
+function card(i, idx) {
+  const s = status(i), pct = Math.min(100, Math.round(i.have / i.max * 100));
+  return `
+  <article class="scrap" data-i="${idx}">
+    <div class="tape" style="--tc:${TAPE[i.tape]}"><b>${i.c}</b></div>
+    <div class="scrap-paper">
+      <div class="pic" style="--pc:${i.bg}"><span aria-hidden="true">${i.e}</span></div>
+      <span class="stamp ${s}">${s === 'ok' ? 'in stock' : s === 'low' ? 'low stock' : 'sold out'}</span>
+      <h3 class="name">${i.n}</h3>
+      <p class="price">${i.price} · ${i.pack}</p>
+      <div class="count">
+        <strong>${fmt(i.have)}<small>${i.u}</small></strong>
+        <em>${money(i.val)}<small>of ${fmt(i.max)} ${i.u} max</small></em>
+      </div>
+      <div class="gauge ${s}" role="img" aria-label="${pct}% of maximum stock"><i style="--w:${pct}%"></i></div>
+      <div class="gauge-note">${s === 'low' ? 'running low, time to restock' : ''}</div>
+      <div class="acts">
+        <button class="tbtn is-main" type="button" data-restock>Restock</button>
+        <button class="ibtn" type="button" title="Withdraw" aria-label="Withdraw ${i.n}">${ICON.withdraw}</button>
+        <button class="ibtn warn" type="button" title="Log waste" aria-label="Log waste for ${i.n}">${ICON.waste}</button>
+        <button class="ibtn" type="button" title="History" aria-label="History of ${i.n}">${ICON.history}</button>
+        <button class="ibtn" type="button" title="Edit" aria-label="Edit ${i.n}">${ICON.edit}</button>
+        <button class="ibtn warn" type="button" title="Archive" aria-label="Archive ${i.n}">${ICON.archive}</button>
+      </div>
+    </div>
+  </article>`;
+}
+function row(i, idx) {
+  const s = status(i);
+  return `<div class="row" data-i="${idx}"><span class="em" aria-hidden="true">${i.e}</span>
+    <div class="rn">${i.n}<small>${i.c} · ${i.price}</small></div>
+    <div class="rq">${fmt(i.have)} <small>${i.u}</small></div>
+    <div class="rg"><div class="gauge ${s}" style="margin:0"><i style="--w:${Math.min(100, Math.round(i.have / i.max * 100))}%"></i></div></div>
+    <button class="tbtn is-main" type="button" data-restock>Restock</button></div>`;
+}
+
+function render() {
+  const out = document.getElementById('out');
+  const secT = document.getElementById('secTitle'), secC = document.getElementById('secCount');
+  if (state.view === 'cats') {
+    secT.textContent = 'Categories';
+    secC.textContent = cats.length + ' categories';
+    out.innerHTML = '<div class="inv-list">' + cats.map(c => `<div class="row" style="grid-template-columns:1fr auto"><div class="rn">${c}<small>${ITEMS.filter(i => i.c === c).length} items</small></div><button class="tbtn is-quiet" type="button">Rename</button></div>`).join('') + '</div>';
+    return;
+  }
+  let list = ITEMS.map((it, idx) => ({ it, idx })).filter(({ it }) =>
+    (state.cat === 'all' || it.c === state.cat) && (it.n + ' ' + it.c).toLowerCase().includes(state.q.toLowerCase()));
+  const by = { az: (a, b) => a.it.n.localeCompare(b.it.n), za: (a, b) => b.it.n.localeCompare(a.it.n),
+    low: (a, b) => a.it.have / a.it.max - b.it.have / b.it.max, high: (a, b) => b.it.have / b.it.max - a.it.have / a.it.max };
+  list.sort(by[state.sort]);
+  secT.textContent = state.cat === 'all' ? 'All categories' : state.cat;
+  secC.textContent = list.length + (list.length === 1 ? ' item pinned' : ' items pinned');
+  if (!list.length) { out.innerHTML = '<div class="inv-empty">nothing here yet. Try another word or category ✿</div>'; return; }
+  out.innerHTML = state.view === 'cards'
+    ? '<div class="inv-grid">' + list.map(({ it, idx }) => card(it, idx)).join('') + '</div>'
+    : '<div class="inv-list">' + list.map(({ it, idx }) => row(it, idx)).join('') + '</div>';
+}
+
+document.getElementById('q').addEventListener('input', e => { state.q = e.target.value; render(); });
+catSel.addEventListener('change', e => { state.cat = e.target.value; render(); });
+document.getElementById('sort').addEventListener('change', e => { state.sort = e.target.value; render(); });
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => {
+  document.querySelectorAll('.tab').forEach(x => x.setAttribute('aria-selected', x === t));
+  state.view = t.dataset.view; render();
+}));
+document.getElementById('out').addEventListener('click', e => {
+  const b = e.target.closest('[data-restock]'); if (!b) return;
+  const host = b.closest('.scrap, .row'); if (!host || host.querySelector('.done-stamp')) return;
+  host.style.position = host.style.position || 'relative';
+  const st = document.createElement('div'); st.className = 'done-stamp'; st.textContent = 'Restocked!';
+  host.appendChild(st); setTimeout(() => st.remove(), 1700);
+});
+render();
+</script>
+</body>
+</html>
