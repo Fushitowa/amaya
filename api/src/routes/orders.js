@@ -658,36 +658,9 @@ export async function placeOrder(request, { awaitingGateway = false } = {}) {
       }
     }
 
-    let discountAmount = 0;
-    let discountLabel = null;
-    const requestedDiscountLabel = String(request.body?.discountLabel || "").trim();
-    if (requestedDiscountLabel) {
-      const matchedPreset = (bizSettings.discountPresets || []).find(
-        (p) => String(p.label || "").trim().toLowerCase() === requestedDiscountLabel.toLowerCase(),
-      );
-      if (!matchedPreset) {
-        throw httpError(400, "Selected discount preset is not configured in Business Settings.");
-      }
-      discountLabel = matchedPreset.label;
-      discountAmount = Math.min(
-        subtotal,
-        Math.round(((subtotal * Number(matchedPreset.pct || 0)) / 100) * 100) / 100,
-      );
-    } else if (
-      request.body?.discountAmount !== undefined &&
-      request.body.discountAmount !== null &&
-      Number(request.body.discountAmount) > 0
-    ) {
-      if (request.authUser.role !== "admin") {
-        throw httpError(403, "Only admins may apply custom unconfigured discounts.");
-      }
-      const parsedDiscount = Number(request.body.discountAmount);
-      if (!Number.isFinite(parsedDiscount) || parsedDiscount < 0 || parsedDiscount > subtotal) {
-        throw httpError(400, "Discount amount must be between 0 and the order subtotal.");
-      }
-      discountAmount = Math.round(parsedDiscount * 100) / 100;
-      discountLabel = "Custom Admin Discount";
-    }
+    // Discounts were removed from the system: new orders never carry one. The columns stay for old orders.
+    const discountAmount = 0;
+    const discountLabel = null;
 
     const netTaxable = Math.max(0, Math.round((subtotal - discountAmount) * 100) / 100);
     const taxAmount = bizSettings.vatEnabled && Number(bizSettings.vatRatePercent) > 0

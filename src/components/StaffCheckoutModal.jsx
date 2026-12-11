@@ -71,10 +71,6 @@ export default function StaffCheckoutModal({
   const { user } = useAuth() || {};
   const { businessSettings } = useBusiness() || {};
 
-  const discountPresets = useMemo(
-    () => (Array.isArray(businessSettings?.discountPresets) ? businessSettings.discountPresets : []),
-    [businessSettings],
-  );
   const vatEnabled = Boolean(businessSettings?.vatEnabled);
   const vatRatePercent = vatEnabled ? Number(businessSettings?.vatRatePercent || 0) : 0;
   const enforceShiftGate = Boolean(businessSettings?.enforceShiftGate);
@@ -85,7 +81,6 @@ export default function StaffCheckoutModal({
   );
   const [orderType, setOrderType] = useState(initialType);
   const [selectedPayment, setSelectedPayment] = useState("Cash");
-  const [selectedDiscountLabel, setSelectedDiscountLabel] = useState("");
   const [cashTendered, setCashTendered] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
@@ -228,18 +223,13 @@ export default function StaffCheckoutModal({
   };
 
   // --------------------------------------------------------------- totals
-  const activeDiscountPreset = useMemo(
-    () => discountPresets.find((p) => p.label === selectedDiscountLabel) || null,
-    [discountPresets, selectedDiscountLabel],
-  );
-  const { subtotal, discountAmount, taxAmount, grandTotal } = useMemo(
+  const { subtotal, taxAmount, grandTotal } = useMemo(
     () => computeOrderTotals({
       items: order,
-      discountPct: activeDiscountPreset?.pct || 0,
       vatEnabled,
       vatRatePercent,
     }),
-    [activeDiscountPreset, order, vatEnabled, vatRatePercent],
+    [order, vatEnabled, vatRatePercent],
   );
   const shiftGateBlocked = enforceShiftGate && (activeSession === null || Boolean(sessionError));
 
@@ -319,7 +309,6 @@ export default function StaffCheckoutModal({
       customerName: customerName.trim() || "Walk-in Customer",
       type: orderType,
       paymentMethod: selectedPayment,
-      discountLabel: activeDiscountPreset ? activeDiscountPreset.label : undefined,
       cashTendered: isCash ? tenderedAmount : grandTotal,
       notes: combinedNotes || undefined,
       stationName,
@@ -381,8 +370,8 @@ export default function StaffCheckoutModal({
         cashTendered: isCash ? num(savedOrder?.cashTendered, tenderedAmount) : persistedTotal,
         changeDue: isCash ? num(savedOrder?.changeDue, changeDue) : 0,
         subtotal: num(savedOrder?.subtotal, subtotal),
-        discountAmount: num(savedOrder?.discountAmount, discountAmount),
-        discountLabel: savedOrder?.discountLabel || activeDiscountPreset?.label || "",
+        discountAmount: 0,
+        discountLabel: "",
         taxAmount: num(savedOrder?.taxAmount, taxAmount),
         vatRatePercent: savedOrder ? vatRateFromOrder(savedOrder) : vatRatePercent,
         total: persistedTotal,
@@ -656,26 +645,9 @@ export default function StaffCheckoutModal({
                 )) : <li className="pos-slip-empty">This order has no items. Close this and add some.</li>}
               </ul>
 
-              {discountPresets.length > 0 && (
-                <label className="pos-slip-discount">
-                  <span>Discount</span>
-                  <select value={selectedDiscountLabel} onChange={(e) => setSelectedDiscountLabel(e.target.value)}>
-                    <option value="">None</option>
-                    {discountPresets.map((preset) => (
-                      <option key={preset.label} value={preset.label}>
-                        {preset.label} ({preset.pct}% off)
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-
               <dl className="pos-slip-sums">
-                {(discountAmount > 0 || vatEnabled) && (
+                {vatEnabled && (
                   <div><dt>Items</dt><dd>{peso(subtotal)}</dd></div>
-                )}
-                {discountAmount > 0 && (
-                  <div className="is-discount"><dt>{activeDiscountPreset?.label} discount</dt><dd>−{peso(discountAmount)}</dd></div>
                 )}
                 {vatEnabled && (
                   <div><dt>VAT {vatRatePercent}%</dt><dd>{peso(taxAmount)}</dd></div>

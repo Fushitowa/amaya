@@ -53,7 +53,7 @@ describe("Batch 3C: Shared Domain Package & Boundary Fixes", () => {
     assert.deepEqual(rSrc, rShared);
   });
 
-  it("shared/costing.js computes order totals, discounts, and VAT deterministically", () => {
+  it("shared/costing.js computes order totals and VAT deterministically", () => {
     assert.equal(apiCosting.summarizeCosting, sharedCosting.summarizeCosting);
 
     const totals = sharedCosting.computeOrderTotals({
@@ -61,15 +61,13 @@ describe("Batch 3C: Shared Domain Package & Boundary Fixes", () => {
         { price: 120, quantity: 2 },
         { price: 55, quantity: 1 },
       ],
-      discountPct: 20,
       vatEnabled: true,
       vatRatePercent: 12,
     });
     assert.equal(totals.subtotal, 295);
-    assert.equal(totals.discountAmount, 59);
-    assert.equal(totals.netTaxable, 236);
-    assert.equal(totals.taxAmount, 28.32);
-    assert.equal(totals.grandTotal, 264.32);
+    assert.equal(totals.netTaxable, 295);
+    assert.equal(totals.taxAmount, 35.4);
+    assert.equal(totals.grandTotal, 330.4);
   });
 
   it("shared/manilaDate.js formats Asia/Manila dates across UTC midnight and validates calendar dates", () => {

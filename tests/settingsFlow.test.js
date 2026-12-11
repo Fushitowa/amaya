@@ -597,7 +597,6 @@ describe("Tala Suite: Business Settings Security, Target Food Cost Bounds & Down
             vatEnabled: true,
             vatRatePercent: 12,
             enforceShiftGate: true,
-            discountPresets: [{ label: "VIP (15%)", pct: 15 }],
             lowStockThresholdPercent: 45,
             criticalStockThresholdPercent: 15,
             inactivityAlertDays: 21,
@@ -642,7 +641,7 @@ describe("Tala Suite: Business Settings Security, Target Food Cost Bounds & Down
         assert.equal(staffRes.status, 200);
         assert.equal(staffRes.data.vatEnabled, true);
         assert.equal(staffRes.data.enforceShiftGate, true);
-        assert.equal(staffRes.data.discountPresets[0].label, "VIP (15%)");
+        assert.equal(Object.hasOwn(staffRes.data, "discountPresets"), false);
         assert.equal(Object.hasOwn(staffRes.data, "targetFoodCost"), false);
         assert.equal(Object.hasOwn(staffRes.data, "archiveRetentionDays"), false);
         assert.equal(Object.hasOwn(staffRes.data, "exportRowLimit"), false);
@@ -659,7 +658,7 @@ describe("Tala Suite: Business Settings Security, Target Food Cost Bounds & Down
       }
     });
 
-    it("TEST 6.2: rejects invalid Wave 3 bounds (critical >= low, bad discountPresets, bad VAT/exportRowLimit)", async () => {
+    it("TEST 6.2: rejects invalid Wave 3 bounds (critical >= low, bad VAT/exportRowLimit)", async () => {
       await tracker.trackBusinessSettings();
       try {
         const badThreshold = await server.requestJson("/api/settings", {
@@ -676,13 +675,6 @@ describe("Tala Suite: Business Settings Security, Target Food Cost Bounds & Down
         });
         assert.equal(badVat.status, 400);
 
-        const badPreset = await server.requestJson("/api/settings", {
-          method: "PUT",
-          token: adminUser.token,
-          body: { discountPresets: [{ label: "", pct: 20 }] },
-        });
-        assert.equal(badPreset.status, 400);
-
         const badLimit = await server.requestJson("/api/settings", {
           method: "PUT",
           token: adminUser.token,
@@ -694,7 +686,7 @@ describe("Tala Suite: Business Settings Security, Target Food Cost Bounds & Down
       }
     });
 
-    it("TEST 6.3: enforceShiftGate blocks order without open shift (409) and applies preset discount + VAT + ledger posting/void reversal", async () => {
+    it("TEST 6.3: enforceShiftGate blocks order without open shift (409) and ignores any discount, applies VAT + ledger posting/void reversal", async () => {
       await tracker.trackBusinessSettings();
       const tag = makeUniqueTag("Wave3Pos");
       const categoryName = `Cat_${tag}`;
@@ -708,7 +700,6 @@ describe("Tala Suite: Business Settings Security, Target Food Cost Bounds & Down
             enforceShiftGate: true,
             vatEnabled: true,
             vatRatePercent: 12,
-            discountPresets: [{ label: "Senior Citizen (20%)", pct: 20 }],
           }),
         });
 
@@ -756,16 +747,17 @@ describe("Tala Suite: Business Settings Security, Target Food Cost Bounds & Down
         assert.equal(openRes.status, 201);
         tracker.sessionIds.add(Number(openRes.data.id));
 
-        // Place order with Senior Citizen (20%) preset + 12% VAT on discounted net
-        // subtotal = 100, discount = 20, net = 80, vat = 9.60, total = 89.60
+        // Discounts were removed: a discountLabel or discountAmount from an old client is ignored.
+        // subtotal = 100, no discount, vat = 12.00, total = 112.00
         const orderRes = await server.requestJson("/api/orders", {
           method: "POST",
           token: staffUser.token,
           body: {
             items: [{ productId: prodId, quantity: 1 }],
             paymentMethod: "Cash",
-            cashTendered: 100,
+            cashTendered: 112,
             discountLabel: "Senior Citizen (20%)",
+            discountAmount: 20,
           },
         });
         assert.equal(orderRes.status, 201);
@@ -775,10 +767,10 @@ describe("Tala Suite: Business Settings Security, Target Food Cost Bounds & Down
         tracker.orderIds.add(orderId);
 
         assert.equal(Number(orderRes.data.subtotal), 100);
-        assert.equal(Number(orderRes.data.discountAmount), 20);
-        assert.equal(orderRes.data.discountLabel, "Senior Citizen (20%)");
-        assert.equal(Number(orderRes.data.taxAmount), 9.6);
-        assert.equal(Number(orderRes.data.total), 89.6);
+        assert.equal(Number(orderRes.data.discountAmount), 0);
+        assert.equal(orderRes.data.discountLabel, null);
+        assert.equal(Number(orderRes.data.taxAmount), 12);
+        assert.equal(Number(orderRes.data.total), 112);
 
         // Verify double-entry journal lines for sales_revenue balance & hit 1010/4020/4010/2020
         const [saleLines] = await pool.execute(
@@ -789,12 +781,12 @@ describe("Tala Suite: Business Settings Security, Target Food Cost Bounds & Down
             WHERE je.order_id = ? AND je.entry_type = 'sales_revenue'`,
           [orderId],
         );
-        assert.ok(saleLines.length >= 4);
+        assert.ok(saleLines.length >= 3); // cash, sales, VAT (no discount line any more)
         const sumDebit = saleLines.reduce((s, r) => s + Number(r.debit), 0);
         const sumCredit = saleLines.reduce((s, r) => s + Number(r.credit), 0);
         assert.ok(Math.abs(sumDebit - sumCredit) < 0.005);
-        assert.ok(saleLines.some((r) => r.account_code === "4020" && Number(r.debit) === 20));
-        assert.ok(saleLines.some((r) => r.account_code === "2020" && Number(r.credit) === 9.6));
+        assert.ok(!saleLines.some((r) => r.account_code === "4020" && Number(r.debit) > 0));
+        assert.ok(saleLines.some((r) => r.account_code === "2020" && Number(r.credit) === 12));
 
         // Void order and verify stock restore + void reversal entry balance
         const voidRes = await server.requestJson(`/api/orders/${orderNumber}/void`, {

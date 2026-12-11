@@ -74,8 +74,6 @@ function AdminSettings() {
 	const settings = { ...baseSettings, ...settingsDraft };
 	// Cost targets are stored as ratios but typed as percents; the typed text is kept as a draft.
 	const costTargetPct = (key) => settings[`${key}Pct`] ?? String(Number(((settings[key] ?? COST_TARGETS[key].fallback) * 100).toFixed(2)));
-	const [newDiscountLabel, setNewDiscountLabel] = useState("");
-	const [newDiscountPct, setNewDiscountPct] = useState("");
 	const notifications = Boolean(settings.notifyAllEnabled);
 	const orderAlerts = Boolean(settings.notifyOrderAlerts);
 	const inventoryAlerts = Boolean(settings.notifyInventoryAlerts);
@@ -300,28 +298,6 @@ function AdminSettings() {
 		if (saveState !== "saving") setSaveState("dirty");
 	};
 
-	const handleAddDiscountPreset = () => {
-		const label = newDiscountLabel.trim().slice(0, 50);
-		const pct = Number(newDiscountPct);
-		if (!label || !Number.isFinite(pct) || pct <= 0 || pct > 100) {
-			setSaveError("Discount preset requires a label and a percentage between 0.01% and 100%.");
-			return;
-		}
-		const currentList = Array.isArray(settings.discountPresets) ? settings.discountPresets : [];
-		if (currentList.length >= 10) {
-			setSaveError("Maximum of 10 discount presets reached.");
-			return;
-		}
-		setRuleField("discountPresets", [...currentList, { label, pct: Number(pct.toFixed(2)) }]);
-		setNewDiscountLabel("");
-		setNewDiscountPct("");
-	};
-
-	const handleRemoveDiscountPreset = (idx) => {
-		const currentList = Array.isArray(settings.discountPresets) ? settings.discountPresets : [];
-		setRuleField("discountPresets", currentList.filter((_, i) => i !== idx));
-	};
-
 	const validateTargetFoodCostPct = (raw) => {
 		const trimmed = String(raw ?? "").trim();
 		if (!trimmed) {
@@ -426,7 +402,6 @@ function AdminSettings() {
 				maxInventoryAdjustmentPct: Number.parseInt(settings.maxInventoryAdjustmentPct, 10) || 200,
 				vatEnabled: Boolean(settings.vatEnabled),
 				vatRatePercent: Number(settings.vatRatePercent ?? 12),
-				discountPresets: Array.isArray(settings.discountPresets) ? settings.discountPresets : [],
 				enforceShiftGate: Boolean(settings.enforceShiftGate),
 				autoPrintReceipt: Boolean(settings.autoPrintReceipt),
 				defaultVoidStockAction: settings.defaultVoidStockAction === "spoilage" ? "spoilage" : "restore",
@@ -750,7 +725,7 @@ function AdminSettings() {
 										<header className="st-section-head">
 											<div>
 												<h2 id="st-checkout-title">Orders &amp; checkout</h2>
-												<p>How the counter takes orders, prints receipts and gives discounts.</p>
+												<p>How the counter takes orders, and prints receipts.</p>
 											</div>
 										</header>
 
@@ -804,33 +779,6 @@ function AdminSettings() {
 											</SettingRow>
 										</div>
 
-										<div className="st-group">
-											<h3>Discount presets <span className="st-count">{(settings.discountPresets || []).length} of 10</span></h3>
-											{(settings.discountPresets || []).length === 0 && <p className="st-empty">No discount presets yet. Add one below.</p>}
-											{(settings.discountPresets || []).map((preset, idx) => (
-												<div key={`${preset.label}-${idx}`} className="st-row">
-													<div className="st-row-text">
-														<strong>{preset.label}</strong>
-														<p>{Number(preset.pct)}% off the subtotal</p>
-													</div>
-													<div className="st-row-control">
-														<button type="button" className="settings-secondary-button is-danger" onClick={() => handleRemoveDiscountPreset(idx)}>
-															Remove
-														</button>
-													</div>
-												</div>
-											))}
-											<div className="st-add-preset">
-												<input type="text" aria-label="Discount name" placeholder="Name, for example Senior citizen" value={newDiscountLabel} onChange={(e) => setNewDiscountLabel(e.target.value)} />
-												<span className="st-unit">
-													<input type="number" aria-label="Discount percent" min="0.01" max="100" step="0.5" placeholder="0" value={newDiscountPct} onChange={(e) => setNewDiscountPct(e.target.value)} />
-													<i>%</i>
-												</span>
-												<button type="button" className="settings-secondary-button" onClick={handleAddDiscountPreset}>
-													Add discount
-												</button>
-											</div>
-										</div>
 									</section>
 
 									{/* ---------- Food cost & stock ---------- */}

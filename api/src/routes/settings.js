@@ -18,12 +18,6 @@ const router = Router();
 const EMAIL_FORMAT_RE = /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/;
 const TIME_FORMAT_RE = /^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/;
 
-export const DEFAULT_DISCOUNT_PRESETS = [
-  { label: "Senior Citizen (20%)", pct: 20 },
-  { label: "PWD (20%)", pct: 20 },
-  { label: "Student (10%)", pct: 10 },
-];
-
 export const DEFAULT_BUSINESS_SETTINGS = {
   businessName: "Amaya's Drinks and Bites",
   email: (process.env.DEFAULT_STORE_EMAIL || "").trim(),
@@ -46,7 +40,6 @@ export const DEFAULT_BUSINESS_SETTINGS = {
   maxInventoryAdjustmentPct: 200,
   vatEnabled: false,
   vatRatePercent: 12,
-  discountPresets: DEFAULT_DISCOUNT_PRESETS,
   enforceShiftGate: true,
   autoPrintReceipt: true,
   defaultVoidStockAction: "restore",
@@ -60,31 +53,6 @@ export const DEFAULT_BUSINESS_SETTINGS = {
 
 const isInvalidOptionalString = (value) =>
   value !== undefined && value !== null && typeof value !== "string";
-
-export function parseDiscountPresets(raw) {
-  if (!raw) return DEFAULT_DISCOUNT_PRESETS.map((p) => ({ ...p }));
-  let parsed = raw;
-  if (typeof raw === "string") {
-    try {
-      parsed = JSON.parse(raw);
-    } catch {
-      return DEFAULT_DISCOUNT_PRESETS.map((p) => ({ ...p }));
-    }
-  }
-  if (!Array.isArray(parsed)) {
-    return DEFAULT_DISCOUNT_PRESETS.map((p) => ({ ...p }));
-  }
-  const clean = [];
-  for (const item of parsed) {
-    if (!item || typeof item !== "object") continue;
-    const label = String(item.label || "").trim().slice(0, 50);
-    const pct = Number(item.pct);
-    if (!label || !Number.isFinite(pct) || pct <= 0 || pct > 100) continue;
-    clean.push({ label, pct: Number(pct.toFixed(2)) });
-    if (clean.length >= 10) break;
-  }
-  return clean;
-}
 
 function parseIntBound(raw, fallback, min, max, fieldLabel) {
   if (raw === undefined) return fallback;
@@ -147,7 +115,6 @@ function mapSettings(row, role = null) {
     mapped.criticalStockThresholdPercent = Number(row?.critical_stock_threshold_pct ?? DEFAULT_BUSINESS_SETTINGS.criticalStockThresholdPercent);
     mapped.vatEnabled = Boolean(row?.vat_enabled ?? DEFAULT_BUSINESS_SETTINGS.vatEnabled);
     mapped.vatRatePercent = Number(row?.vat_rate_pct ?? DEFAULT_BUSINESS_SETTINGS.vatRatePercent);
-    mapped.discountPresets = parseDiscountPresets(row?.discount_presets_json);
     mapped.enforceShiftGate = row ? Boolean(row.enforce_shift_gate) : DEFAULT_BUSINESS_SETTINGS.enforceShiftGate;
     mapped.autoPrintReceipt = row ? Boolean(row.auto_print_receipt) : DEFAULT_BUSINESS_SETTINGS.autoPrintReceipt;
     mapped.defaultVoidStockAction = row?.default_void_stock_action === "spoilage" ? "spoilage" : "restore";
@@ -311,26 +278,6 @@ router.put("/", requireAuth, requireRole("admin"), async (request, response) => 
       vatRatePercent = Number(parsedVat.toFixed(2));
     }
 
-    let discountPresets = current.discountPresets;
-    if (body.discountPresets !== undefined) {
-      if (!Array.isArray(body.discountPresets) || body.discountPresets.length > 10) {
-        throw new Error("Discount presets must be a list of up to 10 items.");
-      }
-      const validated = [];
-      for (const preset of body.discountPresets) {
-        if (!preset || typeof preset !== "object" || Array.isArray(preset)) {
-          throw new Error("Each discount preset must contain a label and percentage.");
-        }
-        const label = typeof preset.label === "string" ? preset.label.trim().slice(0, 50) : "";
-        const pct = Number(preset.pct);
-        if (!label || !Number.isFinite(pct) || pct <= 0 || pct > 100) {
-          throw new Error("Each discount preset needs a label and a percentage between 0.01% and 100%.");
-        }
-        validated.push({ label, pct: Number(pct.toFixed(2)) });
-      }
-      discountPresets = validated;
-    }
-
     const enforceShiftGate = parseBoolStrict(
       body.enforceShiftGate,
       current.enforceShiftGate,
@@ -414,7 +361,7 @@ router.put("/", requireAuth, requireRole("admin"), async (request, response) => 
       maxInventoryAdjustmentPct,
       vatEnabled,
       vatRatePercent,
-      discountPresetsJson: JSON.stringify(discountPresets),
+      discountPresetsJson: "[]", // discounts were removed; the column stays so old databases keep working
       enforceShiftGate,
       autoPrintReceipt,
       defaultVoidStockAction,

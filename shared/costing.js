@@ -64,11 +64,10 @@ export function summarizeCosting(sellingPrice, parts, targetFoodCost = DEFAULT_T
 }
 
 /**
- * Compute checkout subtotal, discount, net taxable, VAT, and grand total consistently.
+ * Compute checkout subtotal, VAT, and grand total consistently.
  */
 export function computeOrderTotals({
   items = [],
-  discountPct = 0,
   vatEnabled = false,
   vatRatePercent = 0,
 } = {}) {
@@ -78,14 +77,10 @@ export function computeOrderTotals({
       0,
     ),
   );
-  const pct = Number(discountPct || 0);
-  const discountAmount = pct > 0
-    ? Math.min(subtotal, round2((subtotal * pct) / 100))
-    : 0;
-  const netTaxable = Math.max(0, round2(subtotal - discountAmount));
+  const netTaxable = subtotal;
   const vatRate = Number(vatRatePercent || 0);
   const taxAmount = vatEnabled && vatRate > 0 ? round2((netTaxable * vatRate) / 100) : 0;
   const grandTotal = round2(netTaxable + taxAmount);
 
-  return { subtotal, discountAmount, netTaxable, taxAmount, grandTotal };
+  return { subtotal, netTaxable, taxAmount, grandTotal };
 }

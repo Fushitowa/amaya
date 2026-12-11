@@ -932,7 +932,8 @@ describe("Tala TDD Suite: Phase 1 Income Statement Remediation (13 Partial & Mis
     assert.equal(summaryBeforeRes.status, 200);
     const beforeSummary = summaryBeforeRes.data.summary;
 
-    // Order: subtotal 200.00, discount 20.00 -> netTaxable 180.00, 12% VAT = 21.60, total = 201.60, COGS = 40.00
+    // Order: subtotal 200.00, no discount (discounts were removed), 12% VAT = 24.00, total = 224.00, COGS = 40.00.
+    // A discountAmount sent by an old client must be ignored.
     const orderRes = await server.requestJson("/api/orders", {
       method: "POST",
       token: adminUser.token,
@@ -947,9 +948,9 @@ describe("Tala TDD Suite: Phase 1 Income Statement Remediation (13 Partial & Mis
     assert.equal(orderRes.status, 201, `Paid VAT order failed: ${orderRes.text}`);
     tracker.orderIds.add(Number(orderRes.data.id));
     assert.equal(round2(orderRes.data.subtotal), 200.0);
-    assert.equal(round2(orderRes.data.discountAmount), 20.0);
-    assert.equal(round2(orderRes.data.taxAmount), 21.6);
-    assert.equal(round2(orderRes.data.total), 201.6);
+    assert.equal(round2(orderRes.data.discountAmount), 0);
+    assert.equal(round2(orderRes.data.taxAmount), 24.0);
+    assert.equal(round2(orderRes.data.total), 224.0);
 
     // Waste 50g -> 50 * ₱0.40 = ₱20.00 spoilage
     const wasteRes = await server.requestJson(`/api/inventory/${beans.id}/waste`, {
@@ -984,11 +985,11 @@ describe("Tala TDD Suite: Phase 1 Income Statement Remediation (13 Partial & Mis
       );
     }
 
-    assert.equal(round2(afterSummary.grossCollectedSales - beforeSummary.grossCollectedSales), 201.6);
+    assert.equal(round2(afterSummary.grossCollectedSales - beforeSummary.grossCollectedSales), 224.0);
     assert.equal(round2(afterSummary.grossSales - beforeSummary.grossSales), 200.0);
-    assert.equal(round2(afterSummary.discountTotal - beforeSummary.discountTotal), 20.0);
-    assert.equal(round2(afterSummary.taxCollected - beforeSummary.taxCollected), 21.6);
-    assert.equal(round2(afterSummary.netSales - beforeSummary.netSales), 180.0);
+    assert.equal(round2(afterSummary.discountTotal - beforeSummary.discountTotal), 0);
+    assert.equal(round2(afterSummary.taxCollected - beforeSummary.taxCollected), 24.0);
+    assert.equal(round2(afterSummary.netSales - beforeSummary.netSales), 200.0);
     // Since 87ec98d/044, `cogs` is total COGS including Waste Cost; sold-item COGS is `salesCogs`.
     assert.equal(round2(afterSummary.salesCogs - beforeSummary.salesCogs), 40.0);
     assert.equal(round2(afterSummary.cogs - beforeSummary.cogs), 60.0);

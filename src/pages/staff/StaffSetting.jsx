@@ -599,17 +599,6 @@ function StaffSetting() {
                       : "Disabled"}
                   </span>
                 </div>
-                <div className="ss-row">
-                  <div>
-                    <span className="ss-label">Discount Presets</span>
-                    <span className="ss-sub">
-                      {Array.isArray(businessSettings?.discountPresets) && businessSettings.discountPresets.length > 0
-                        ? businessSettings.discountPresets.map((p) => `${p.label} (${p.pct}%)`).join(" · ")
-                        : "None configured"}
-                    </span>
-                  </div>
-                  <span className="ss-badge">{Array.isArray(businessSettings?.discountPresets) ? businessSettings.discountPresets.length : 0} presets</span>
-                </div>
               </div>
             </section>
           </div>

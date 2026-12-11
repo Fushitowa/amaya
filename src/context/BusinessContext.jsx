@@ -5,12 +5,6 @@ import { apiRequest } from "../utils/api.js";
 import { DEFAULT_TARGET_FOOD_COST, normalizeTargetFoodCost } from "../utils/menuCosting.js";
 import { COST_TARGETS, normalizeContributionSplit, normalizeCostTarget } from "../../shared/costTargets.js";
 
-export const DEFAULT_DISCOUNT_PRESETS = [
-  { label: "Senior Citizen (20%)", pct: 20 },
-  { label: "PWD (20%)", pct: 20 },
-  { label: "Student (10%)", pct: 10 },
-];
-
 export const defaultBusinessSettings = {
   businessName: "Amaya's Drinks and Bites",
   email: "",
@@ -28,7 +22,6 @@ export const defaultBusinessSettings = {
   maxInventoryAdjustmentPct: 200,
   vatEnabled: false,
   vatRatePercent: 12,
-  discountPresets: DEFAULT_DISCOUNT_PRESETS,
   enforceShiftGate: true,
   autoPrintReceipt: true,
   defaultVoidStockAction: "restore",
@@ -54,14 +47,6 @@ function getAuthIdentityKey(user) {
   if (user.id != null) return `${user.id}:${user.role || ""}`;
   if (user.role || user.username) return `${user.username || ""}:${user.role || ""}`;
   return "anon";
-}
-
-function normalizeDiscountPresets(value) {
-  if (!Array.isArray(value)) return DEFAULT_DISCOUNT_PRESETS.map((p) => ({ ...p }));
-  return value
-    .filter((item) => item && typeof item.label === "string" && item.label.trim() && Number(item.pct) > 0 && Number(item.pct) <= 100)
-    .slice(0, 10)
-    .map((item) => ({ label: item.label.trim().slice(0, 50), pct: Number(Number(item.pct).toFixed(2)) }));
 }
 
 function normalizeInt(value, fallback, min, max) {
@@ -103,9 +88,6 @@ function normalizeBusinessSettings(saved, isAdmin = false) {
     vatRatePercent: Number.isFinite(Number(source.vatRatePercent)) && Number(source.vatRatePercent) >= 0 && Number(source.vatRatePercent) <= 30
       ? Number(Number(source.vatRatePercent).toFixed(2))
       : defaultBusinessSettings.vatRatePercent,
-    discountPresets: Array.isArray(source.discountPresets)
-      ? normalizeDiscountPresets(source.discountPresets)
-      : defaultBusinessSettings.discountPresets.map((p) => ({ ...p })),
     enforceShiftGate: source.enforceShiftGate === undefined ? defaultBusinessSettings.enforceShiftGate : Boolean(source.enforceShiftGate),
     autoPrintReceipt: source.autoPrintReceipt === undefined ? defaultBusinessSettings.autoPrintReceipt : Boolean(source.autoPrintReceipt),
     defaultVoidStockAction: source.defaultVoidStockAction === "spoilage" ? "spoilage" : "restore",
