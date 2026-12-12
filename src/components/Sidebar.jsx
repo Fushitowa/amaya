@@ -378,14 +378,7 @@ function Sidebar({
       <div className="amaya-sidebar-bottom" ref={accountRef}>
         {role !== "admin" && (
           <>
-        <a
-          href={import.meta.env.VITE_CUSTOMER_URL || (typeof window !== "undefined" ? `${window.location.origin}/` : "/")}
-          className="amaya-sidebar-link"
-          title="Back to Website"
-        >
-          <ArrowLeft aria-hidden="true" />
-          <span className="amaya-sidebar-link-label">Back to Website</span>
-        </a>
+        {/* Staff stay in the portal: no "Back to Website" link here (admins keep theirs in the account menu). */}
         <Link
           to="/login"
           className="amaya-sidebar-link amaya-sidebar-link--logout"
