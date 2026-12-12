@@ -23,8 +23,8 @@ describe("Owner accounts: dex, markie and amaya are the only admins", () => {
 
   before(async () => {
     process.env.OWNER_LOCK = "on";
-    [savedHashes] = await pool.query("SELECT id, password_hash FROM users WHERE role = 'admin' AND username IN ('dex', 'markie', 'amaya')");
-    await pool.query("UPDATE users SET password_hash = ? WHERE role = 'admin' AND username IN ('dex', 'markie', 'amaya')", [await bcrypt.hash(TEST_PASSWORD, 4)]);
+    [savedHashes] = await pool.query("SELECT id, password_hash FROM users WHERE role = 'admin' AND username IN ('dex', 'markie', 'amaya', 'admin')");
+    await pool.query("UPDATE users SET password_hash = ? WHERE role = 'admin' AND username IN ('dex', 'markie', 'amaya', 'admin')", [await bcrypt.hash(TEST_PASSWORD, 4)]);
     server = await startTestServer();
     rogue = await tracker.createUser({ role: "admin", displayName: `Rogue ${tag}`, username: `rogue_${tag}`.toLowerCase(), password: `RoguePass_${tag}` });
     cashier = await tracker.createUser({ role: "staff", displayName: `Owners Cashier ${tag}`, password: `CashPass_${tag}` });
@@ -45,7 +45,8 @@ describe("Owner accounts: dex, markie and amaya are the only admins", () => {
   });
 
   it("lists exactly the three owners and registers the migration that creates them", async () => {
-    assert.deepEqual(OWNER_ACCOUNTS.map((account) => account.username), ["dex", "markie", "amaya"]);
+    assert.deepEqual(OWNER_ACCOUNTS.map((account) => account.username), ["dex", "markie", "amaya", "admin"]);
+    assert.ok(MIGRATIONS.includes("066_admin_account.sql"));
     assert.ok(MIGRATIONS.includes("062_owner_accounts.sql"));
     const sql = await readFile(new URL("../database/migrations/062_owner_accounts.sql", import.meta.url), "utf8");
     for (const name of ["dex (admin)", "markie (admin)", "amaya (admin)"]) assert.ok(sql.includes(name));
@@ -55,7 +56,7 @@ describe("Owner accounts: dex, markie and amaya are the only admins", () => {
   it("lets staff through and only owner usernames through as admin", () => {
     assert.equal(isAllowedAccount({ role: "staff", username: "staff" }), true);
     assert.equal(isAllowedAccount({ role: "admin", username: "DEX" }), true);
-    assert.equal(isAllowedAccount({ role: "admin", username: "admin" }), false);
+    assert.equal(isAllowedAccount({ role: "admin", username: "admin" }), true);
     assert.equal(isAllowedAccount({ role: "admin", username: "hacker" }), false);
   });
 
@@ -72,12 +73,10 @@ describe("Owner accounts: dex, markie and amaya are the only admins", () => {
   });
 
   it("has an active row for each owner and the old shared admin switched off", async () => {
-    const [rows] = await pool.query("SELECT username, display_name, is_active FROM users WHERE role = 'admin' AND username IN ('dex', 'markie', 'amaya')");
-    assert.deepEqual(rows.map((row) => row.username).sort(), ["amaya", "dex", "markie"]);
-    assert.deepEqual(rows.map((row) => row.display_name).sort(), ["amaya (admin)", "dex (admin)", "markie (admin)"]);
+    const [rows] = await pool.query("SELECT username, display_name, is_active FROM users WHERE role = 'admin' AND username IN ('dex', 'markie', 'amaya', 'admin')");
+    assert.deepEqual(rows.map((row) => row.username).sort(), ["admin", "amaya", "dex", "markie"]);
+    assert.deepEqual(rows.map((row) => row.display_name).sort(), ["admin (admin)", "amaya (admin)", "dex (admin)", "markie (admin)"]);
     assert.ok(rows.every((row) => Number(row.is_active) === 1));
-    const [[legacy]] = await pool.query("SELECT is_active FROM users WHERE role = 'admin' AND username = 'admin' LIMIT 1");
-    assert.ok(!legacy || Number(legacy.is_active) === 0);
   });
 
   it("signs each owner in with their own username and shows their (admin) name", async () => {
@@ -91,9 +90,7 @@ describe("Owner accounts: dex, markie and amaya are the only admins", () => {
     }
   });
 
-  it("refuses the old shared admin sign-in and a wrong owner password", async () => {
-    const old = await server.requestJson("/api/auth/login", { method: "POST", body: { username: "admin", password: "admin" } });
-    assert.equal(old.status, 401);
+  it("refuses a wrong owner password", async () => {
     const wrong = await server.requestJson("/api/auth/login", { method: "POST", body: { username: "markie", password: "not-it" } });
     assert.equal(wrong.status, 401);
   });

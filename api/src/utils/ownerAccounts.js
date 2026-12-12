@@ -4,6 +4,7 @@ export const OWNER_ACCOUNTS = Object.freeze([
   Object.freeze({ username: "dex", displayName: "dex (admin)" }),
   Object.freeze({ username: "markie", displayName: "markie (admin)" }),
   Object.freeze({ username: "amaya", displayName: "amaya (admin)" }),
+  Object.freeze({ username: "admin", displayName: "admin (admin)" }),
 ]);
 
 export const OWNER_USERNAMES = new Set(OWNER_ACCOUNTS.map((account) => account.username));
