@@ -2,7 +2,10 @@ import { useCallback, useMemo, useState } from "react";
 import { SidebarContext } from "./SidebarContextValue.jsx";
 
 export function SidebarProvider({ children }) {
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  // Start as a rail on tablets (iPad landscape is ~1180px) so the page gets the room.
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(
+    () => typeof window !== "undefined" && window.innerWidth <= 1200,
+  );
 
   const toggleSidebar = useCallback(() => {
     setSidebarCollapsed((collapsed) => !collapsed);

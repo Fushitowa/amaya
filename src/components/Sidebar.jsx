@@ -166,17 +166,38 @@ const NAV_BY_ROLE = {
   ],
 };
 
+// Portrait iPads (820px) and phones are too narrow for the full sidebar: it gets squeezed
+// into a rail with the brand text and section labels spilling out. Below this width the
+// sidebar always renders as the proper collapsed icon rail.
+const RAIL_QUERY = "(max-width: 900px)";
+
+function useNarrowRail() {
+  const [narrow, setNarrow] = useState(
+    () => typeof window !== "undefined" && window.matchMedia(RAIL_QUERY).matches,
+  );
+  useEffect(() => {
+    const query = window.matchMedia(RAIL_QUERY);
+    const update = () => setNarrow(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+  return narrow;
+}
+
 function Sidebar({
   role = "admin",
   activeTab = "",
   orderCount = 0,
-  sidebarCollapsed = false,
+  sidebarCollapsed: sidebarCollapsedProp = false,
   onToggle,
   sections = NAV_BY_ROLE[role],
   logo = amayaLogo,
   className = "",
 }) {
   const { logout, user } = useAuth();
+  const narrowRail = useNarrowRail();
+  const sidebarCollapsed = sidebarCollapsedProp || narrowRail;
   const ownerName = isOwnerName(user?.displayName) ? user.displayName : "";
   const location = useLocation();
   const [animatedItem, setAnimatedItem] = useState("");
