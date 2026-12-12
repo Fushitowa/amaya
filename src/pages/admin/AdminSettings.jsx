@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Menu } from "lucide-react";
+import { Link } from "react-router-dom";
 
 import Sidebar from "../../components/Sidebar.jsx";
 import { useSidebar } from "../../context/useSidebar.jsx";
@@ -969,6 +970,9 @@ function AdminSettings() {
 													<option value={60}>After 1 hour</option>
 													<option value={120}>After 2 hours</option>
 												</select>
+											</SettingRow>
+											<SettingRow id="settings-system-health" label="System health" description="Check that the app, database and background jobs are running well.">
+												<Link id="settings-system-health" to="/admin/system-health" className="settings-secondary-button" style={{ textDecoration: "none", display: "inline-flex", alignItems: "center" }}>Open system health</Link>
 											</SettingRow>
 											<SecurityShieldPanel />
 										</div>

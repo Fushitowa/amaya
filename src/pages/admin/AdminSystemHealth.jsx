@@ -124,7 +124,7 @@ export default function AdminSystemHealth() {
       {mobileNavOpen && <button type="button" className="aem-backdrop" onClick={() => setMobileNavOpen(false)} aria-label="Close navigation" />}
       <Sidebar
         role="admin"
-        activeTab="system-health"
+        activeTab="settings"
         sidebarCollapsed={sidebarCollapsed}
         onToggle={() => (isMobile ? setMobileNavOpen(false) : toggleSidebar())}
       />
